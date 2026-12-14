@@ -30,7 +30,12 @@ def play_date(record, zone):
     return synced.astimezone(zone).date()
 
 
-def read_zip(src, zone, window, excluded_platforms=()):
+def read_zip(
+    src, zone, window, excluded_platforms=(), ranking="minutes", cap_minutes=None
+):
+    by_time = ranking == "minutes"
+    if cap_minutes is not None and (not by_time or cap_minutes < 1):
+        raise ValueError("A positive cap requires minute ranking")
     by_day = defaultdict(dict)
     meta = {}
     with zipfile.ZipFile(src) as z:
@@ -45,8 +50,13 @@ def read_zip(src, zone, window, excluded_platforms=()):
                     not title
                     or not artist
                     or ms < 30000
-                    or r.get("skipped") is True
-                    or r.get("reason_end") == "fwdbtn"
+                    or (by_time and ms == 30000)
+                    or (
+                        not by_time
+                        and (
+                            r.get("skipped") is True or r.get("reason_end") == "fwdbtn"
+                        )
+                    )
                     or r.get("platform") in excluded_platforms
                 ):
                     continue
@@ -61,7 +71,7 @@ def read_zip(src, zone, window, excluded_platforms=()):
                     info["ids"][uri[14:]] += 1
                 s = by_day[day].setdefault(k, [0, 0])
                 s[0] += 1
-                s[1] += ms
+                s[1] += min(ms, cap_minutes * 60000) if cap_minutes else ms
     if not by_day:
         raise SystemExit(
             "No qualifying tracks. Use the Extended Streaming History ZIP."
@@ -75,7 +85,12 @@ def read_zip(src, zone, window, excluded_platforms=()):
             for key, (n, ms) in by_day.get(d - dt.timedelta(days=back), {}).items():
                 rolling[key][0] += n
                 rolling[key][1] += ms
-        items = sorted(rolling.items(), key=lambda x: (-x[1][0], -x[1][1], x[0]))[:10]
+
+        def score(item):
+            key, (plays, ms) = item
+            return (-ms, -plays, key) if by_time else (-plays, -ms, key)
+
+        items = sorted(rolling.items(), key=score)[:10]
         y, n, _ = d.isocalendar()
         weeks.append(
             dict(
@@ -135,7 +150,9 @@ def write_csv(path, rows):
         )
 
 
-def build(weeks, meta, folder, media, step, offsets, window, prior=0):
+def build(
+    weeks, meta, folder, media, step, offsets, window, prior=0, ranking="minutes"
+):
     assets = folder / "assets"
     assets.mkdir(exist_ok=True, parents=True)
     (folder / "compositions").mkdir(exist_ok=True)
@@ -301,7 +318,12 @@ def build(weeks, meta, folder, media, step, offsets, window, prior=0):
         (assets / "mix.wav").unlink()
     data = json.dumps(
         dict(
-            window_days=window, days_per_sample=1, weeks=weeks, tracks=tracks, step=step
+            ranking=ranking,
+            window_days=window,
+            days_per_sample=1,
+            weeks=weeks,
+            tracks=tracks,
+            step=step,
         ),
         ensure_ascii=False,
         separators=(",", ":"),
@@ -354,11 +376,19 @@ def main():
     p.add_argument(
         "--window", type=int, default=30, help="Trailing calendar days (7 or 30)"
     )
+    p.add_argument("--ranking", choices=["minutes", "plays"], default="minutes")
+    p.add_argument(
+        "--cap-minutes", type=int, help="Optional maximum minutes per qualifying play"
+    )
     a = p.parse_args()
+    if a.cap_minutes is not None and (a.cap_minutes < 1 or a.ranking != "minutes"):
+        p.error("--cap-minutes requires a positive integer and minute ranking")
     window = a.window
     if window not in (7, 30):
         p.error("Choose 7 or 30 days")
-    weeks, meta = read_zip(a.zip, ZoneInfo(a.zone), window, a.exclude_platform)
+    weeks, meta = read_zip(
+        a.zip, ZoneInfo(a.zone), window, a.exclude_platform, a.ranking, a.cap_minutes
+    )
     root = a.out
     root.mkdir(exist_ok=True, parents=True)
     win = list(dict.fromkeys(leader(w) for w in weeks if leader(w)))
@@ -366,6 +396,8 @@ def main():
     (root / "charts.json").write_text(
         json.dumps(
             dict(
+                ranking=a.ranking,
+                cap_minutes=a.cap_minutes,
                 window_days=window,
                 days_per_sample=1,
                 weeks=weeks,
@@ -421,7 +453,17 @@ def main():
     offsets = json.loads(off.read_text("utf-8-sig")) if off.exists() else {}
 
     def emit(ws, name, prior=0):
-        build(ws, meta, root / name, a.media, a.step / 7, offsets, window, prior)
+        build(
+            ws,
+            meta,
+            root / name,
+            a.media,
+            a.step / 7,
+            offsets,
+            window,
+            prior,
+            a.ranking,
+        )
 
     if a.mode in ("preview", "all"):
         emit(weeks[: max(1, 420 // a.step)], "preview")

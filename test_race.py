@@ -8,7 +8,7 @@ from pathlib import Path
 from race import read_zip, spans
 
 
-def event(date, title, ms=30000):
+def event(date, title, ms=31000):
     return dict(
         ts=date + "T12:00:00Z",
         master_metadata_track_name=title,
@@ -34,10 +34,39 @@ class ChartTests(unittest.TestCase):
                 dict(event("2024-01-03", "C"), reason_end="fwdbtn"),
                 dict(event("2024-01-03", "D"), reason_end="endplay"),
                 event("2024-01-03", "E"),
-            ]
+                event("2024-01-03", "F", 30000),
+            ],
+            ranking="plays",
         )
-        self.assertEqual({t["title"] for t in tracks.values()}, {"D", "E"})
-        self.assertEqual(len(days[0]["rows"]), 2)
+        self.assertEqual({t["title"] for t in tracks.values()}, {"D", "E", "F"})
+        self.assertEqual(len(days[0]["rows"]), 3)
+
+    def test_minutes_include_skips_above_30_seconds(self):
+        events = [
+            event("2024-01-03", "A", 30000),
+            dict(event("2024-01-03", "B", 30001), skipped=True),
+            dict(event("2024-01-03", "C", 90000), reason_end="fwdbtn"),
+            event("2024-01-03", "B", 31000),
+        ]
+        days, tracks = self.load(events)
+        self.assertEqual(
+            [(tracks[r["k"]]["title"], r["ms"]) for r in days[0]["rows"]],
+            [("C", 90000), ("B", 61001)],
+        )
+
+    def test_cap_applies_to_individual_plays_and_ties_use_count(self):
+        events = [
+            event("2024-01-03", "A", 1500000),
+            event("2024-01-03", "B", 300000),
+            event("2024-01-03", "B", 300000),
+        ]
+        days, tracks = self.load(events)
+        self.assertEqual(days[0]["rows"][0]["ms"], 1500000)
+        days, tracks = self.load(events, cap_minutes=10)
+        self.assertEqual(
+            [(tracks[r["k"]]["title"], r["ms"]) for r in days[0]["rows"]],
+            [("B", 600000), ("A", 600000)],
+        )
 
     def test_offline_seconds_and_milliseconds_use_local_day(self):
         stamp = int(

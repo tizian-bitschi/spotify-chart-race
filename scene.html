@@ -4,7 +4,10 @@
 <canvas id="board" class="clip" data-start="0" data-duration="DURATION" data-track-index="0" width="1080" height="1920"></canvas></div>
 <script>
 (()=>{
-const {weeks,tracks,step,window_days}=RACE_JSON;
+const {weeks,tracks,step,window_days,ranking}=RACE_JSON;
+const byTime=ranking==='minutes';
+const value=row=>byTime?row.ms:row.n;
+const display=v=>byTime?(v/60000).toFixed(v<6000000?1:0):String(Math.max(1,Math.round(v)));
 const c=document.getElementById('board').getContext('2d'), ink='#151224', paper='#FFF9E9', tau=Math.PI*2;
 const palette=[['#ff8065','#ffe35c'],['#bcb0ff','#edff65'],['#64eac7','#ff94d1'],['#ff9bda','#ffec61'],['#ffce57','#98adff'],['#9dea68','#ffabde']];
 const pics={}, colors={}, clock={v:0};
@@ -40,7 +43,7 @@ function hero(k,top,b,time){
  for(let j=0;j<9;j++){c.beginPath();c.arc(78,2,68+j*8,0,tau);c.strokeStyle='#464152';c.lineWidth=2;c.stroke()}
  disc(78,2,57,b);disc(78+41*Math.cos(time*3),2+41*Math.sin(time*3),7,ink);disc(78,2,9,ink);
  rect(-142,-137,300,300,ink);sleeve(k,-150,-150,300);c.restore();
- label('#1',507,411,61,ink,130);label(top+(top===1?' PLAY':' PLAYS'),657,413,31,ink,205,700);
+ label('#1',507,411,61,ink,130);label(display(top)+(byTime?' MIN':top===1?' PLAY':' PLAYS'),657,413,31,ink,205,700);
  let title=track.title.replace(/\s*\((?:feat\.|long edit)[^)]*\)$/i,""),words=title.split(' '),split=0;
  if(title.length>11&&words.length>1){
  for(let j=1;j<words.length;j++){let len=words.slice(0,j).join(' ').length;if(!split||Math.abs(title.length/2-len)<Math.abs(title.length/2-split))split=len}}
@@ -107,7 +110,7 @@ function calendarBand(time){
 }
 function grid(b){
  rect(0,704,1080,7,b);
- label('RANK',119,757,27,b,98,700);label('TRACK  /  ARTIST',270,757,27,b,380,700);label('PLAYS',778,757,27,b,115,700,'right');
+ label('RANK',119,757,27,b,98,700);label('TRACK  /  ARTIST',270,757,27,b,380,700);label(byTime?'MIN':'PLAYS',778,757,27,b,115,700,'right');
  for(let n=0;n<9;n++){
    const y=831+n*94;
    label(String(n+2).padStart(2,'0'),120,y,33,'#b3aec6',53);
@@ -122,7 +125,7 @@ function slot(entry,y,b,max,val){
  rect(270,y+38,507*val/Math.max(1,max),7,seed(key)%2?b:paper);
  sleeve(key,184,y-34,68);
  label(v.title,270,y-16,34,paper,411);label(v.artist,270,y+17,28,'#ccc7db',419,500);
- label(Math.max(1,Math.round(val)),777,y,39,b,80,900,'right');
+ label(display(val),777,y,37,b,88,900,'right');
 }
 function draw(time){
  const i=Math.min(weeks.length-1,Math.floor(time/step+1e-8)),w=weeks[i],s=time-i*step;
@@ -149,7 +152,7 @@ function draw(time){
  grid(b);
  c.save();c.beginPath();c.rect(0,350,1080,354);c.clip();
  if(!out){
-   const count=Math.round(A[0].n*(1-p)+B[0].n*p);
+   const count=Math.round(value(A[0])*(1-p)+value(B[0])*p);
    function layer(k,alpha,shift){
      if(alpha<=0)return;
      c.save();c.globalAlpha=alpha*enter;c.translate(0,shift+115*(1-enter));hero(k,count,col(k)[1],time);c.restore();
@@ -157,7 +160,7 @@ function draw(time){
    if(ka===kb)layer(ka,1,0);
    else{layer(ka,1,-358*weight);layer(kb,1,358*(1-weight))}
  }else if(drop){
-    c.globalAlpha=1-smooth(fall/.62);c.translate(0,440*fall*fall);hero(old[0].k,old[0].n,col(old[0].k)[1],time);
+    c.globalAlpha=1-smooth(fall/.62);c.translate(0,440*fall*fall);hero(old[0].k,value(old[0]),col(old[0].k)[1],time);
  }
  c.restore();
  c.save();c.beginPath();c.rect(175,785,724,866);c.clip();
@@ -165,14 +168,14 @@ function draw(time){
    for(let j=old.length-1;j>=1;j--){
       const q=Math.max(0,Math.min(1,(fall-.023*(10-j))/.78));
       c.globalAlpha=1-smooth((q-.38)/.62);
-      slot(old[j],831+(j-1)*94+880*q*q,col(old[0].k)[1],old[0].n,old[j].n)
+      slot(old[j],831+(j-1)*94+880*q*q,col(old[0].k)[1],value(old[0]),value(old[j]))
    }
  }else if(!out){
    const from=A.slice(1),to=B.slice(1);
    const keys=[...new Set([...from,...to].map(r=>r.k))];
    const moves=keys.map(key=>{
       const f=from.findIndex(r=>r.k===key),d=to.findIndex(r=>r.k===key);
-      const n0=from[f]?.n??(key===ka?A[0].n:0),n1=to[d]?.n??(key===kb?B[0].n:0);
+      const n0=from[f]?value(from[f]):(key===ka?value(A[0]):0),n1=to[d]?value(to[d]):(key===kb?value(B[0]):0);
       const rising=key===kb&&d<0,leaving=key===ka&&f<0;
       const start=f>=0?f:leaving?-1:d+.95;
       const end=d>=0?d:rising?-1:f+1.4;
@@ -182,7 +185,7 @@ function draw(time){
    }).sort((x,y)=>x.order-y.order);
    for(const m of moves){
      c.globalAlpha=m.alpha*enter;
-     if(c.globalAlpha>.005)slot({k:m.key},831+m.rank*94+120*(1-enter),b,A[0].n*(1-p)+B[0].n*p,m.val)
+     if(c.globalAlpha>.005)slot({k:m.key},831+m.rank*94+120*(1-enter),b,value(A[0])*(1-p)+value(B[0])*p,m.val)
    }
  }
  c.restore();c.globalAlpha=1;

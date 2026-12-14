@@ -25,6 +25,7 @@ def main():
     data = json.loads(args.charts.read_text("utf-8-sig"))
     days, tracks = data["weeks"], data["tracks"]
     window = data["window_days"]
+    ranking = data.get("ranking", "plays")
     if not days or data.get("days_per_sample") != 1 or window not in (7, 30):
         parser.error("Use charts.json from race.py --mode data")
     if any(
@@ -60,7 +61,7 @@ def main():
     )
     update("Tonspur wird gemischt.")
     master = base / "master"
-    race.build(days, tracks, master, media, step, offsets, window)
+    race.build(days, tracks, master, media, step, offsets, window, ranking=ranking)
     shutil.copyfile(master / "cues.csv", out / "Musikeinsaetze.csv")
     rows = list(
         csv.DictReader((master / "cues.csv").open(encoding="utf-8-sig"), delimiter=";")
@@ -96,7 +97,9 @@ def main():
         # Keep the neighboring dates so the ranking and the moving calendar continue across cuts.
         start = max(0, first - 4)
         series = days[start : end + 4]
-        obj = dict(window_days=window, step=step, weeks=series, tracks=subset)
+        obj = dict(
+            ranking=ranking, window_days=window, step=step, weeks=series, tracks=subset
+        )
         raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).replace(
             "<", r"\u003c"
         )
