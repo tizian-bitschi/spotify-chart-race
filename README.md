@@ -39,6 +39,12 @@ Die Modi preview, full, years, data und all erstellen die ersten maximal 60 Seku
 
 ## Wertung
 
+Ein Play zählt ab 30.000 Millisekunden. Das Tool verwirft den Eintrag, sobald `skipped` auf `true` steht oder `reason_end` den Wert `fwdbtn` hat. Damit zählt auch ein Sprung über die Weiter-Taste bei älteren Exporten als Skip. Andere Abbruchgründe wie `endplay` allein schließen eine Wiedergabe nicht aus.
+
+Für Offline-Wiedergaben mit `offline = true` liest das Tool `offline_timestamp` als Unix-Zeit in Sekunden oder Millisekunden. Als Plausibilitätsgrenze gelten 30 Tage vor `ts` bis einschließlich `ts`. Fehlt der Wert oder liegt er außerhalb dieses Bereichs, zählt der Kalendertag von `ts`. Die Einstellung `--zone` gilt für beide Zeitstempel.
+
+Mit `--exclude-platform` kannst du beim Einlesen der ZIP einzelne Geräte ausschließen. Verwende pro Gerät den exakten Wert des Feldes `platform`. Wiederhole die Option bei mehreren Werten. Ohne diese Option berücksichtigt das Tool alle Geräte. Bei Änderungen der Regeln musst du die Datei `charts.json` aus der ZIP neu erzeugen. Das gilt auch für die Vorschau.
+
 Nur Streaming_History_Audio*.json. Das Ranking summiert pro Kalendertag in Europe/Berlin die Plays dieses Tages und der 29 Vortage. Das entspricht für die Platzierung dem gleitenden 30-Tage-Durchschnitt. Angezeigt wird die Zahl der Plays im Fenster. Mit --window 7 wechselst du zurück auf sieben Tage. Verwende bei Datenaufbereitung und Projektaufbau denselben Wert. Der erste Tag beginnt mit den vorhandenen Daten. Der Jahreswechsel liegt am 1. Januar. Die ersten Januartage zählen auch Dezemberdaten. Das JSON-Feld weeks enthält aus Kompatibilitätsgründen Tagesstände. Nur Einträge mit Interpret und Titel ab 30 Sekunden. Gruppierung nach identischem Interpreten und Titel, bei gleicher Anzahl entscheidet die Hördauer, danach ein stabiler Schlüssel. Gleich benannte Aufnahmen desselben Interpreten können unterschiedliche Versionen sein. Das Album mit den meisten Plays dient zur Orientierung. Mit --zone Europe/London oder --step 5 lassen sich Zeitzone und ganze Sekunden je Woche einstellen. Sobald das gesamte Zeitfenster leer ist, fallen die Songs aus dem Bild. Leere Plätze bleiben als Platzhalter stehen. Die Musik ruht bis zur nächsten belegten Liste.
 
 ## Bild und Ton

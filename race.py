@@ -18,8 +18,20 @@ from zoneinfo import ZoneInfo
 BASE = Path(__file__).resolve().parent
 
 
-def read_zip(src, zone, window):
-    byweek = defaultdict(dict)
+def play_date(record, zone):
+    """Prefer a plausible offline play time over the later sync timestamp."""
+    synced = dt.datetime.fromisoformat(record["ts"].replace("Z", "+00:00"))
+    stamp = record.get("offline_timestamp")
+    if record.get("offline") is True and type(stamp) in (int, float) and stamp > 0:
+        # Older exports use milliseconds, newer ones use seconds.
+        seconds = stamp / 1000 if stamp >= 10**12 else stamp
+        if 0 <= synced.timestamp() - seconds <= 30 * 86400:
+            return dt.datetime.fromtimestamp(seconds, zone).date()
+    return synced.astimezone(zone).date()
+
+
+def read_zip(src, zone, window, excluded_platforms=()):
+    by_day = defaultdict(dict)
     meta = {}
     with zipfile.ZipFile(src) as z:
         for path in sorted(z.namelist()):
@@ -29,14 +41,16 @@ def read_zip(src, zone, window):
                 title = r.get("master_metadata_track_name")
                 artist = r.get("master_metadata_album_artist_name")
                 ms = r.get("ms_played") or 0
-                if not title or not artist or ms < 30000:
+                if (
+                    not title
+                    or not artist
+                    or ms < 30000
+                    or r.get("skipped") is True
+                    or r.get("reason_end") == "fwdbtn"
+                    or r.get("platform") in excluded_platforms
+                ):
                     continue
-                day = (
-                    dt.datetime.fromisoformat(r["ts"].replace("Z", "+00:00"))
-                    .astimezone(zone)
-                    .date()
-                )
-                monday = day
+                day = play_date(r, zone)
                 k = hashlib.sha256((artist + "\0" + title).encode()).hexdigest()[:16]
                 info = meta.setdefault(
                     k, dict(title=title, artist=artist, albums=Counter(), ids=Counter())
@@ -45,20 +59,20 @@ def read_zip(src, zone, window):
                 uri = r.get("spotify_track_uri") or ""
                 if re.fullmatch("spotify:track:[A-Za-z0-9]{22}", uri):
                     info["ids"][uri[14:]] += 1
-                s = byweek[monday].setdefault(k, [0, 0])
+                s = by_day[day].setdefault(k, [0, 0])
                 s[0] += 1
                 s[1] += ms
-    if not byweek:
+    if not by_day:
         raise SystemExit(
             "No qualifying tracks. Use the Extended Streaming History ZIP."
         )
     weeks = []
-    d = min(byweek)
-    end = max(byweek)
+    d = min(by_day)
+    end = max(by_day)
     while d <= end:
         rolling = defaultdict(lambda: [0, 0])
         for back in range(window):
-            for key, (n, ms) in byweek.get(d - dt.timedelta(days=back), {}).items():
+            for key, (n, ms) in by_day.get(d - dt.timedelta(days=back), {}).items():
                 rolling[key][0] += n
                 rolling[key][1] += ms
         items = sorted(rolling.items(), key=lambda x: (-x[1][0], -x[1][1], x[0]))[:10]
@@ -332,13 +346,19 @@ def main():
     p.add_argument("--step", type=int, default=3, choices=range(1, 31))
     p.add_argument("--zone", default="Europe/Berlin")
     p.add_argument(
+        "--exclude-platform",
+        action="append",
+        default=[],
+        help="Exclude an exact Spotify platform value. May be repeated.",
+    )
+    p.add_argument(
         "--window", type=int, default=30, help="Trailing calendar days (7 or 30)"
     )
     a = p.parse_args()
     window = a.window
     if window not in (7, 30):
         p.error("Choose 7 or 30 days")
-    weeks, meta = read_zip(a.zip, ZoneInfo(a.zone), window)
+    weeks, meta = read_zip(a.zip, ZoneInfo(a.zone), window, a.exclude_platform)
     root = a.out
     root.mkdir(exist_ok=True, parents=True)
     win = list(dict.fromkeys(leader(w) for w in weeks if leader(w)))
