@@ -1,0 +1,15 @@
+# Allow only the source files in this repository. Exports contain personal data.
+/*
+!/.gitignore
+!/README.md
+!/export.py
+!/race.py
+!/quellen.py
+!/spotify_cover.py
+!/spotify_import.py
+!/spotify_preview.py
+!/render.ps1
+!/scene.html
+!/index.html
+!/gsap.min.js
+!/test_race.py

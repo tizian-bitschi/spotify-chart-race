@@ -1,0 +1,77 @@
+# Spotify Chart Race
+
+Das Tool erstellt aus einer ZIP mit dem erweiterten Spotify-Hörverlauf lokale HyperFrames-Projekte. Kein API-Schlüssel, keine KI, keine automatische Übermittlung der Hörhistorie. Die erzeugten Projekte und CSV-Dateien enthalten persönliche Charts. Teile nur das Tool, wenn die Daten privat bleiben sollen.
+
+## Installation
+
+Installiere Python ab 3.9, Node.js, FFmpeg und FFprobe. Unter Windows führt PowerShell die folgenden Befehle im Projektordner aus.
+
+```powershell
+npm install --global hyperframes@0.10.44
+python -m pip install tzdata
+hyperframes doctor
+```
+
+## Gesamtfilm und Jahresfilme
+
+Für einen vollständigen Lauf mit eigenen Audiodateien verwendest du einen neuen Zielordner. Die Zuordnung der Dateien steht unter „Bild und Ton“. Der optionale Spotify-Import lässt sich nach dem ersten Befehl ausführen.
+
+```powershell
+python race.py "D:\Daten\my_spotify_data.zip" --out mein-lauf --mode data
+python export.py mein-lauf/charts.json --media mein-lauf/medien --out mein-lauf/filme
+```
+
+export.py mischt eine durchgehende Tonspur, rendert die Jahre separat und prüft die Dauer der MP4-Dateien. Der Fortschritt steht in Fortschritt.txt. Bei fehlenden oder zu kurzen Aufnahmen stoppt das Programm vor dem Rendern. Mit --allow-missing bleiben die betreffenden Stellen still. Mindestens eine Audiodatei muss vorhanden sein.
+
+## Vorschau und einzelne Projekte
+
+Für jeden Export einen eigenen Ausgabeordner wählen. Dateien im gewählten Ausgabeordner werden neu geschrieben.
+
+```powershell
+python race.py "D:\Daten\my_spotify_data.zip" --out mein-lauf --mode all
+Set-Location mein-lauf\preview
+hyperframes check
+hyperframes preview
+hyperframes render --fps 30 --output ../vorschau.mp4
+```
+
+Die Modi preview, full, years, data und all erstellen die ersten maximal 60 Sekunden, den Gesamtfilm, Jahresprojekte, nur die Daten oder alles. Die MP4-Ausgabe erfolgt separat. Für einen Jahresfilm im entsprechenden Jahresordner dieselben HyperFrames-Befehle ausführen. Die Datei render.ps1 im Tool-Ordner rendert alle Jahresfilme und die Gesamtfassung mit einem Aufruf, z. B. `.\render.ps1 -Folder .\mein-lauf`. Ohne -AllowMissing bricht sie bei fehlendem Ton vor dem ersten Render ab.
+
+## Wertung
+
+Nur Streaming_History_Audio*.json. Das Ranking summiert pro Kalendertag in Europe/Berlin die Plays dieses Tages und der 29 Vortage. Das entspricht für die Platzierung dem gleitenden 30-Tage-Durchschnitt. Angezeigt wird die Zahl der Plays im Fenster. Mit --window 7 wechselst du zurück auf sieben Tage. Verwende bei Datenaufbereitung und Projektaufbau denselben Wert. Der erste Tag beginnt mit den vorhandenen Daten. Der Jahreswechsel liegt am 1. Januar. Die ersten Januartage zählen auch Dezemberdaten. Das JSON-Feld weeks enthält aus Kompatibilitätsgründen Tagesstände. Nur Einträge mit Interpret und Titel ab 30 Sekunden. Gruppierung nach identischem Interpreten und Titel, bei gleicher Anzahl entscheidet die Hördauer, danach ein stabiler Schlüssel. Gleich benannte Aufnahmen desselben Interpreten können unterschiedliche Versionen sein. Das Album mit den meisten Plays dient zur Orientierung. Mit --zone Europe/London oder --step 5 lassen sich Zeitzone und ganze Sekunden je Woche einstellen. Sobald das gesamte Zeitfenster leer ist, fallen die Songs aus dem Bild. Leere Plätze bleiben als Platzhalter stehen. Die Musik ruht bis zur nächsten belegten Liste.
+
+## Bild und Ton
+
+winners.csv enthält den Schlüssel und mögliche Spotify-IDs. Lege in media je Titel eine Musikdatei und optional ein Cover ab. Dateiname ist der Schlüssel oder eine zugehörige Spotify-ID, gefolgt von .mp3, .m4a, .wav, .flac, .ogg, .opus, .aac, .mp4 bzw. .jpg, .jpeg, .webp oder .png. Andere Ordner über --media angeben. Ohne Cover erzeugt das Tool ein grafisches Motiv. Ohne Musikdatei fehlt der entsprechende Ton. Fehlen alle Aufnahmen, enthält der Film keine Audiospur.
+
+Optional in media/offsets.json pro Schlüssel einen Startpunkt in Sekunden eintragen, z. B. `{"0123456789abcdef": 42.5}`. Sonst beginnt der Ausschnitt bei Sekunde null. Bei mehreren Siegen in Folge läuft er weiter. Der Ton wird normalisiert und zwischen zwei Aufnahmen mit Sinus- und Kosinuskurven überblendet, bei drei Sekunden pro Woche rund 0,35 Sekunden lang. An Pausen und äußeren Rändern wird separat ein- und ausgeblendet. Zu kurze Quellreserven führen zu getrennten Blenden. cues.csv enthält Zeiten in Sekunden sowie ready, short, missing oder silence. Nach jeder Medienänderung race.py erneut ausführen. HyperFrames-Projekte erst danach manuell bearbeiten.
+
+## Freigegebene Downloads
+
+quellen.py arbeitet optional mit dem separat installierten [yt-dlp](https://github.com/yt-dlp/yt-dlp). Trage nur selbst geprüfte, zum Download freigegebene HTTPS-Links in eine Kopie von winners.csv mit zusätzlicher Spalte url ein. Trennzeichen ist das Semikolon. Ohne --download prüft das Skript nur die Einträge. Keine Spotify-Links, Logins, Cookies oder automatische Suche. Der Download benötigt Internet, die Zuordnung erfolgt lokal.
+
+```powershell
+python quellen.py quellen.csv
+python quellen.py quellen.csv --download
+```
+
+Der Import legt FLAC-Dateien in media ab. Vor einer Veröffentlichung die Rechte für Musik und Cover prüfen. Die enthaltene GSAP-Laufzeit 3.15.0 stammt von https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js und unterliegt der [GSAP-Lizenz](https://gsap.com/standard-license/).
+
+## Spotify-Import und Links
+
+Die Datei links.html enthält die Spitzenreiter mit Direktlinks. Die erste URL verweist auf die im Export am häufigsten gespielte Track-ID derselben Titel-Interpret-Kombination. Die weiteren Versionen sind separat verlinkt. In winners.csv und cues.csv steht der Hauptlink in spotify_url. Das Tool ruft Links erst bei Nutzung des optionalen Imports oder einem Klick auf.
+
+Die beiden bereitgestellten Spotify-Skripte liegen im Tool. spotify_import.py nutzt sie für ein ausgewähltes Zeitfenster. Dazu gehen Track-IDs an die öffentlichen Spotify-Embeds. ZIP, Abspielzahlen und Zeitstempel bleiben lokal. Bitte nur mit den passenden Nutzungsrechten verwenden. Verfügbarkeit und Seitenstruktur können sich ändern.
+
+```powershell
+python race.py "D:\Daten\my_spotify_data.zip" --out mein-lauf --mode data
+python spotify_import.py mein-lauf/charts.json --weeks 20 --media mein-lauf/medien
+python race.py "D:\Daten\my_spotify_data.zip" --out mein-lauf --media mein-lauf/medien --mode preview
+```
+
+--weeks 20 verarbeitet die ersten 20 Wochen. Mit --start 20 beginnt der Import bei Woche 21. --weeks 0 verarbeitet den Rest. Für geänderte Wochendauern dasselbe --step bei beiden Skripten übergeben. Vorhandene Dateien bleiben erhalten. Bei HTTP 403 oder 429 endet der Abruf. Pro Album und Interpret dient ein Cover für alle zugehörigen Songs. Der Import wählt den Startpunkt anhand der Signalenergie in Viertelsekunden und schreibt ihn in offsets.json. Manuelle Werte haben Vorrang.
+
+Das Diagramm interpoliert zwischen Tagesständen. Die Musik folgt der täglichen Nummer eins. Bei drei Sekunden pro Woche kann der Titel alle 0,429 Sekunden wechseln. Die genauen Tageswerte stehen in charts.json. Das Feld date in cues.csv bezeichnet den ersten gewerteten Tag des jeweiligen Abschnitts.
+
+Die Zeitachse läuft im 30-Tage-Modus mit 20 Pixeln pro Tag. Der feste Pfeil markiert den aktuellen Zeitpunkt. Die hervorgehobene Zahl zeigt den aktuellen Kalendertag. Der Streifen umfasst diesen Tag und die 29 Vortage. Die Monatsgrenzen und die Jahreszahl folgen dem Kalender, auch während Hörpausen.
