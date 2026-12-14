@@ -30,9 +30,7 @@ def play_date(record, zone):
     return synced.astimezone(zone).date()
 
 
-def read_zip(
-    src, zone, window, excluded_platforms=(), ranking="minutes", cap_minutes=None
-):
+def read_history(src, zone, excluded_platforms=(), ranking="minutes", cap_minutes=None):
     by_time = ranking == "minutes"
     if cap_minutes is not None and (not by_time or cap_minutes < 1):
         raise ValueError("A positive cap requires minute ranking")
@@ -76,6 +74,20 @@ def read_zip(
         raise SystemExit(
             "No qualifying tracks. Use the Extended Streaming History ZIP."
         )
+    for m in meta.values():
+        m["ids"] = list(dict(m["ids"].most_common()))
+        m["spotify_url"] = (
+            "https://open.spotify.com/track/" + m["ids"][0] if m["ids"] else ""
+        )
+        m["album"] = m.pop("albums").most_common()[0][0]
+    return by_day, meta
+
+
+def read_zip(
+    src, zone, window, excluded_platforms=(), ranking="minutes", cap_minutes=None
+):
+    by_day, meta = read_history(src, zone, excluded_platforms, ranking, cap_minutes)
+    by_time = ranking == "minutes"
     weeks = []
     d = min(by_day)
     end = max(by_day)
@@ -101,12 +113,6 @@ def read_zip(
             )
         )
         d += dt.timedelta(days=1)
-    for m in meta.values():
-        m["ids"] = list(dict(m["ids"].most_common()))
-        m["spotify_url"] = (
-            "https://open.spotify.com/track/" + m["ids"][0] if m["ids"] else ""
-        )
-        m["album"] = m.pop("albums").most_common()[0][0]
     return weeks, meta
 
 
@@ -150,21 +156,8 @@ def write_csv(path, rows):
         )
 
 
-def build(
-    weeks, meta, folder, media, step, offsets, window, prior=0, ranking="minutes"
-):
+def mix_audio(weeks, tracks, folder, media, step, offsets, prior=0, half_seconds=None):
     assets = folder / "assets"
-    assets.mkdir(exist_ok=True, parents=True)
-    (folder / "compositions").mkdir(exist_ok=True)
-    shutil.copyfile(BASE / "gsap.min.js", assets / "gsap.min.js")
-    tracks = {r["k"]: dict(meta[r["k"]]) for w in weeks for r in w["rows"]}
-    for k, m in tracks.items():
-        art = findfile(media, k, m, ["jpg", "jpeg", "png", "webp"])
-        if art:
-            dst = assets / (k + art.suffix)
-            shutil.copyfile(art, dst)
-            m["cover"] = "assets/" + dst.name
-    duration = round(step * len(weeks), 8)
     cues = [
         [
             "start_s",
@@ -186,7 +179,11 @@ def build(
     import math
     from array import array
 
-    half = round(min(0.27, step * 0.41) * rate)
+    half = (
+        round(min(0.27, step * 0.41) * rate)
+        if half_seconds is None
+        else round(rate * half_seconds)
+    )
 
     def blend(left, right, frames):
         out = array("h")
@@ -316,6 +313,25 @@ def build(
     write_csv(folder / "cues.csv", cues)
     if not ok:
         (assets / "mix.wav").unlink()
+    return ok, missing
+
+
+def build(
+    weeks, meta, folder, media, step, offsets, window, prior=0, ranking="minutes"
+):
+    assets = folder / "assets"
+    assets.mkdir(exist_ok=True, parents=True)
+    (folder / "compositions").mkdir(exist_ok=True)
+    shutil.copyfile(BASE / "gsap.min.js", assets / "gsap.min.js")
+    tracks = {r["k"]: dict(meta[r["k"]]) for w in weeks for r in w["rows"]}
+    for k, m in tracks.items():
+        art = findfile(media, k, m, ["jpg", "jpeg", "png", "webp"])
+        if art:
+            dst = assets / (k + art.suffix)
+            shutil.copyfile(art, dst)
+            m["cover"] = "assets/" + dst.name
+    duration = round(step * len(weeks), 8)
+    ok, missing = mix_audio(weeks, tracks, folder, media, step, offsets, prior)
     data = json.dumps(
         dict(
             ranking=ranking,

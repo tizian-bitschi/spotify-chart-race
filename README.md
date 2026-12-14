@@ -12,6 +12,21 @@ python -m pip install tzdata
 hyperframes doctor
 ```
 
+## All-Time Artists
+
+Der eigene Modus `artists.py` summiert die gehörte Zeit ab dem ersten Tag, auch für Songs außerhalb der Songcharts. Die Top 30 beginnen an Silvester nicht von vorn. Jeder Eintrag zählt einmal für den Albuminterpreten aus `master_metadata_album_artist_name`. Gastbeiträge werden nicht zusätzlich gezählt. Bei gleicher Hördauer entscheiden die Zahl der Wiedergaben und anschließend der Name.
+
+```powershell
+python artists.py "D:\Daten\my_spotify_data.zip" --out artists --media mein-lauf/medien --seconds-per-day 0.06
+Set-Location artists/film
+hyperframes check
+hyperframes render --fps 30 --output ../Top-30.mp4
+```
+
+Die Auswertung berücksichtigt auch Skips mit mehr als 30 Sekunden, korrigiert Offline-Zeiten und unterstützt `--exclude-platform` und `--zone`. Ein Jahr dauert bei 0,06 Sekunden pro Tag knapp 22 Sekunden. Die letzten vier Sekunden zeigen den Endstand.
+
+`All-Time-Artists.html` läuft offline, enthält die durchsuchbare Rangliste aller Artists und zeigt das Rennen ohne Ton. Die Tabelle in `Top-30.csv` enthält den Endstand. Beide Dateien enthalten persönliche Daten. Für den Film wählt das Tool lokale Ausschnitte des jeweils führenden Artists aus und wechselt bei längeren Führungsphasen den Titel. Die verwendeten Dateien stehen in `film/cues.csv`. Ohne passende Audiodatei bleibt der Abschnitt still.
+
 ## Gesamtfilm und Jahresfilme
 
 Für einen vollständigen Lauf mit eigenen Audiodateien verwendest du einen neuen Zielordner. Die Zuordnung der Dateien steht unter „Bild und Ton“. Der optionale Spotify-Import lässt sich nach dem ersten Befehl ausführen.
