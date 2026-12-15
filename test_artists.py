@@ -1,7 +1,7 @@
 import datetime as dt
 import unittest
 
-from artists import cumulative, safe
+from artists import cumulative, rolling, safe
 
 
 class ArtistTests(unittest.TestCase):
@@ -39,3 +39,36 @@ class ArtistTests(unittest.TestCase):
         )
         self.assertEqual(rows[0][0][0], "B")
         self.assertNotIn("<", safe(["</script>"]))
+
+    def test_expiry_and_gaps(self):
+        day = dt.date(2020, 12, 15)
+        history = {
+            day: {"a": (2, 120000)},
+            day + dt.timedelta(days=29): {"b": (1, 65000)},
+            day + dt.timedelta(days=61): {"a": (1, 90000)},
+        }
+        rows, table, choices, changes = rolling(
+            history, {"a": {"artist": "A"}, "b": {"artist": "B"}}
+        )
+        self.assertEqual(rows[29], [("A", 120000), ("B", 65000)])
+        self.assertEqual(rows[30], [("B", 65000)])
+        self.assertEqual(choices[30], ["b"])
+        self.assertEqual(rows[59], [])
+        self.assertEqual(changes[30][0][1:4], [0, 0, 0])
+        self.assertEqual(table, [["A", 90000, 1, 1]])
+
+    def test_rolling_counts_every_track_and_promotes_lower_ranks(self):
+        day = dt.date(2024, 1, 1)
+        meta = {k: {"artist": str(k)} for k in range(31)}
+        meta[31] = {"artist": "30"}
+        history = {
+            day: {k: (1, 200000) for k in range(30)},
+            day + dt.timedelta(days=1): {30: (1, 60000), 31: (1, 70000)},
+            day + dt.timedelta(days=30): {30: (1, 40000)},
+        }
+        rows, table, choices, _ = rolling(history, meta)
+        self.assertEqual(len(rows[0]), 10)
+        self.assertNotIn("30", dict(rows[29]))
+        self.assertEqual(rows[30], [("30", 170000)])
+        self.assertEqual(table, [["30", 170000, 3, 2]])
+        self.assertEqual(choices[30], [30, 31])

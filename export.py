@@ -42,7 +42,8 @@ def main():
     base = out / "build"
     base.mkdir()
     media = args.media.resolve()
-    step = args.step / 7
+    artist_mode = data.get("artist_mode") is True
+    step = data["step"] if artist_mode else args.step / 7
     report = out / "Fortschritt.txt"
 
     def update(msg):
@@ -59,9 +60,16 @@ def main():
         if (media / "offsets.json").exists()
         else {}
     )
-    update("Tonspur wird gemischt.")
-    master = base / "master"
-    race.build(days, tracks, master, media, step, offsets, window, ranking=ranking)
+    if artist_mode:
+        master = args.charts.resolve().parent / "film"
+        media = master / "assets"
+        if not (master / "cues.csv").is_file():
+            parser.error("Build the artist film with artists.py --window 30 first.")
+        update("Artist-Profilbilder und Tonspur werden aus dem Filmprojekt übernommen.")
+    else:
+        update("Tonspur wird gemischt.")
+        master = base / "master"
+        race.build(days, tracks, master, media, step, offsets, window, ranking=ranking)
     shutil.copyfile(master / "cues.csv", out / "Musikeinsaetze.csv")
     rows = list(
         csv.DictReader((master / "cues.csv").open(encoding="utf-8-sig"), delimiter=";")

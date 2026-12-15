@@ -317,7 +317,7 @@ def mix_audio(weeks, tracks, folder, media, step, offsets, prior=0, half_seconds
 
 
 def build(
-    weeks, meta, folder, media, step, offsets, window, prior=0, ranking="minutes"
+    weeks, meta, folder, media, step, offsets, window, prior=0, ranking="minutes", soundtrack=None
 ):
     assets = folder / "assets"
     assets.mkdir(exist_ok=True, parents=True)
@@ -331,7 +331,13 @@ def build(
             shutil.copyfile(art, dst)
             m["cover"] = "assets/" + dst.name
     duration = round(step * len(weeks), 8)
-    ok, missing = mix_audio(weeks, tracks, folder, media, step, offsets, prior)
+    if soundtrack is not None:
+        audio_days,audio_meta,audio_media,audio_offsets=soundtrack
+        if len(audio_days)!=len(weeks):
+            raise ValueError("Timeline and audio length differ")
+        ok,missing=mix_audio(audio_days,audio_meta,folder,audio_media,step,audio_offsets)
+    else:
+        ok, missing = mix_audio(weeks, tracks, folder, media, step, offsets, prior)
     data = json.dumps(
         dict(
             ranking=ranking,

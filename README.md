@@ -12,6 +12,21 @@ python -m pip install tzdata
 hyperframes doctor
 ```
 
+## Artist-Top-10 der letzten 30 Tage
+
+`artists.py --window 30` nutzt dieselbe Tagesachse, Animation und Geschwindigkeit wie die Songcharts. Jede Tageswertung enthält die Minuten dieses Tages und der 29 vorherigen Kalendertage. Das Fenster läuft über Monats- und Jahresgrenzen weiter. Bei Gleichstand entscheiden zuerst die Zahl der Wiedergaben und dann der Name. Die Nummer eins zeigt den aktuellen Musiktitel, darunter stehen die übrigen neun Artists mit der Anzahl verschiedener Titel im Fenster.
+
+```powershell
+python artists.py "D:\Daten\my_spotify_data.zip" --window 30 --out artists30 --prepare
+python artist_photos.py artists30/profiles.json --out artists30/portraits
+python artists.py "D:\Daten\my_spotify_data.zip" --window 30 --out artists30 --media mein-lauf/medien
+python export.py artists30/charts.json --out artists30/videos --media artists30/portraits
+```
+
+Die ersten zwei Befehle sind optional. Der Fotoimport fragt mit Spotify-Track-IDs die Artist-Profile ab. Du kannst im Ordner `portraits` auch eigene Bilder unter dem Schlüssel aus `profiles.json` ablegen. Fehlt ein Bild, erscheinen Initialen. Der Film spielt vorhandene lokale Hörproben des führenden Artists. Für jeden Einsatz sucht er zuerst den Song mit den meisten Hörminuten im aktuellen Fenster. Fehlt ein passender Titel, bleibt die Stelle still.
+
+Mit `--exclude-platform` kannst du Geräte bei beiden ZIP-Aufrufen identisch filtern. Standard sind drei Sekunden je Woche. Die interaktive Datei `30-Day-Artists.html` enthält die Bilder und folgt beim Suchen dem gewählten Tagesstand. `Top-10.csv` enthält den Endstand. Alle Ausgaben bleiben lokal.
+
 ## All-Time Artists
 
 Der eigene Modus `artists.py` summiert die gehörte Zeit ab dem ersten Tag, auch für Songs außerhalb der Songcharts. Die Top 30 beginnen an Silvester nicht von vorn. Jeder Eintrag zählt einmal für den Albuminterpreten aus `master_metadata_album_artist_name`. Gastbeiträge werden nicht zusätzlich gezählt. Bei gleicher Hördauer entscheiden die Zahl der Wiedergaben und anschließend der Name.

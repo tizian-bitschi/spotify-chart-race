@@ -35,21 +35,35 @@ const fmt=n=>n.toLocaleString('de-DE'),last=chartData.days.length-1,begin=Date.p
 const stamp=n=>new Date(begin+n*86400000).toLocaleDateString('de-DE',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'});
 $('range').textContent=stamp(0)+'   –   '+stamp(last);
 $('summary').textContent=fmt(standings.length)+' Artists · '+fmt(Math.round(standings.reduce((n,r)=>n+r[1],0)/60000))+' Hörminuten';
+let activeTable=standings,tableDay=-1;
+const pool=new Map();
+function follow(d){
+ if(!chartData.window||d===tableDay)return;
+ if(d<tableDay){pool.clear();tableDay=-1}
+ for(let i=tableDay+1;i<=d;i++){
+  for(const row of changes[i]){if(row[1])pool.set(row[0],row);else pool.delete(row[0])}
+ }
+ tableDay=d;
+ activeTable=Array.from(pool.values()).sort((a,b)=>b[1]-a[1]||b[2]-a[2]||a[4]-b[4]);
+ $('range').textContent=stamp(Math.max(0,d-chartData.window+1))+'   –   '+stamp(d);
+ $('summary').textContent=fmt(activeTable.length)+' Artists · '+fmt(Math.round(activeTable.reduce((n,r)=>n+r[1],0)/60000))+' Hörminuten';
+ search();
+}
 function search(){
  const term=$('query').value.toLowerCase().trim();let count=0;$('results').replaceChildren();
- standings.forEach(([a,m,n,k],i)=>{
+ activeTable.forEach(([a,m,n,k],i)=>{
   if(!a.toLowerCase().includes(term))return;
   if(++count>30)return;
   const tr=document.createElement('tr');
   for(const s of [fmt(i+1),a,fmt(Math.round(m/60000)),fmt(n),fmt(k)]){let cell=document.createElement('td');cell.textContent=s;tr.append(cell)}
   $('results').append(tr);
  });
- $('more').textContent=term?fmt(count)+' Treffer · '+Math.min(30,count)+' angezeigt':'Top 30 von '+fmt(standings.length);
+ $('more').textContent=term?fmt(count)+' Treffer · '+Math.min(30,count)+' angezeigt':'Top 30 von '+fmt(activeTable.length);
 }
 $('query').oninput=search;search();
 let t=chartData.duration,playing=false,previous=0,frame;
 $('seek').max=chartData.duration;
-function show(){draw(t);$('seek').value=t;$('date').textContent=stamp(Math.min(last,Math.floor(t/chartData.step)))}
+function show(){follow(Math.min(last,Math.floor(t/chartData.step+1e-8)));draw(t);$('seek').value=t;$('date').textContent=stamp(Math.min(last,Math.floor(t/chartData.step)))}
 function stop(){playing=false;cancelAnimationFrame(frame);$('play').textContent='Abspielen'}
 function tick(now){
  if(!playing)return;

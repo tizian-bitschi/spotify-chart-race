@@ -8,7 +8,11 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 
-def cover(kind, item_id):
+def entity_data(kind, item_id):
+    if kind not in {"track", "album", "artist"} or not re.fullmatch(
+        r"[a-zA-Z0-9]{22}", item_id
+    ):
+        raise ValueError("Invalid Spotify identifier")
     with urlopen(f"https://open.spotify.com/embed/{kind}/{item_id}", timeout=20) as r:
         html = r.read().decode("utf-8")
     match = re.search(
@@ -17,7 +21,11 @@ def cover(kind, item_id):
     if not match:
         raise ValueError("Keine Embed-Daten gefunden. Seitenaufbau prüfen.")
     data = json.loads(match[1])
-    entity = data["props"]["pageProps"]["state"]["data"]["entity"]
+    return data["props"]["pageProps"]["state"]["data"]["entity"]
+
+
+def cover(kind, item_id):
+    entity = entity_data(kind, item_id)
     images = (entity.get("visualIdentity") or {}).get("image")
     if not images:
         raise ValueError("Spotify liefert für diesen Eintrag kein Cover.")
