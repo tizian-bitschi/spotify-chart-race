@@ -13,6 +13,15 @@ from pathlib import Path
 import race
 
 
+def export_ranking(data):
+    """Artist charts are always ranked and displayed by time, even in older slices."""
+    if data.get("artist_mode") or any(
+        t.get("isArtist") for t in data["tracks"].values()
+    ):
+        return "minutes"
+    return data.get("ranking", "plays")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("charts", type=Path)
@@ -25,7 +34,7 @@ def main():
     data = json.loads(args.charts.read_text("utf-8-sig"))
     days, tracks = data["weeks"], data["tracks"]
     window = data["window_days"]
-    ranking = data.get("ranking", "plays")
+    ranking = export_ranking(data)
     if not days or data.get("days_per_sample") != 1 or window not in (7, 30):
         parser.error("Use charts.json from race.py --mode data")
     if any(

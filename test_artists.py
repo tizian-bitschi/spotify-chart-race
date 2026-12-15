@@ -2,9 +2,20 @@ import datetime as dt
 import unittest
 
 from artists import cumulative, rolling, safe
+from export import export_ranking
 
 
 class ArtistTests(unittest.TestCase):
+    def test_artist_years_use_minutes_without_a_ranking_field(self):
+        self.assertEqual(
+            export_ranking({"tracks": {"a": {"isArtist": True}}}), "minutes"
+        )
+        self.assertEqual(export_ranking({"artist_mode": True, "tracks": {}}), "minutes")
+        self.assertEqual(export_ranking({"tracks": {}}), "plays")
+        self.assertEqual(
+            export_ranking({"tracks": {}, "ranking": "minutes"}), "minutes"
+        )
+
     def test_sums_all_songs_without_expiring_history(self):
         meta = {"x": {"artist": "A"}, "y": {"artist": "A"}, "z": {"artist": "B"}}
         days = {

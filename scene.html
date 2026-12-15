@@ -6,7 +6,7 @@
 (()=>{
 const {weeks,tracks,step,window_days,ranking}=RACE_JSON;
 const artistMode=Object.values(tracks).some(t=>t.isArtist);
-const byTime=ranking==='minutes';
+const byTime=artistMode||ranking==='minutes';
 const value=row=>byTime?row.ms:row.n;
 const display=v=>byTime?(v/60000).toFixed(v<6000000?1:0):String(Math.max(1,Math.round(v)));
 const c=document.getElementById('board').getContext('2d'), ink='#151224', paper='#FFF9E9', tau=Math.PI*2;
