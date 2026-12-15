@@ -42,6 +42,19 @@ Die Auswertung berücksichtigt auch Skips mit mehr als 30 Sekunden, korrigiert O
 
 `All-Time-Artists.html` läuft offline, enthält die durchsuchbare Rangliste aller Artists und zeigt das Rennen ohne Ton. Die Tabelle in `Top-30.csv` enthält den Endstand. Beide Dateien enthalten persönliche Daten. Für den Film wählt das Tool lokale Ausschnitte des jeweils führenden Artists aus und wechselt bei längeren Führungsphasen den Titel. Die verwendeten Dateien stehen in `film/cues.csv`. Ohne passende Audiodatei bleibt der Abschnitt still.
 
+### Fortlaufende Linien
+
+Mit `--lines` zeichnet der All-Time-Modus die kumulierten Hörminuten als Linien. Nutze dafür einen eigenen Ausgabeordner.
+
+```powershell
+python artists.py "D:\Daten\my_spotify_data.zip" --out linien --media mein-lauf/medien --lines
+Set-Location linien/film
+hyperframes check
+hyperframes render --fps 30 --output ../Verlauf.mp4
+```
+
+Die Zeitachse beginnt am ersten Hörtag und wächst bis zum aktuellen Tag im Film. Die Skala der Minuten passt sich dem Spitzenwert an. Die aktuellen Top 30 erscheinen mit ihrem gesamten bisherigen Verlauf. Die fünf führenden Artists sind direkt am Linienende beschriftet. In der Datei `All-Time-Artists-Lines.html` kannst du auch Artists außerhalb der Top 30 suchen und per Klick auf die Tabellenzeile hervorheben. Die Tabelle neben dem Graphen zeigt den Endstand. Die Auswahl zeigt den Wert am gewählten Datum.
+
 ## Gesamtfilm und Jahresfilme
 
 Für einen vollständigen Lauf mit eigenen Audiodateien verwendest du einen neuen Zielordner. Die Zuordnung der Dateien steht unter „Bild und Ton“. Der optionale Spotify-Import lässt sich nach dem ersten Befehl ausführen.

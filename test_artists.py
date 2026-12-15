@@ -1,11 +1,24 @@
 import datetime as dt
 import unittest
 
-from artists import cumulative, rolling, safe
+from artists import cumulative, minute_series, rolling, safe
 from export import export_ranking
 
 
 class ArtistTests(unittest.TestCase):
+    def test_line_retains_history_before_entry_and_across_gaps(self):
+        start = dt.date(2020, 2, 28)
+        history = {
+            start + dt.timedelta(days=3): {"x": (1, 90000)},
+            start: {"x": (1, 40000), "y": (2, 80000)},
+            start + dt.timedelta(days=1): {"z": (1, 31000)},
+        }
+        meta = {"x": {"artist": "A"}, "y": {"artist": "A"}, "z": {"artist": "B"}}
+        self.assertEqual(
+            minute_series(history, meta, ["B", "A"]),
+            [[[1, 31000]], [[0, 120000], [3, 210000]]],
+        )
+
     def test_artist_years_use_minutes_without_a_ranking_field(self):
         self.assertEqual(
             export_ranking({"tracks": {"a": {"isArtist": True}}}), "minutes"
@@ -41,6 +54,15 @@ class ArtistTests(unittest.TestCase):
         self.assertEqual(len(rows[0]), 30)
         self.assertNotIn("0", dict(rows[0]))
         self.assertEqual(rows[1][0], ("0", 92000))
+        lines = minute_series(
+            {
+                day: {i: (1, 60000 + i) for i in meta},
+                day + dt.timedelta(days=1): {0: (1, 32000)},
+            },
+            meta,
+            [str(i) for i in range(31)],
+        )
+        self.assertEqual(lines[0], [[0, 60000], [1, 92000]])
 
     def test_ties_and_safe_embedding(self):
         day = dt.date(2024, 1, 1)

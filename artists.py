@@ -348,7 +348,23 @@ def artist_viewer(folder, portraits):
     )
 
 
-def build(history, meta, folder, media, step=0.06, window=None):
+def minute_series(history, meta, names):
+    """Keep every increment, including those before an artist first enters the top 30."""
+    origin = min(history)
+    index = {name: i for i, name in enumerate(names)}
+    series = [[] for _ in names]
+    totals = Counter()
+    for day in sorted(history):
+        increments = Counter()
+        for key, (_, ms) in history[day].items():
+            increments[meta[key]["artist"]] += ms
+        for artist, ms in increments.items():
+            totals[artist] += ms
+            series[index[artist]].append([(day - origin).days, totals[artist]])
+    return series
+
+
+def build(history, meta, folder, media, step=0.06, window=None, lines=False):
     if window:
         return build_window(history, meta, folder, media, step, folder / "portraits")
     rows, standings, songs, first = cumulative(history, meta)
@@ -361,6 +377,8 @@ def build(history, meta, folder, media, step=0.06, window=None):
     assets.mkdir(exist_ok=True, parents=True)
     (project / "compositions").mkdir(exist_ok=True)
     top_names = sorted({a for row in rows for a, _ in row})
+    if lines:
+        top_names = [a for a, *_ in standings]
     ids = {a: i for i, a in enumerate(top_names)}
     days = [[[ids[a], ms] for a, ms in row] for row in rows]
     schedule, offsets = audio_schedule(rows, songs, first, meta, media, step, hold)
@@ -399,10 +417,14 @@ def build(history, meta, folder, media, step=0.06, window=None):
             for n, (a, ms, count, tracks) in enumerate(standings[:30], 1)
         ],
     )
+    if lines:
+        payload["series"] = minute_series(history, meta, top_names)
     (folder / "artists.json").write_text(safe(payload), "utf8")
-    engine = (BASE / "artists.js").read_text("utf-8-sig")
+    engine = (BASE / ("artist_lines.js" if lines else "artists.js")).read_text(
+        "utf-8-sig"
+    )
     script = engine + "\nconst chartData=" + safe(payload) + ";"
-    title = "30-Day Artists" if window else "All-Time Artists"
+    title = "All-Time Artists Lines" if lines else "All-Time Artists"
     root = (
         (BASE / "index.html")
         .read_text("utf-8-sig")
@@ -449,7 +471,7 @@ draw(0);window.__timelines.race=tl;
         "days,",
         len(standings),
         "artists,",
-        len(ids),
+        len({a for row in rows for a, _ in row}),
         "in top 30,",
         duration,
         "seconds,",
@@ -468,6 +490,9 @@ def main():
     parser.add_argument("--out", type=Path, default=Path("artist-build"))
     parser.add_argument("--media", type=Path, default=BASE / "media")
     parser.add_argument("--seconds-per-day", type=float)
+    parser.add_argument(
+        "--lines", action="store_true", help="All-time trajectories instead of bars"
+    )
     parser.add_argument("--portraits", type=Path)
     parser.add_argument(
         "--prepare", action="store_true", help="Only build the artist photo manifest"
@@ -481,6 +506,8 @@ def main():
         help="Rolling days. Omit for all-time totals.",
     )
     args = parser.parse_args()
+    if args.lines and args.window:
+        parser.error("--lines requires all-time ranking")
     if args.seconds_per_day is None:
         args.seconds_per_day = 3 / 7 if args.window else 0.06
     if not 1 / 30 <= args.seconds_per_day <= 1:
@@ -499,7 +526,9 @@ def main():
             args.prepare,
         )
     else:
-        build(history, meta, args.out, args.media, args.seconds_per_day)
+        build(
+            history, meta, args.out, args.media, args.seconds_per_day, lines=args.lines
+        )
 
 
 if __name__ == "__main__":

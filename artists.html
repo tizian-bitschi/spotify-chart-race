@@ -15,6 +15,9 @@ p{color:#bab6d8}small{color:#dbff61;font-weight:700;letter-spacing:.08em}table{w
 th{font-size:13px;font-weight:500;color:#bab6d8}td,th{padding:10px 5px;text-align:right;border-bottom:1px solid #302c49}
 td:first-child,th:first-child{text-align:left;color:#b3a4ff}td:nth-child(2),th:nth-child(2){text-align:left}td:nth-child(3){font-weight:750;color:#dbff61}td:nth-child(2){font-weight:650}tr:first-child td{border-top:0}#date{font-size:14px}
 @media(max-width:780px){main{display:block;width:min(94%,560px);margin:14px auto}aside{position:static}section{margin-top:42px}td,th{padding:9px 3px;font-size:14px}td:last-child,th:last-child{display:none}}
+.selectable{cursor:pointer}.selectable:hover,.selectable:focus,.chosen{background:#332c51}.chosen td:nth-child(2){color:#dbff61}
+#focusbox{margin:8px 0 16px;padding:12px 14px;border-left:3px solid #dbff61;background:#211e37}
+#focusbox button{font-size:14px;min-width:0;margin-left:10px;padding:5px 8px}
 </style></head>
 <body><main><aside>
 <canvas id="board" aria-label="Kumulierte Top 30 im Zeitverlauf" width="1080" height="1920"></canvas>
@@ -25,6 +28,7 @@ td:first-child,th:first-child{text-align:left;color:#b3a4ff}td:nth-child(2),th:n
 <p id="summary"></p>
 <p>Links läuft die Top 30 ab dem ersten Hörtag. Die Tabelle zeigt den Endstand. Die Suche umfasst alle Artists. Diese interaktive Ansicht ist stumm.</p>
 <input id="query" type="search" placeholder="Artist suchen" aria-label="Artist suchen">
+<div id="focusbox" hidden><span id="focusvalue"></span><button id="clear" type="button">Zurücksetzen</button></div>
 <table><thead><tr><th>Platz</th><th>Artist</th><th>Minuten</th><th>Plays</th><th>Titel</th></tr></thead><tbody id="results"></tbody></table>
 <p id="more"></p><p>Quelle: Spotify Extended Streaming History. Gezählt wird die gesamte Dauer jeder Wiedergabe über 30 Sekunden, einschließlich Skips. Die Zuordnung folgt dem Albuminterpreten.</p>
 </section></main>
@@ -55,6 +59,11 @@ function search(){
   if(!a.toLowerCase().includes(term))return;
   if(++count>30)return;
   const tr=document.createElement('tr');
+  if(chartData.series){
+    tr.className='selectable'+(chartData.focus===i?' chosen':'');tr.tabIndex=0;
+    tr.onclick=()=>highlight(chartData.focus===i?null:i);
+    tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tr.click()}};
+  }
   for(const s of [fmt(i+1),a,fmt(Math.round(m/60000)),fmt(n),fmt(k)]){let cell=document.createElement('td');cell.textContent=s;tr.append(cell)}
   $('results').append(tr);
  });
@@ -63,7 +72,22 @@ function search(){
 $('query').oninput=search;search();
 let t=chartData.duration,playing=false,previous=0,frame;
 $('seek').max=chartData.duration;
-function show(){follow(Math.min(last,Math.floor(t/chartData.step+1e-8)));draw(t);$('seek').value=t;$('date').textContent=stamp(Math.min(last,Math.floor(t/chartData.step)))}
+function highlight(id){chartData.focus=id;search();show()}
+$('clear').onclick=()=>highlight(null);
+function show(){
+ const day=Math.min(last,Math.floor(t/chartData.step+1e-8));
+ follow(day);draw(t);$('seek').value=t;$('date').textContent=stamp(day);
+ if(!chartData.series)return;
+ const id=chartData.focus;
+ $('focusbox').hidden=id==null;
+ if(id!=null){
+   const events=chartData.series[id];
+   let n=events.length-1;
+   while(n>=0&&events[n][0]>day)n--;
+   const val=n<0?0:events[n][1];
+   $('focusvalue').textContent=chartData.names[id]+' · '+stamp(day)+' · '+fmt(Math.round(val/60000))+' Min.';
+ }
+}
 function stop(){playing=false;cancelAnimationFrame(frame);$('play').textContent='Abspielen'}
 function tick(now){
  if(!playing)return;
@@ -72,5 +96,9 @@ function tick(now){
 }
 $('play').onclick=()=>{if(playing)return stop();if(t>=chartData.duration)t=0;playing=true;previous=performance.now();$('play').textContent='Pause';frame=requestAnimationFrame(tick)};
 $('seek').oninput=()=>{t=Number($('seek').value);previous=performance.now();show()};
+if(chartData.series){
+ document.title='All-Time Artists · Hörminuten';
+ document.querySelector('#summary + p').textContent='Wähle einen Artist in der Tabelle, um seine Linie ab der ersten Wiedergabe zu verfolgen. Die Tabelle zeigt den Endstand. Die Zeitleiste und der Graph zeigen den gewählten Tag. Die interaktive Ansicht ist stumm.';
+}
 show();
 </script></body></html>
