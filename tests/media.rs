@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
-use zip::{ZipWriter, write::SimpleFileOptions};
+mod common;
 
 const SONG: &str = "a9d9fb9e0c6389a1";
 const ARTIST: &str = "0bd9cec57e506e1c";
@@ -8,18 +8,19 @@ const A: &str = "AAAAAAAAAAAAAAAAAAAAAA";
 const B: &str = "BBBBBBBBBBBBBBBBBBBBBB";
 
 fn archive(dir: &Path, songs: &[(&str, &str, u64)]) {
-    let rows: Vec<_>=songs.iter().map(|(title,id,ms)|json!({
-        "ts":"2024-01-31T23:15:00Z","master_metadata_album_artist_name":"Band",
-        "master_metadata_track_name":title,"ms_played":ms,"spotify_track_uri":format!("spotify:track:{id}")
-    })).collect();
-    let mut zip = ZipWriter::new(fs::File::create(dir.join("history.zip")).unwrap());
-    zip.start_file(
-        "Streaming_History_Audio_1.json",
-        SimpleFileOptions::default(),
-    )
-    .unwrap();
-    serde_json::to_writer(&mut zip, &rows).unwrap();
-    zip.finish().unwrap();
+    let rows = songs
+        .iter()
+        .map(|(title, id, ms)| {
+            json!({
+                "ts": "2024-01-31T23:15:00Z",
+                "master_metadata_album_artist_name": "Band",
+                "master_metadata_track_name": title,
+                "ms_played": ms,
+                "spotify_track_uri": format!("spotify:track:{id}")
+            })
+        })
+        .collect();
+    common::write_history(dir.join("history.zip"), &Value::Array(rows));
 }
 
 fn inspect(dir: &Path) -> Value {
@@ -104,6 +105,7 @@ fn refreshes_ids_images_and_offsets_without_modifying_sources() {
     );
     assert_eq!(fs::read(media.join(format!("{B}.mp3"))).unwrap(), b"source");
 }
+
 #[test]
 fn portrait_uses_all_songs_by_duration_then_encounter_order() {
     let dir = tempfile::tempdir().unwrap();

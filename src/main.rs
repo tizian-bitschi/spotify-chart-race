@@ -32,7 +32,17 @@ enum Cli {
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse() {
-
+        Cli::Media {
+            zip,
+            options,
+            media,
+            portraits,
+        } => {
+            let history = chart_race::history::read_history(&zip, &options)?;
+            let report = chart_race::media::inspect(&history, &media, &portraits)?;
+            serde_json::to_writer(std::io::stdout().lock(), &report)?;
+            Ok(())
+        }
         Cli::Artists(command) => command.run(),
         Cli::Songs(args) => args.run(),
         Cli::History { zip, options, json } => history(zip, options, json),
