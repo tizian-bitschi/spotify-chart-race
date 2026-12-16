@@ -145,6 +145,7 @@ function artistChart(canvas,data){
     dot(127+15*Math.cos(seconds*2),1826+15*Math.sin(seconds*2),3,ink);
     label(names[leader],222,1807,40,color(leader),756,'left',true);
     label(cue?.[1]||'All-time leader',222,1854,32,paper,755);
+    return i;
   };
   return draw;
 }

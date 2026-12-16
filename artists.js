@@ -39,7 +39,8 @@ function artistChart(canvas,data){
   // Sample nearby rank positions to give even a one-day overtake a short visible path.
   const positions=days.map(day=>new Map(day.map(([id,n],i)=>[id,[i,n]])));
   return function draw(seconds){
-    const t=Math.max(0,Math.min(seconds,data.duration)),day=Math.min(days.length-1,t/step);
+    const t=Math.max(0,Math.min(seconds,data.duration)),position=t/step;
+    const day=Math.min(days.length-1,Math.max(position,Math.floor(position+1e-8)));
     const i=Math.floor(day),j=Math.min(days.length-1,i+1),f=day-i;
     const winner=days[i][0][0],peak=days[i][0][1]*(1-f)+days[j][0][1]*f;
     rect(0,0,1080,1920,ink);
@@ -106,5 +107,6 @@ function artistChart(canvas,data){
     label(names[winner],251,1788,40,lime,675);
     label(active?.[1]||'All-time leader',251,1840,32,paper,707,false);
     rect(0,1908,1080*clamp(day/Math.max(1,days.length-1)),12,lime);
+    return i;
   }
 }

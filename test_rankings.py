@@ -1,48 +1,24 @@
 """Check the generated Artist rankings in local Chrome."""
 
-import importlib.util
-import json
-from pathlib import Path
-import subprocess
-import sys
-import tempfile
-import unittest
-import zipfile
+from browser_fixture import BrowserTestCase, wiedergabe
 
 
-@unittest.skipUnless(importlib.util.find_spec("playwright"), "Install playwright for browser tests")
-class RankingTests(unittest.TestCase):
+class RankingTests(BrowserTestCase):
     def setUp(self):
-        from playwright.sync_api import sync_playwright
-
-        pw = sync_playwright().start()
-        self.addCleanup(pw.stop)
-        browser = pw.chromium.launch(channel="chrome")
-        self.addCleanup(browser.close)
-        self.page = browser.new_page()
-        self.page.set_default_timeout(3000)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.folder = Path(tmp.name)
-        source = self.folder / "history.zip"
-        records = []
-
-        def play(day, artist, song, minutes):
-            records.append(dict(ts=day + "T12:00:00Z", master_metadata_album_artist_name=artist,
-                                master_metadata_track_name=song, ms_played=minutes * 60000))
-
-        play("2023-11-30", "Band Alt", "Intro", 1)
-        play("2023-12-31", "Solo", "Intro", 50)
+        super().setUp()
+        records = [
+            wiedergabe("2023-11-30", "Band Alt", 1, "Intro"),
+            wiedergabe("2023-12-31", "Solo", 50, "Intro"),
+        ]
         for i in range(1, 33):
             name = f"Band {i:02}"
-            play("2023-12-31", name, "A", 33 - i)
-            play("2023-12-31", name, "A", 1)
-            play("2023-12-31", name, "B", 1)
-        with zipfile.ZipFile(source, "w") as archive:
-            archive.writestr("Streaming_History_Audio.json", json.dumps(records))
+            records.extend([
+                wiedergabe("2023-12-31", name, 33 - i, "A"),
+                wiedergabe("2023-12-31", name, 1, "A"),
+                wiedergabe("2023-12-31", name, 1, "B"),
+            ])
         for args in (["--window", "30"], [], ["--lines"]):
-            subprocess.run([sys.executable, Path(__file__).with_name("artists.py"), source,
-                            "--out", self.folder, "--media", self.folder, *args], check=True)
+            self.build_charts(records, *args)
 
     def test_search_keeps_ranks_and_follows_only_the_rolling_window(self):
         page = self.page

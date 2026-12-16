@@ -29,7 +29,7 @@ td:first-child,th:first-child{text-align:left;color:#b3a4ff}td:nth-child(2),th:n
 <p id="description"></p>
 <input id="query" type="search" placeholder="Artist suchen" aria-label="Artist suchen">
 <div id="focusbox" hidden><span id="focusvalue"></span><button id="clear" type="button">Zurücksetzen</button></div>
-<table data-limit="RANK_LIMIT"><thead><tr><th>Platz</th><th>Artist</th><th>Minuten</th><th>Plays</th><th title="Verschiedene Songs">Songs</th></tr></thead><tbody id="results"></tbody></table>
+<table data-limit="RANK_LIMIT"><thead><tr><th>Platz</th><th>Artist</th><th>Minuten</th><th>Wiedergaben</th><th title="Verschiedene Songs">Songs</th></tr></thead><tbody id="results"></tbody></table>
 <p id="more"></p><p>Quelle: Spotify Extended Streaming History. Gezählt wird die gesamte Dauer jeder Wiedergabe über 30 Sekunden, einschließlich Skips. Die Zuordnung folgt dem Albuminterpreten.</p>
 </section></main>
 <script>
@@ -81,8 +81,7 @@ $('seek').max=chartData.duration;
 function highlight(id){chartData.focus=id;search();show()}
 $('clear').onclick=()=>highlight(null);
 function show(){
- const renderedDay=draw(t);
- const day=chartData.window?renderedDay:Math.min(last,Math.floor(t/chartData.step+1e-8));
+ const day=draw(t);
  follow(day);$('seek').value=t;$('date').textContent=stamp(day);
  if(!chartData.series)return;
  const id=chartData.focus;

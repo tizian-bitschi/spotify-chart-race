@@ -1,42 +1,13 @@
 """Read the actual line endpoints and labels in the generated Chrome viewer."""
 
-import importlib.util
-import json
-from pathlib import Path
-import subprocess
-import sys
-import tempfile
-import unittest
-import zipfile
+from browser_fixture import BrowserTestCase, wiedergabe
 
 
-@unittest.skipUnless(importlib.util.find_spec("playwright"), "Install playwright for browser tests")
-class ArtistLinesTests(unittest.TestCase):
-    def viewer(self, plays):
-        from playwright.sync_api import sync_playwright
-
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        folder = Path(tmp.name)
-        records = [
-            dict(ts=f"2023-01-{day:02}T12:00:00Z", master_metadata_album_artist_name=name,
-                 master_metadata_track_name=name, spotify_track_uri=f"spotify:track:{i:022}",
-                 ms_played=minutes * 60000)
-            for i, (day, name, minutes) in enumerate(plays)
-        ]
-        source = folder / "history.zip"
-        with zipfile.ZipFile(source, "w") as archive:
-            archive.writestr("Streaming_History_Audio.json", json.dumps(records))
-        subprocess.run([
-            sys.executable, Path(__file__).with_name("artists.py"), source,
-            "--lines", "--seconds-per-day", "1", "--out", folder, "--media", folder,
-        ], check=True)
-        pw = sync_playwright().start()
-        self.addCleanup(pw.stop)
-        browser = pw.chromium.launch(channel="chrome")
-        self.addCleanup(browser.close)
-        self.page = browser.new_page()
-        self.page.set_default_timeout(5000)
+class ArtistLinesTests(BrowserTestCase):
+    def viewer(self, wiedergaben):
+        records = [wiedergabe(f"2023-01-{day:02}", name, minutes)
+                   for day, name, minutes in wiedergaben]
+        self.build_charts(records, "--lines", "--seconds-per-day", "1")
         self.page.add_init_script("""
             const ctx = CanvasRenderingContext2D.prototype;
             const paint = ctx.fillText, arc = ctx.arc;
@@ -51,7 +22,7 @@ class ArtistLinesTests(unittest.TestCase):
                 return arc.call(this,x,y,...args);
             };
         """)
-        self.page.goto((folder / "All-Time-Artists-Lines.html").as_uri())
+        self.page.goto((self.folder / "All-Time-Artists-Lines.html").as_uri())
 
     def check_frame(self, seconds, minutes, names):
         self.page.fill("#seek", str(seconds))
@@ -70,7 +41,7 @@ class ArtistLinesTests(unittest.TestCase):
         self.check_frame(0.5, [2, 10.5], "AB")
         self.check_frame(1, [2, 20], "AB")
 
-    def test_selected_artist_before_first_play_outside_top_30_and_back(self):
+    def test_selected_artist_before_first_wiedergabe_outside_top_30_and_back(self):
         self.viewer([(1, "A", 2), (2, "C", 1)]
                     + [(3, f"Other {n}", 3) for n in range(30)]
                     + [(4, "C", 19)])
