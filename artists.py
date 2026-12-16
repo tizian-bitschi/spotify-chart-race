@@ -1,9 +1,8 @@
-"""Cumulative or rolling Top 30 by Spotify album artist. Local HTML, CSV and HyperFrames."""
+"""Cumulative Top 30 or rolling Top 10 by Spotify album artist. Local HTML, CSV and HyperFrames."""
 
 import argparse
 import hashlib
 import datetime as dt
-import itertools
 import json
 import math
 import shutil
@@ -11,10 +10,13 @@ import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import local_media
 import race
 
+WINDOW_LIMIT = 10
+ALL_TIME_LIMIT = 30
 BASE = Path(__file__).resolve().parent
-AUDIO = ["mp3", "m4a", "wav", "flac", "ogg", "opus", "aac", "mp4"]
 
 
 def cumulative(history, meta):
@@ -40,7 +42,7 @@ def cumulative(history, meta):
         def order(a):
             return (-totals[a], -plays[a], a.casefold(), a)
 
-        top = sorted(candidates, key=order)[:30]
+        top = sorted(candidates, key=order)[:ALL_TIME_LIMIT]
         rows.append([(a, totals[a]) for a in top])
     standings = [
         [a, totals[a], plays[a], len(songs[a])] for a in sorted(totals, key=order)
@@ -77,7 +79,7 @@ def rolling(history, meta, window=30):
                 if not totals[a]:
                     del totals[a], plays[a], songs[a]
         ranked = sorted(totals, key=lambda a: (-totals[a], -plays[a], name_order[a]))
-        rows.append([(a, totals[a]) for a in ranked[:10]])
+        rows.append([(a, totals[a]) for a in ranked[:WINDOW_LIMIT]])
         changes.append(
             [
                 [a, totals[a], plays[a], len(songs.get(a, ())), name_order[a]]
@@ -89,47 +91,46 @@ def rolling(history, meta, window=30):
     return rows, standings, choices, changes
 
 
+def artist_phases(rows, hold):
+    def leader(day):
+        return day[0][0] if day else None
+
+    for start, end, artist in race.consecutive_runs(rows, leader):
+        yield start, end + hold if end == len(rows) else end, artist
+
+
+def add_cue(clips, key, days, source_s):
+    for day in range(days):
+        clip = dict(rows=[dict(k=key)] if key else [])
+        if day == 0 and key:
+            clip.update(cue_start=True, source_s=source_s)
+        clips.append(clip)
+
+
 def rolling_music(rows, choices, meta, media, step, hold):
     """Use the highest-minute available track of the leader at each cue start."""
-    schedule, offsets = [], {}
+    schedule = []
     limit = max(1, int(10.8 / step))
-    for artist, group in itertools.groupby(
-        rows, key=lambda day: day[0][0] if day else None
-    ):
-        i = len(schedule)
-        end = i + sum(1 for _ in group)
-        if end == len(rows):
-            end += hold
+    for i, end, _ in artist_phases(rows, hold):
         while i < end:
             options = choices[min(i, len(rows) - 1)]
             k = next(
-                (x for x in options if race.findfile(media, x, meta[x], AUDIO)), ""
+                (x for x in options if local_media.recording(media, x, meta[x])), ""
             )
             n = min(limit, end - i)
-            if k:
-                if schedule and schedule[-1] == k:
-                    alias = "repeat-" + k
-                    meta[alias] = dict(meta[k], ids=[k] + meta[k]["ids"])
-                    k = alias
-                offsets[k] = 1.25
-            schedule.extend([k] * n)
+            add_cue(schedule, k, n, 1.25)
             i += n
-    return schedule, offsets
+    return schedule
 
 
 def audio_schedule(rows, songs, first, meta, media, step, hold):
     """Rotate locally available excerpts while the artist remains on top."""
     lengths = {}
     schedule = []
-    offsets = {}
-    for artist, group in itertools.groupby(rows, key=lambda day: day[0][0]):
-        i = len(schedule)
-        end = i + sum(1 for _ in group)
-        if end == len(rows):
-            end += hold
+    for i, end, artist in artist_phases(rows, hold):
         tracks = []
         for k, _ in songs[artist].most_common():
-            f = race.findfile(media, k, meta[k], AUDIO)
+            f = local_media.recording(media, k, meta[k])
             if not f:
                 continue
             if k not in lengths:
@@ -158,7 +159,7 @@ def audio_schedule(rows, songs, first, meta, media, step, hold):
         recent = []
         while i < end:
             if not tracks:
-                schedule.extend([""] * (end - i))
+                add_cue(schedule, "", end - i, 0)
                 break
             eligible = [k for k in tracks if first[k] <= i] or tracks
             k = next((k for k in eligible if k not in recent), None)
@@ -169,21 +170,13 @@ def audio_schedule(rows, songs, first, meta, media, step, hold):
             take = math.ceil(size / math.ceil(size / limit))
             if len(tracks) == 1 and size * step < lengths[k] - 1:
                 take = size
-            if len(tracks) == 1 and recent and recent[-1] == k:
-                # Prevent adjacent uses of a short recording from merging into one long cue.
-                alias = "repeat-" + k
-                meta[alias] = dict(meta[k], ids=[k] + meta[k]["ids"])
-                k = alias
             recent.append(k)
             if len(recent) >= len(tracks) and len(tracks) > 1:
                 recent = recent[-(len(tracks) - 1) :]
-            offsets[k] = min(
-                offsets.get(k, 4),
-                max(0.3, (lengths[k.removeprefix("repeat-")] - take * step) / 2),
-            )
-            schedule.extend([k] * take)
+            source_s = min(4, max(0.3, (lengths[k] - take * step) / 2))
+            add_cue(schedule, k, take, source_s)
             i += take
-    return schedule, offsets
+    return schedule
 
 
 def safe(data):
@@ -210,18 +203,18 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
             scores[k] += ms
     by_artist = defaultdict(list)
     for k, _ in scores.most_common():
-        by_artist[meta[k]["artist"]].extend(meta[k]["ids"][:1])
+        by_artist[meta[k]["artist"]].extend(local_media.track_ids(meta[k]))
     keys = {a: artist_key(a) for a in artists}
-    manifest = {keys[a]: dict(name=a, ids=by_artist[a][:3]) for a in artists}
+    manifest = {keys[a]: dict(name=a, ids=list(dict.fromkeys(by_artist[a]))) for a in artists}
     (folder / "profiles.json").write_text(safe(manifest), "utf8")
     if prepare:
         return
-    plan, offsets = rolling_music(rows, choices, meta, media, step, 0)
+    clips = rolling_music(rows, choices, meta, media, step, 0)
     # A track key refers to audio. The independent artist key drives rank, colour and portrait.
-    clips = []
     timeline = []
     active = {}
-    for i, (r, k) in enumerate(zip(rows, plan)):
+    for i, (r, clip) in enumerate(zip(rows, clips)):
+        k = race.leader(clip)
         day = start + dt.timedelta(days=i)
         for a, _, plays, count, _ in changes[i]:
             active[a] = (plays, count)
@@ -235,8 +228,11 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
             )
             entries.append(dict(k=keys[a], n=plays, ms=ms, sub=sub))
         timeline.append(dict(date=day.isoformat(), year=day.year, rows=entries))
-        clips.append(dict(date=day.isoformat(), rows=[dict(k=k)] if k else []))
-    tracks = {keys[a]: dict(title=a, artist=a, ids=[], isArtist=True) for a in artists}
+        clip["date"] = day.isoformat()
+    tracks = {
+        key: dict(title=a, artist=a, ids=manifest[key]["ids"], isArtist=True)
+        for a, key in keys.items()
+    }
     data = dict(
         window_days=30,
         days_per_sample=1,
@@ -246,17 +242,16 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
         step=step,
         artist_mode=True,
     )
-    (folder / "charts.json").write_text(safe(data), "utf8")
     race.write_csv(
         folder / "Top-10.csv",
         [["Rang", "Artist", "Minuten", "Wiedergaben", "Titel"]]
         + [
             [n, a, f"{ms / 60000:.2f}".replace(".", ","), count, titles]
-            for n, (a, ms, count, titles) in enumerate(standings[:10], 1)
+            for n, (a, ms, count, titles) in enumerate(standings[:WINDOW_LIMIT], 1)
         ],
     )
     film = folder / "film"
-    race.build(
+    film_tracks = race.build(
         timeline,
         tracks,
         film,
@@ -264,10 +259,22 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
         step,
         {},
         30,
-        soundtrack=(clips, meta, media, offsets),
+        soundtrack=(clips, meta, media, {}),
+        artist_mode=True,
     )
+    for key, track in tracks.items():
+        track["film_portrait_ext"] = Path(film_tracks[key].get("cover", "")).suffix
+    (folder / "charts.json").write_text(safe(data), "utf8")
     (folder / "changes.json").write_text(safe(changes), "utf8")
     artist_viewer(folder, portraits)
+
+
+def write_viewer(folder, title, rank_limit, script):
+    viewer = (BASE / "artists.html").read_text("utf-8-sig")
+    viewer = viewer.replace("CHART_TITLE", title).replace("RANK_LIMIT", str(rank_limit))
+    (folder / (title.replace(" ", "-") + ".html")).write_text(
+        viewer.replace("/*DATA*/", script), "utf8"
+    )
 
 
 def artist_viewer(folder, portraits):
@@ -277,7 +284,7 @@ def artist_viewer(folder, portraits):
     changes = (folder / "changes.json").read_text("utf8")
     photos = {}
     for key, track in data["tracks"].items():
-        pic = race.findfile(portraits, key, track, ["jpg", "jpeg", "webp", "png"])
+        pic = local_media.picture(portraits, key, track)
         if pic:
             ext = "jpeg" if pic.suffix == ".jpg" else pic.suffix[1:]
             photos[key] = (
@@ -286,58 +293,18 @@ def artist_viewer(folder, portraits):
                 + ";base64,"
                 + base64.b64encode(pic.read_bytes()).decode()
             )
-    source = (BASE / "scene.html").read_text("utf-8-sig")
-    renderer = (
-        source.split("(()=>{", 1)[1]
-        .split("// HyperFrames timeline", 1)[0]
-        .replace("RACE_JSON", "data")
-    )
-    renderer = renderer.replace("loadPictures();", "")
-    engine = (
-        """function artistChart(canvas,data){
-    """
-        + renderer
-        + """
-    return t=>{
-      clock.v=t;
-      const i=Math.min(weeks.length-1,Math.floor(t/step));
-      for(let j=Math.max(0,i-1);j<=Math.min(i+3,weeks.length-1);j++){
-        for(const row of weeks[j].rows){
-          if(!pics[row.k] && photos[row.k]){
-            tracks[row.k].cover=photos[row.k];loadPictures({[row.k]:tracks[row.k]});
-          }
-        }
-      }
-      draw(t);
-    };
-    }"""
-    )
     script = (
-        engine
+        (BASE / "race.js").read_text("utf8")
+        + "\nfunction artistChart(canvas,data){return raceChart(canvas,data,photos)}"
         + "\nconst photos="
         + safe(photos)
         + ";\nconst chartData="
         + safe(data)
-        + ";chartData.days=chartData.weeks;chartData.date=chartData.days[0].date;chartData.duration=chartData.days.length*chartData.step;chartData.window=30;\nconst changes="
+        + ";chartData.days=chartData.weeks;chartData.date=chartData.days[0].date;chartData.duration=chartData.days.length*chartData.step;chartData.window=chartData.window_days;\nconst changes="
         + changes
         + ";\nconst standings=[];"
     )
-    viewer = (
-        (BASE / "artists.html")
-        .read_text("utf-8-sig")
-        .replace("All-Time Artists", "30-Day Artists")
-        .replace("Kumulierte Top 30", "Top 10 der letzten 30 Tage")
-        .replace(
-            "Links läuft die Top 30 ab dem ersten Hörtag. Die Tabelle zeigt den Endstand. Die Suche umfasst alle Artists.",
-            "Die Top 10 zeigen die Hörminuten der letzten 30 Tage. Die Suche umfasst alle Artists im angezeigten Zeitfenster.",
-        )
-        .replace("Top 30 von", "Top 10 von")
-        .replace("++count>30", "++count>10")
-        .replace("Math.min(30,count)", "Math.min(10,count)")
-    )
-    (folder / "30-Day-Artists.html").write_text(
-        viewer.replace("/*DATA*/", script), "utf8"
-    )
+    write_viewer(folder, "30-Day Artists", WINDOW_LIMIT, script)
     print(
         len(data["weeks"]),
         "days,",
@@ -381,14 +348,9 @@ def build(history, meta, folder, media, step=0.06, window=None, lines=False):
         top_names = [a for a, *_ in standings]
     ids = {a: i for i, a in enumerate(top_names)}
     days = [[[ids[a], ms] for a, ms in row] for row in rows]
-    schedule, offsets = audio_schedule(rows, songs, first, meta, media, step, hold)
-    clips = [
-        dict(
-            date=(start + dt.timedelta(days=min(i, len(rows) - 1))).isoformat(),
-            rows=[dict(k=k)] if k else [],
-        )
-        for i, k in enumerate(schedule)
-    ]
+    clips = audio_schedule(rows, songs, first, meta, media, step, hold)
+    for i, clip in enumerate(clips):
+        clip["date"] = (start + dt.timedelta(days=min(i, len(rows) - 1))).isoformat()
     cues = [[i, meta[k]["title"] if k else ""] for i, _, k in race.spans(clips)]
     audio, missing = race.mix_audio(
         clips,
@@ -396,8 +358,8 @@ def build(history, meta, folder, media, step=0.06, window=None, lines=False):
         project,
         media,
         step,
-        offsets,
-        half_seconds=0.14 if window else 0.26,
+        {},
+        half_seconds=0.26,
     )
     duration = round(len(clips) * step, 6)
     payload = dict(
@@ -414,7 +376,7 @@ def build(history, meta, folder, media, step=0.06, window=None, lines=False):
         [["Rang", "Artist", "Minuten", "Wiedergaben", "Titel"]]
         + [
             [n, a, f"{ms / 60000:.2f}".replace(".", ","), count, tracks]
-            for n, (a, ms, count, tracks) in enumerate(standings[:30], 1)
+            for n, (a, ms, count, tracks) in enumerate(standings[:ALL_TIME_LIMIT], 1)
         ],
     )
     if lines:
@@ -423,18 +385,10 @@ def build(history, meta, folder, media, step=0.06, window=None, lines=False):
     engine = (BASE / ("artist_lines.js" if lines else "artists.js")).read_text(
         "utf-8-sig"
     )
-    script = engine + "\nconst chartData=" + safe(payload) + ";"
+    timing = (BASE / "artist_time.js").read_text("utf8")
+    script = timing + "\n" + engine + "\nconst chartData=" + safe(payload) + ";"
     title = "All-Time Artists Lines" if lines else "All-Time Artists"
-    root = (
-        (BASE / "index.html")
-        .read_text("utf-8-sig")
-        .replace("Weekly Top 10", title)
-        .replace("DURATION", str(duration))
-    )
-    tag = f'<audio id="music" class="clip" data-start="0" data-duration="{duration}" data-track-index="1" src="assets/mix.wav"></audio>'
-    (project / "index.html").write_text(
-        root.replace("AUDIO_TAG", tag if audio else ""), "utf8"
-    )
+    race.write_index(project, duration, audio=bool(audio), title=title)
     scene = """<template><style>#root{position:absolute;inset:0}</style>
 <div id="root" data-composition-id="race" data-width="1080" data-height="1920" data-duration="DURATION">
 <canvas id="board" class="clip" data-start="0" data-duration="DURATION" data-track-index="0" width="1080" height="1920"></canvas></div>
@@ -453,19 +407,8 @@ draw(0);window.__timelines.race=tl;
     (project / "hyperframes.json").write_text(
         '{"authoringSkill":"hyperframes"}', "utf8"
     )
-    viewer = (BASE / "artists.html").read_text("utf-8-sig")
-    (folder / (title.replace(" ", "-") + ".html")).write_text(
-        viewer.replace(
-            "/*DATA*/",
-            script
-            + "\nconst standings="
-            + safe(standings)
-            + ";\nconst changes="
-            + safe(changes)
-            + ";",
-        ),
-        "utf8",
-    )
+    script += "\nconst standings=" + safe(standings) + ";\nconst changes=" + safe(changes) + ";"
+    write_viewer(folder, title, ALL_TIME_LIMIT, script)
     print(
         len(days),
         "days,",

@@ -3,19 +3,23 @@
 import argparse
 import json
 import re
-import time
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from urllib.error import HTTPError
 
+import local_media
 from spotify_cover import entity_data, cover
 
 
-def resolve_artist(name, track_ids):
+def resolve_artist(name, track_ids, stop=None):
+    if stop is None:
+        stop = Event()
     for track_id in track_ids[:3]:
-        time.sleep(0.35)
+        if stop.wait(0.35):
+            raise CancelledError
         try:
-            artists = entity_data("track", track_id).get("artists", [])
+            artists = entity_data("track", track_id, stop).get("artists", [])
         except HTTPError as error:
             if error.code == 404:
                 continue
@@ -30,21 +34,28 @@ def resolve_artist(name, track_ids):
     return None
 
 
-def download(item, folder):
+def download(item, folder, stop=None):
+    if stop is None:
+        stop = Event()
+    if stop.is_set():
+        return False
     key, info = item
     if not re.fullmatch("[a-f0-9]{16}", key):
         raise ValueError("Invalid artist key")
-    if any((folder / (key + ext)).exists() for ext in (".jpg", ".png", ".webp")):
+    if local_media.picture(folder, key, info):
         return True
     try:
-        artist_id = resolve_artist(info["name"], info["ids"])
+        artist_id = resolve_artist(info["name"], local_media.track_ids(info), stop)
         if artist_id:
-            data, ext = cover("artist", artist_id)
+            data, ext = cover("artist", artist_id, stop)
             with (folder / (key + ext)).open("xb") as f:
                 f.write(data)
             return True
+    except CancelledError:
+        return False
     except HTTPError as error:
         if error.code in (403, 429):
+            stop.set()
             raise SystemExit(f"Stopped on HTTP {error.code}")
         print(key, error)
     except (ValueError, OSError, KeyError, TypeError) as error:
@@ -60,11 +71,12 @@ def main():
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
     items = list(json.loads(args.manifest.read_text("utf-8-sig")).items())
+    stop = Event()
     hits = 0
     with ThreadPoolExecutor(4) as pool:
         for i in range(0, len(items), 10):
             batch = items[i : i + 10]
-            hits += sum(pool.map(lambda item: download(item, args.out), batch))
+            hits += sum(pool.map(lambda item: download(item, args.out, stop), batch))
             print(f"{i + len(batch)}/{len(items)} · {hits} images", flush=True)
 
 

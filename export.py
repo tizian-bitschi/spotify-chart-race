@@ -4,22 +4,27 @@ import argparse
 import csv
 import datetime as dt
 import json
+import math
 import os
 import re
 import shutil
 import subprocess as sp
 from pathlib import Path
 
+import local_media
 import race
 
 
+def chart_settings(data):
+    artist_mode = data.get("artist_mode")
+    if artist_mode is None:
+        artist_mode = any(track.get("isArtist") for track in data["tracks"].values())
+    return artist_mode, "minutes" if artist_mode else data.get("ranking", "plays")
+
+
 def export_ranking(data):
-    """Artist charts are always ranked and displayed by time, even in older slices."""
-    if data.get("artist_mode") or any(
-        t.get("isArtist") for t in data["tracks"].values()
-    ):
-        return "minutes"
-    return data.get("ranking", "plays")
+    """Compatibility API for callers that only need the ranking."""
+    return chart_settings(data)[1]
 
 
 def main():
@@ -34,7 +39,7 @@ def main():
     data = json.loads(args.charts.read_text("utf-8-sig"))
     days, tracks = data["weeks"], data["tracks"]
     window = data["window_days"]
-    ranking = export_ranking(data)
+    artist_mode, ranking = chart_settings(data)
     if not days or data.get("days_per_sample") != 1 or window not in (7, 30):
         parser.error("Use charts.json from race.py --mode data")
     if any(
@@ -51,7 +56,6 @@ def main():
     base = out / "build"
     base.mkdir()
     media = args.media.resolve()
-    artist_mode = data.get("artist_mode") is True
     step = data["step"] if artist_mode else args.step / 7
     report = out / "Fortschritt.txt"
 
@@ -64,11 +68,6 @@ def main():
     def run(cmd):
         sp.run(cmd, cwd=base, check=True)
 
-    offsets = (
-        json.loads((media / "offsets.json").read_text("utf-8-sig"))
-        if (media / "offsets.json").exists()
-        else {}
-    )
     if artist_mode:
         master = args.charts.resolve().parent / "film"
         media = master / "assets"
@@ -77,12 +76,16 @@ def main():
         update("Artist-Profilbilder und Tonspur werden aus dem Filmprojekt übernommen.")
     else:
         update("Tonspur wird gemischt.")
+        offsets = (
+            json.loads((media / "offsets.json").read_text("utf-8-sig"))
+            if (media / "offsets.json").exists()
+            else {}
+        )
         master = base / "master"
         race.build(days, tracks, master, media, step, offsets, window, ranking=ranking)
     shutil.copyfile(master / "cues.csv", out / "Musikeinsaetze.csv")
-    rows = list(
-        csv.DictReader((master / "cues.csv").open(encoding="utf-8-sig"), delimiter=";")
-    )
+    with (master / "cues.csv").open(encoding="utf-8-sig", newline="") as cues:
+        rows = list(csv.DictReader(cues, delimiter=";"))
     bad = [x for x in rows if x["status"] in ["short", "missing"]]
     update(
         f"Tonspur fertig. {len(bad)} fehlende oder zu kurze Ausschnitte. Details in Musikeinsaetze.csv."
@@ -94,50 +97,33 @@ def main():
         raise SystemExit("Fehlende oder kurze Aufnahmen. Siehe Musikeinsaetze.csv.")
     years = sorted({w["year"] for w in days})
     files = []
+    f1 = 0
     for year in years:
         first = next(j for j, w in enumerate(days) if w["year"] == year)
         end = first + sum(w["year"] == year for w in days)
-        f0, f1 = round(first * 30 * step), round(end * 30 * step)
+        # A frame belongs to the year at its start. Ignore floating-point
+        # noise at exact frame boundaries and round only the total duration.
+        f0 = f1
+        boundary = end * 30 * step
+        if end == len(days):
+            f1 = max(f0 + 1, round(boundary))
+        else:
+            f1 = math.ceil(boundary - 1e-8)
         duration = (f1 - f0) / 30
         job = base / str(year)
         assets = job / "assets"
         assets.mkdir(exist_ok=True, parents=True)
         (job / "compositions").mkdir(exist_ok=True)
-        keys = {r["k"] for w in days[max(0, first - 2) : end + 2] for r in w["rows"]}
-        subset = {k: dict(tracks[k]) for k in keys}
-        for k, m in subset.items():
-            art = race.findfile(media, k, m, ["jpg", "jpeg", "png", "webp"])
-            if art:
-                dst = assets / (k + art.suffix)
-                shutil.copyfile(art, dst)
-                m["cover"] = "assets/" + dst.name
         # Keep the neighboring dates so the ranking and the moving calendar continue across cuts.
         start = max(0, first - 4)
         series = days[start : end + 4]
-        obj = dict(
-            ranking=ranking, window_days=window, step=step, weeks=series, tracks=subset
+        subset = race.project_tracks(series, tracks, media, assets)
+        race.write_scene(
+            job, duration, series, subset, step, window, ranking,
+            offset_seconds=f0 / 30 - start * step,
+            artist_mode=artist_mode,
         )
-        raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).replace(
-            "<", r"\u003c"
-        )
-        scene = (
-            (src / "scene.html")
-            .read_text("utf-8-sig")
-            .replace(
-                "function draw(time){",
-                "function draw(time){time+=" + str(f0 / 30 - start * step) + ";",
-            )
-        )
-        (job / "compositions/race.html").write_text(
-            scene.replace("DURATION", str(duration)).replace("RACE_JSON", raw), "utf8"
-        )
-        (job / "index.html").write_text(
-            (src / "index.html")
-            .read_text("utf-8-sig")
-            .replace("DURATION", str(duration))
-            .replace("AUDIO_TAG", ""),
-            "utf8",
-        )
+        race.write_index(job, duration)
         shutil.copyfile(src / "gsap.min.js", assets / "gsap.min.js")
         shutil.copyfile(master / "hyperframes.json", job / "hyperframes.json")
         vid = base / f"video{year}.mp4"

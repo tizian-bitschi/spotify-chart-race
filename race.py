@@ -15,6 +15,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import local_media
+
 BASE = Path(__file__).resolve().parent
 
 
@@ -120,23 +122,20 @@ def leader(w):
     return w["rows"][0]["k"] if w["rows"] else ""
 
 
-def spans(weeks):
+def consecutive_runs(days, key, starts_run=lambda day: False):
     i = 0
-    while i < len(weeks):
-        k = leader(weeks[i])
+    while i < len(days):
+        k = key(days[i])
         j = i + 1
-        while j < len(weeks) and leader(weeks[j]) == k:
+        while j < len(days) and not starts_run(days[j]) and key(days[j]) == k:
             j += 1
         yield i, j, k
         i = j
 
 
-def findfile(media, k, m, ext):
-    for name in [k] + m["ids"]:
-        for e in ext:
-            f = media / (name + "." + e)
-            if f.is_file():
-                return f
+def spans(weeks):
+    """Split runs of the same recording at explicit music cue starts."""
+    return consecutive_runs(weeks, leader, lambda day: day.get("cue_start"))
 
 
 def write_csv(path, rows):
@@ -212,17 +211,10 @@ def mix_audio(weeks, tracks, folder, media, step, offsets, prior=0, half_seconds
         for i, j, k in spans(weeks):
             m = tracks.get(k, {})
             sec = (j - i) * step
-            f = (
-                findfile(
-                    media,
-                    k,
-                    m,
-                    ["mp3", "m4a", "wav", "flac", "ogg", "opus", "aac", "mp4"],
-                )
-                if k
-                else None
-            )
-            start = offsets.get(k, 0) + (prior * step if i == 0 else 0)
+            f = local_media.recording(media, k, m) if k else None
+            start = weeks[i].get("source_s", offsets.get(k, 0))
+            if i == 0:
+                start += prior * step
             before = min(half, max(0, round(start * rate))) if f else 0
             samples = array("h")
             if f:
@@ -316,28 +308,9 @@ def mix_audio(weeks, tracks, folder, media, step, offsets, prior=0, half_seconds
     return ok, missing
 
 
-def build(
-    weeks, meta, folder, media, step, offsets, window, prior=0, ranking="minutes", soundtrack=None
+def write_scene(
+    folder, duration, weeks, tracks, step, window, ranking, offset_seconds=0, artist_mode=False
 ):
-    assets = folder / "assets"
-    assets.mkdir(exist_ok=True, parents=True)
-    (folder / "compositions").mkdir(exist_ok=True)
-    shutil.copyfile(BASE / "gsap.min.js", assets / "gsap.min.js")
-    tracks = {r["k"]: dict(meta[r["k"]]) for w in weeks for r in w["rows"]}
-    for k, m in tracks.items():
-        art = findfile(media, k, m, ["jpg", "jpeg", "png", "webp"])
-        if art:
-            dst = assets / (k + art.suffix)
-            shutil.copyfile(art, dst)
-            m["cover"] = "assets/" + dst.name
-    duration = round(step * len(weeks), 8)
-    if soundtrack is not None:
-        audio_days,audio_meta,audio_media,audio_offsets=soundtrack
-        if len(audio_days)!=len(weeks):
-            raise ValueError("Timeline and audio length differ")
-        ok,missing=mix_audio(audio_days,audio_meta,folder,audio_media,step,audio_offsets)
-    else:
-        ok, missing = mix_audio(weeks, tracks, folder, media, step, offsets, prior)
     data = json.dumps(
         dict(
             ranking=ranking,
@@ -346,27 +319,75 @@ def build(
             weeks=weeks,
             tracks=tracks,
             step=step,
+            offset_seconds=offset_seconds,
+            artist_mode=artist_mode,
         ),
         ensure_ascii=False,
         separators=(",", ":"),
     ).replace("<", r"\u003c")
-    for src, dst in [
-        ("index.html", folder / "index.html"),
-        ("scene.html", folder / "compositions/race.html"),
-    ]:
-        html = (
-            (BASE / src)
-            .read_text("utf-8-sig")
-            .replace("DURATION", str(duration))
-            .replace(
-                "AUDIO_TAG",
-                f'<audio id="music" class="clip" data-start="0" data-duration="{duration}" data-track-index="1" src="assets/mix.wav"></audio>'
-                if ok
-                else "",
-            )
-            .replace("RACE_JSON", data)
-        )
-        dst.write_text(html, "utf8")
+    (folder / "compositions/race.html").write_text(
+        (BASE / "scene.html").read_text("utf-8-sig")
+        .replace("DURATION", str(duration))
+        .replace("RACE_RENDERER", (BASE / "race.js").read_text("utf8"))
+        .replace("RACE_JSON", data),
+        "utf8",
+    )
+
+
+def project_tracks(weeks, meta, media, assets):
+    tracks = {r["k"]: dict(meta[r["k"]]) for w in weeks for r in w["rows"]}
+    for k, m in tracks.items():
+        if "film_portrait_ext" in m:
+            # A rebuild can leave older formats in assets. Use only the film's choice.
+            ext = m["film_portrait_ext"]
+            if not ext:
+                continue
+            if not re.fullmatch("[a-f0-9]{16}", k) or ext not in local_media.PICTURE_SUFFIXES:
+                raise ValueError("Invalid film portrait")
+            art = media / (k + ext)
+        else:
+            art = local_media.picture(media, k, m)
+        if art:
+            dst = assets / (k + art.suffix)
+            shutil.copyfile(art, dst)
+            m["cover"] = "assets/" + dst.name
+    return tracks
+
+
+def write_index(folder, duration, audio=False, title="Weekly Top 10"):
+    tag = (
+        f'<audio id="music" class="clip" data-start="0" data-duration="{duration}" '
+        'data-track-index="1" src="assets/mix.wav"></audio>'
+        if audio else ""
+    )
+    (folder / "index.html").write_text(
+        (BASE / "index.html").read_text("utf-8-sig")
+        .replace("Weekly Top 10", title)
+        .replace("DURATION", str(duration))
+        .replace("AUDIO_TAG", tag),
+        "utf8",
+    )
+
+
+def build(
+    weeks, meta, folder, media, step, offsets, window, prior=0, ranking="minutes", soundtrack=None,
+    artist_mode=False,
+):
+    assets = folder / "assets"
+    assets.mkdir(exist_ok=True, parents=True)
+    (folder / "compositions").mkdir(exist_ok=True)
+    shutil.copyfile(BASE / "gsap.min.js", assets / "gsap.min.js")
+    tracks = project_tracks(weeks, meta, media, assets)
+    duration = round(step * len(weeks), 8)
+    if soundtrack is not None:
+        audio_days,audio_meta,audio_media,audio_offsets=soundtrack
+        if len(audio_days)!=len(weeks):
+            raise ValueError("Timeline and audio length differ")
+        ok,missing=mix_audio(audio_days,audio_meta,folder,audio_media,step,audio_offsets)
+    else:
+        ok, missing = mix_audio(weeks, tracks, folder, media, step, offsets, prior)
+    write_scene(folder, duration, weeks, tracks, step, window, ranking, artist_mode=artist_mode)
+    write_index(folder, duration, audio=bool(ok))
     (folder / "hyperframes.json").write_text('{"authoringSkill":"hyperframes"}')
     print(
         folder,
@@ -377,6 +398,7 @@ def build(
         ok,
         "audio clips",
     )
+    return tracks
 
 
 def main():

@@ -3,18 +3,27 @@
 import argparse
 import json
 import re
+from concurrent.futures import CancelledError
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 
-def entity_data(kind, item_id):
+def read_url(url, stop):
+    if stop is not None and stop.is_set():
+        raise CancelledError
+    with urlopen(url, timeout=20) as response:
+        return response.read()
+
+
+def entity_data(kind, item_id, stop=None):
     if kind not in {"track", "album", "artist"} or not re.fullmatch(
         r"[a-zA-Z0-9]{22}", item_id
     ):
         raise ValueError("Invalid Spotify identifier")
-    with urlopen(f"https://open.spotify.com/embed/{kind}/{item_id}", timeout=20) as r:
-        html = r.read().decode("utf-8")
+    html = read_url(f"https://open.spotify.com/embed/{kind}/{item_id}", stop).decode(
+        "utf-8"
+    )
     match = re.search(
         r"""<script\b[^>]*\bid=["']__NEXT_DATA__["'][^>]*>(.*?)</script>""", html, re.S
     )
@@ -24,8 +33,8 @@ def entity_data(kind, item_id):
     return data["props"]["pageProps"]["state"]["data"]["entity"]
 
 
-def cover(kind, item_id):
-    entity = entity_data(kind, item_id)
+def cover(kind, item_id, stop=None):
+    entity = entity_data(kind, item_id, stop)
     images = (entity.get("visualIdentity") or {}).get("image")
     if not images:
         raise ValueError("Spotify liefert für diesen Eintrag kein Cover.")
@@ -38,8 +47,7 @@ def cover(kind, item_id):
         (".spotifycdn.com", ".scdn.co")
     ):
         raise ValueError("Unerwartete Bildadresse.")
-    with urlopen(url, timeout=20) as r:
-        image = r.read()
+    image = read_url(url, stop)
     if image.startswith(b"\xff\xd8\xff") and image.endswith(b"\xff\xd9"):
         return image, ".jpg"
     if image.startswith(b"\x89PNG\r\n\x1a\n"):

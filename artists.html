@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>All-Time Artists · Top 30</title>
+<title>CHART_TITLE · Top RANK_LIMIT</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#100e1e;color:#fff9e8;font:16px/1.45 system-ui,sans-serif}
 main{width:min(1200px,96%);margin:3vh auto;display:grid;grid-template-columns:minmax(320px, .87fr) 1.13fr;gap:4vw}
@@ -14,22 +14,22 @@ h1{font-size:clamp(30px,4.1vw,64px);line-height:1.04;letter-spacing:-.05em;margi
 p{color:#bab6d8}small{color:#dbff61;font-weight:700;letter-spacing:.08em}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{font-size:13px;font-weight:500;color:#bab6d8}td,th{padding:10px 5px;text-align:right;border-bottom:1px solid #302c49}
 td:first-child,th:first-child{text-align:left;color:#b3a4ff}td:nth-child(2),th:nth-child(2){text-align:left}td:nth-child(3){font-weight:750;color:#dbff61}td:nth-child(2){font-weight:650}tr:first-child td{border-top:0}#date{font-size:14px}
-@media(max-width:780px){main{display:block;width:min(94%,560px);margin:14px auto}aside{position:static}section{margin-top:42px}td,th{padding:9px 3px;font-size:14px}td:last-child,th:last-child{display:none}}
+@media(max-width:780px){main{display:block;width:min(94%,560px);margin:14px auto}aside{position:static}section{margin-top:42px}td,th{padding:9px 3px;font-size:14px}td{overflow-wrap:anywhere}}
 .selectable{cursor:pointer}.selectable:hover,.selectable:focus,.chosen{background:#332c51}.chosen td:nth-child(2){color:#dbff61}
 #focusbox{margin:8px 0 16px;padding:12px 14px;border-left:3px solid #dbff61;background:#211e37}
 #focusbox button{font-size:14px;min-width:0;margin-left:10px;padding:5px 8px}
 </style></head>
 <body><main><aside>
-<canvas id="board" aria-label="Kumulierte Top 30 im Zeitverlauf" width="1080" height="1920"></canvas>
+<canvas id="board" aria-label="Top RANK_LIMIT im Zeitverlauf" width="1080" height="1920"></canvas>
 <input type="range" min="0" step="0.001" id="seek" aria-label="Zeitpunkt">
 <div class="controls"><button id="play">Abspielen</button><span id="date"></span><select id="speed" aria-label="Tempo"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
 </aside><section>
-<small id="range"></small><h1>All-Time Artists</h1>
+<small id="range"></small><h1>CHART_TITLE</h1>
 <p id="summary"></p>
-<p>Links läuft die Top 30 ab dem ersten Hörtag. Die Tabelle zeigt den Endstand. Die Suche umfasst alle Artists. Diese interaktive Ansicht ist stumm.</p>
+<p id="description"></p>
 <input id="query" type="search" placeholder="Artist suchen" aria-label="Artist suchen">
 <div id="focusbox" hidden><span id="focusvalue"></span><button id="clear" type="button">Zurücksetzen</button></div>
-<table><thead><tr><th>Platz</th><th>Artist</th><th>Minuten</th><th>Plays</th><th>Titel</th></tr></thead><tbody id="results"></tbody></table>
+<table data-limit="RANK_LIMIT"><thead><tr><th>Platz</th><th>Artist</th><th>Minuten</th><th>Wiedergaben</th><th title="Verschiedene Songs">Songs</th></tr></thead><tbody id="results"></tbody></table>
 <p id="more"></p><p>Quelle: Spotify Extended Streaming History. Gezählt wird die gesamte Dauer jeder Wiedergabe über 30 Sekunden, einschließlich Skips. Die Zuordnung folgt dem Albuminterpreten.</p>
 </section></main>
 <script>
@@ -39,6 +39,12 @@ const fmt=n=>n.toLocaleString('de-DE'),last=chartData.days.length-1,begin=Date.p
 const stamp=n=>new Date(begin+n*86400000).toLocaleDateString('de-DE',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'});
 $('range').textContent=stamp(0)+'   –   '+stamp(last);
 $('summary').textContent=fmt(standings.length)+' Artists · '+fmt(Math.round(standings.reduce((n,r)=>n+r[1],0)/60000))+' Hörminuten';
+const rankLimit=Number(document.querySelector('table').dataset.limit);
+const description=chartData.window
+  ? `Die Top ${rankLimit} zeigen die Hörminuten der letzten ${chartData.window} Tage. Die Suche umfasst alle Artists im angezeigten Wertungsfenster.`
+  : `Die Top ${rankLimit} zeigen die Hörminuten ab dem ersten Hörtag. Tabelle und Suche beziehen sich auf den Endstand aller Artists.`;
+const selection=chartData.series?' Wähle einen Artist in der Tabelle, um seine Linie ab der ersten Wiedergabe zu verfolgen.':'';
+$('description').textContent=description+selection+' Diese interaktive Ansicht ist stumm.';
 let activeTable=standings,tableDay=-1;
 const pool=new Map();
 function follow(d){
@@ -57,7 +63,7 @@ function search(){
  const term=$('query').value.toLowerCase().trim();let count=0;$('results').replaceChildren();
  activeTable.forEach(([a,m,n,k],i)=>{
   if(!a.toLowerCase().includes(term))return;
-  if(++count>30)return;
+  if(++count>rankLimit)return;
   const tr=document.createElement('tr');
   if(chartData.series){
     tr.className='selectable'+(chartData.focus===i?' chosen':'');tr.tabIndex=0;
@@ -67,7 +73,7 @@ function search(){
   for(const s of [fmt(i+1),a,fmt(Math.round(m/60000)),fmt(n),fmt(k)]){let cell=document.createElement('td');cell.textContent=s;tr.append(cell)}
   $('results').append(tr);
  });
- $('more').textContent=term?fmt(count)+' Treffer · '+Math.min(30,count)+' angezeigt':'Top 30 von '+fmt(activeTable.length);
+ $('more').textContent=term?fmt(count)+' Treffer · '+Math.min(rankLimit,count)+' angezeigt':'Top '+rankLimit+' von '+fmt(activeTable.length);
 }
 $('query').oninput=search;search();
 let t=chartData.duration,playing=false,previous=0,frame;
@@ -75,8 +81,8 @@ $('seek').max=chartData.duration;
 function highlight(id){chartData.focus=id;search();show()}
 $('clear').onclick=()=>highlight(null);
 function show(){
- const day=Math.min(last,Math.floor(t/chartData.step+1e-8));
- follow(day);draw(t);$('seek').value=t;$('date').textContent=stamp(day);
+ const day=draw(t);
+ follow(day);$('seek').value=t;$('date').textContent=stamp(day);
  if(!chartData.series)return;
  const id=chartData.focus;
  $('focusbox').hidden=id==null;
@@ -91,14 +97,10 @@ function show(){
 function stop(){playing=false;cancelAnimationFrame(frame);$('play').textContent='Abspielen'}
 function tick(now){
  if(!playing)return;
- t=Math.min(chartData.duration,t+(now-previous)/1000*Number($('speed').value));previous=now;show();
+ t=Math.min(chartData.duration,t+Math.max(0,now-previous)/1000*Number($('speed').value));previous=Math.max(previous,now);show();
  if(t>=chartData.duration)stop();else frame=requestAnimationFrame(tick);
 }
 $('play').onclick=()=>{if(playing)return stop();if(t>=chartData.duration)t=0;playing=true;previous=performance.now();$('play').textContent='Pause';frame=requestAnimationFrame(tick)};
 $('seek').oninput=()=>{t=Number($('seek').value);previous=performance.now();show()};
-if(chartData.series){
- document.title='All-Time Artists · Hörminuten';
- document.querySelector('#summary + p').textContent='Wähle einen Artist in der Tabelle, um seine Linie ab der ersten Wiedergabe zu verfolgen. Die Tabelle zeigt den Endstand. Die Zeitleiste und der Graph zeigen den gewählten Tag. Die interaktive Ansicht ist stumm.';
-}
 show();
 </script></body></html>

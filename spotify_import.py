@@ -2,7 +2,6 @@
 
 import argparse
 import array
-import itertools
 import json
 import re
 import subprocess
@@ -11,6 +10,8 @@ import time
 from pathlib import Path
 from urllib.error import HTTPError
 
+import local_media
+import race
 from spotify_cover import cover
 from spotify_preview import preview
 
@@ -31,25 +32,14 @@ def main():
     factor = 7 if data.get("days_per_sample") == 1 else 1
     ws = data["weeks"][args.start * factor :][: args.weeks * factor or None]
     tracks = data["tracks"]
-    winners = dict.fromkeys(w["rows"][0]["k"] for w in ws if w["rows"])
-    keys = dict.fromkeys([*winners, *[r["k"] for w in ws for r in w["rows"]]])
+    leaders = dict.fromkeys(w["rows"][0]["k"] for w in ws if w["rows"])
+    keys = dict.fromkeys([*leaders, *[r["k"] for w in ws for r in w["rows"]]])
 
-    def fetch(k, audio):
-        t = tracks[k]
-        exts = (
-            [".mp3", ".wav", ".flac", ".m4a", ".opus", ".ogg", ".aac", ".mp4"]
-            if audio
-            else [".jpg", ".jpeg", ".png", ".webp"]
-        )
-        ids = [x for x in t["ids"] if re.fullmatch("[A-Za-z0-9]{22}", x)]
-        for name in [k] + ids:
-            if not re.fullmatch("[A-Za-z0-9]{16,22}", name):
-                raise ValueError("Invalid key")
-            for ext in exts:
-                f = dest / (name + ext)
-                if f.is_file():
-                    return f
-        for tid in ids:
+    if any(not re.fullmatch("[a-f0-9]{16}", k) for k in keys):
+        raise ValueError("Invalid key")
+
+    def download(k, *, audio):
+        for tid in local_media.track_ids(tracks[k]):
             try:
                 time.sleep(0.65)
                 buf, ext = (preview(tid), ".mp3") if audio else cover("track", tid)
@@ -63,17 +53,19 @@ def main():
                 print(tid, e)
             except (OSError, ValueError, TypeError, KeyError) as e:
                 print(tid, e)
-        print("Missing", k, "audio" if audio else "cover")
+        if audio:
+            print("Missing", k, "audio")
 
-    audio = {k: fetch(k, True) for k in winners}
+    audio = {
+        k: local_media.recording(dest, k, tracks[k]) or download(k, audio=True)
+        for k in leaders
+    }
     hits = sum(bool(x) for x in audio.values())
     offsets = dest / "offsets.json"
     starts = json.loads(offsets.read_text("utf-8-sig")) if offsets.exists() else {}
-    lengths = {}
-    for key, run in itertools.groupby(
-        data["weeks"], lambda w: w["rows"][0]["k"] if w["rows"] else ""
-    ):
-        lengths[key] = max(lengths.get(key, 0), len(list(run)) * args.step / factor)
+    lengths: dict[str, float] = {}
+    for first, end, key in race.spans(data["weeks"]):
+        lengths[key] = max(lengths.get(key, 0), (end - first) * args.step / factor)
     # Choose a steady passage in each excerpt using quarter-second signal energy.
     for k, f in audio.items():
         if not f or k in starts:
@@ -112,26 +104,31 @@ def main():
         if len(energy) >= size + 4:
             starts[k] = max(range(2, len(energy) - size - 1), key=quality) / 4
     offsets.write_text(json.dumps(starts, indent=2), "utf8")
-    print("Audio", hits, "/", len(winners), flush=True)
-    albums = {}
-    count = 0
+    print("Audio", hits, "/", len(leaders), flush=True)
+    albums: dict[tuple[str, ...], list[str]] = {}
     for k in keys:
         t = tracks[k]
-        album = (t["artist"], t["album"] or k)
-        if album not in albums:
-            file = fetch(k, False)
-            if not file:
-                continue
-            albums[album] = file
-        file = albums[album]
-        if not re.fullmatch("[a-f0-9]{16}", k):
-            raise ValueError("Invalid key")
-        dst = dest / (k + file.suffix)
-        if not dst.exists():
-            with dst.open("xb") as f:
-                f.write(file.read_bytes())
-        count += 1
-    print("Covers", count, "/", len(keys), "tracks,", len(albums), "albums")
+        album = (t["artist"], t["album"]) if t.get("album") else (k,)
+        albums.setdefault(album, []).append(k)
+
+    count = covered = 0
+    for songs in albums.values():
+        existing = {k: local_media.picture(dest, k, tracks[k]) for k in songs}
+        source = next(filter(None, existing.values()), None)
+        if not source:
+            source = next(filter(None, (download(k, audio=False) for k in songs)), None)
+        if not source:
+            for k in songs:
+                print("Missing", k, "cover")
+            continue
+        covered += 1
+        for k, image in existing.items():
+            file = image or source
+            if file.stem != k:
+                with (dest / (k + file.suffix)).open("xb") as f:
+                    f.write(file.read_bytes())
+            count += 1
+    print("Covers", count, "/", len(keys), "tracks,", covered, "albums")
 
 
 if __name__ == "__main__":

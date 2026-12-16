@@ -28,13 +28,12 @@ function artistChart(canvas,data){
   }
   function path(id,day,x,y,amount,weight,opacity){
     const events=series[id];
-    if(events[0][0]>day+1)return;
     c.save();c.globalAlpha=opacity;c.strokeStyle=color(id);c.lineWidth=weight;
     c.beginPath();let last=0;
-    c.moveTo(x(Math.max(0,events[0][0]-1)),y(0));
+    c.moveTo(x(events[0][0]),y(0));
     for(const [d,n] of events){
       if(d>day)break;
-      if(d>0)c.lineTo(x(d-1),y(last));
+      if(last>0)c.lineTo(x(d-1),y(last));
       c.lineTo(x(d),y(n));last=n;
     }
     c.lineTo(x(day),y(amount));c.stroke();
@@ -78,13 +77,19 @@ function artistChart(canvas,data){
     stroke(R,T,R,B,'#706B8E',2);
   }
   const draw=seconds=>{
-    const day=Math.min(days.length-1,Math.max(0,seconds/step));
+    const day=artistDay(seconds,step,days.length);
     const i=Math.floor(day), f=day-i;
     const order=days[i].map(([id])=>id);
     const leader=order[0],pinned=data.focus??null;
     const dt=new Date(zero+i*unit);
-    const value=id=>countAt(id,i)*(1-f)+countAt(id,i+1)*f;
-    const max=Math.max(60000,value(leader)*1.07);
+    const plotted=new Set(order);
+    if(pinned!==null && series[pinned][0][0]<=i)plotted.add(pinned);
+    const values=new Map();
+    for(const id of plotted){
+      values.set(id,countAt(id,i)*(1-f)+countAt(id,i+1)*f);
+    }
+    const value=id=>values.get(id)??0;
+    const max=Math.max(60000,Math.max(...values.values())*1.07);
     const x=d=>X+d/Math.max(1,day)*W,y=n=>B-n/max*H;
     c.lineJoin='round';c.lineCap='round';c.globalAlpha=1;
     box(0,0,1080,1920,ink);box(0,0,1080,180,lilac);
@@ -98,7 +103,6 @@ function artistChart(canvas,data){
     axes(day,x,y,max);
     const labels=pinned===null?order.slice(0,5):[pinned,...order.filter(id=>id!==pinned).slice(0,3)];
     const featured=labels.filter(id=>value(id)>0).sort((a,b)=>value(b)-value(a));
-    const plotted=new Set([...order,...featured]);
     for(const id of [...plotted].reverse()){
       if(featured.includes(id))continue;
       path(id,day,x,y,value(id),2.6,pinned===null?.38:.12);
@@ -140,6 +144,7 @@ function artistChart(canvas,data){
     dot(127+15*Math.cos(seconds*2),1826+15*Math.sin(seconds*2),3,ink);
     label(names[leader],222,1807,40,color(leader),756,'left',true);
     label(cue?.[1]||'All-time leader',222,1854,32,paper,755);
+    return i;
   };
   return draw;
 }
