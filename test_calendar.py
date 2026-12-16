@@ -80,7 +80,7 @@ class CalendarTests(BrowserTestCase):
             wiedergabe("2024-01-05", "A", 1, track_id="a" * 22),
         ], "--window", "30", "--seconds-per-day", "0.1")
         output = self.folder / "export"
-        run_export(self.folder, output, 0.5)
+        run_export(self.folder, output)
 
         project = output / "build" / "2024"
         self.page.goto((project / "index.html").as_uri())

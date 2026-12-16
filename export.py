@@ -105,16 +105,19 @@ def main():
         # noise at exact frame boundaries and round only the total duration.
         f0 = f1
         boundary = end * 30 * step
-        f1 = round(boundary) if end == len(days) else math.ceil(boundary - 1e-8)
+        if end == len(days):
+            f1 = max(f0 + 1, round(boundary))
+        else:
+            f1 = math.ceil(boundary - 1e-8)
         duration = (f1 - f0) / 30
         job = base / str(year)
         assets = job / "assets"
         assets.mkdir(exist_ok=True, parents=True)
         (job / "compositions").mkdir(exist_ok=True)
-        subset = race.project_tracks(days[max(0, first - 2) : end + 2], tracks, media, assets)
         # Keep the neighboring dates so the ranking and the moving calendar continue across cuts.
         start = max(0, first - 4)
         series = days[start : end + 4]
+        subset = race.project_tracks(series, tracks, media, assets)
         race.write_scene(
             job, duration, series, subset, step, window, ranking,
             offset_seconds=f0 / 30 - start * step,

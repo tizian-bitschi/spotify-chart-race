@@ -49,20 +49,40 @@ class AnnualExport(unittest.TestCase):
                         rows=[dict(k=song, n=1, ms=120000)]) for d in days],
         )))
         out = self.folder / "export"
-        run_export(self.folder, out, 1.7)
+        run_export(self.folder, out)
         january = project_data(out / "build/2024")
         # Four days at 3/7 s end between frames 51 and 52.
         self.assertAlmostEqual(january["offset_seconds"], 52 / 30)
 
+    def test_kurzer_januar_hat_ein_bild_und_ton(self):
+        song = self.recording()
+        artists.build_window(
+            {dt.date(2023, 12, 31): {song: (1, 120000)}, dt.date(2024, 1, 1): {}},
+            {song: dict(title="Song", artist="A", ids=[])},
+            self.folder, self.folder, 0.04, self.folder,
+        )
+        out = self.folder / "export"
+        run_export(self.folder, out)
+        january = out / "2024.mp4"
+        frames = subprocess.check_output([
+            "ffprobe", "-v", "error", "-select_streams", "v",
+            "-show_entries", "stream=nb_frames", "-of", "csv=p=0", january,
+        ])
+        self.assertEqual(int(frames), 1)
+        samples = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-i", january, "-map", "0:a", "-f", "s16le", "-",
+        ])
+        self.assertTrue(any(samples))
+
     def test_artist_modus_bleibt_im_leeren_jahresprojekt_erhalten(self):
         song = self.recording()
         artists.build_window(
-            {dt.date(2023, 11, 30): {song: (1, 120000)}, dt.date(2024, 2, 1): {}},
+            {dt.date(2023, 11, 28): {song: (1, 120000)}, dt.date(2024, 2, 1): {}},
             {song: dict(title="Song", artist="A", ids=[])},
             self.folder, self.folder, 1 / 30, self.folder,
         )
         out = self.folder / "export"
-        run_export(self.folder, out, 32 / 30)
+        run_export(self.folder, out)
         january = project_data(out / "build/2024")
         self.assertEqual(january["tracks"], {})
         self.assertTrue(january["artist_mode"])
@@ -88,7 +108,7 @@ class AnnualExport(unittest.TestCase):
                 del charts["artist_mode"], charts["ranking"]
                 self.charts.write_text(json.dumps(charts))
             out = self.folder / version
-            run_export(self.folder, out, 1)
+            run_export(self.folder, out)
             project = out / "build/2024"
             data = project_data(project)
             self.assertTrue(data["artist_mode"])
@@ -139,7 +159,7 @@ class AnnualExport(unittest.TestCase):
         )
         out = self.folder / "export"
         with self.assertRaisesRegex(RuntimeError, "Tonspur fehlt"):
-            run_export(self.folder, out, 1)
+            run_export(self.folder, out)
         master = out / "build/master"
         self.assertEqual(project_data(master)["ranking"], "plays")
         self.assertNotIn("<audio", (master / "index.html").read_text("utf8"))

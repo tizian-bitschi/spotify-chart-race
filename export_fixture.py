@@ -1,5 +1,6 @@
 """Run the annual export with a blank video in place of each HyperFrames render."""
 
+import re
 import subprocess
 import sys
 from unittest.mock import patch
@@ -7,14 +8,19 @@ from unittest.mock import patch
 import export
 
 
-def run_export(folder, out, seconds_per_year):
+def run_export(folder, out):
     popen = subprocess.Popen
 
     def render(cmd, **kwargs):
         if cmd[0] == "hyperframes":
+            html = (kwargs["cwd"] / "index.html").read_text("utf8")
+            duration = float(re.search(r'data-duration="([^"]+)"', html)[1])
+            frames = round(duration * 30)
+            if frames < 1:
+                raise ValueError("Jahresfilm ohne Bilder")
             cmd = [
                 "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
-                f"color=s=1080x1920:r=30:d={seconds_per_year}",
+                "color=s=1080x1920:r=30", "-frames:v", str(frames),
                 "-preset", "ultrafast", cmd[cmd.index("--output") + 1],
             ]
         return popen(cmd, **kwargs)
