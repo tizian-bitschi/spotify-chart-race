@@ -387,3 +387,25 @@ fn truncated_media_are_discarded_before_trying_next_id() {
     );
     assert_eq!(fs::read(dir.join(format!("{A}.jpg"))).unwrap(), jpeg());
 }
+
+#[test]
+fn partial_http_response_retries_even_if_audio_decodes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    charts(dir, json!([{"rows":[{"k":A}]}]));
+    update(dir, |data| data["tracks"][A]["ids"] = json!([ID, OTHER]));
+    let (out, paths) = run(dir, IMPORT, |path| {
+        if path == format!("/mp3-preview/{ID}") {
+            (206, mp3(ID))
+        } else {
+            success(path)
+        }
+    });
+    assert!(out.status.success(), "{out:?}");
+    assert!(paths.contains(&format!("/mp3-preview/{ID}")));
+    assert!(!dir.join(format!("{ID}.mp3")).exists());
+    assert_eq!(
+        fs::read(dir.join(format!("{OTHER}.mp3"))).unwrap(),
+        mp3(OTHER)
+    );
+}

@@ -57,7 +57,7 @@ impl Spotify {
             self.blocked.store(status.as_u16(), Ordering::SeqCst);
         }
         self.check()?;
-        ensure!(status.is_success(), "Spotify HTTP {status}");
+        ensure!(status == reqwest::StatusCode::OK, "Spotify HTTP {status}");
         let mut bytes = Vec::new();
         const LIMIT: u64 = 16 * 1024 * 1024;
         response.take(LIMIT + 1).read_to_end(&mut bytes)?;
