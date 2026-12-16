@@ -5,6 +5,8 @@ use std::path::PathBuf;
 /// Evaluate Spotify Extended Streaming History locally.
 #[derive(Parser)]
 enum Cli {
+    /// Write daily song charts and winners.
+    Songs(chart_race::songs::Songs),
     /// Show the date range and number of qualifying plays.
     History {
         zip: PathBuf,
@@ -17,7 +19,12 @@ enum Cli {
 }
 
 fn main() -> anyhow::Result<()> {
-    let Cli::History { zip, options, json } = Cli::parse();
+    match Cli::parse() {
+        Cli::Songs(args) => args.run(),
+        Cli::History { zip, options, json } => history(zip, options, json),
+    }
+}
+fn history(zip: PathBuf, options: Options, json: bool) -> anyhow::Result<()> {
     let history = chart_race::history::read_history(&zip, &options)?;
     if json {
         serde_json::to_writer(std::io::stdout().lock(), &history)?;
