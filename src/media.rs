@@ -50,18 +50,10 @@ pub fn inspect<'a>(history: &'a History, media: &Path, portraits: &Path) -> Resu
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
         Err(error) => return Err(error).context("Cannot read offsets.json"),
     };
-    let mut report = Report::default();
-    for (key, song) in &history.tracks {
-        report.songs.insert(
-            key,
-            SongMedia {
-                title: &song.title,
-                artist: &song.artist,
-                recording: find(media, key, &song.ids, AUDIO),
-                cover: find(media, key, &song.ids, IMAGE),
-                start_s: offsets.get(key).copied().unwrap_or_default(),
-            },
-        );
+    let mut report = artist_recordings(history, media);
+    for (&key, song) in &mut report.songs {
+        song.start_s = offsets.get(key).copied().unwrap_or_default();
+        song.cover = find(media, key, &history.tracks[key].ids, IMAGE);
     }
     for (name, ids) in artist_profiles(history) {
         let artist_key = artist_key(name);
@@ -71,6 +63,23 @@ pub fn inspect<'a>(history: &'a History, media: &Path, portraits: &Path) -> Resu
             .insert(artist_key, ArtistMedia { name, portrait });
     }
     Ok(report)
+}
+
+pub(crate) fn artist_recordings<'a>(history: &'a History, media: &Path) -> Report<'a> {
+    let mut report = Report::default();
+    for (key, song) in &history.tracks {
+        report.songs.insert(
+            key,
+            SongMedia {
+                title: &song.title,
+                artist: &song.artist,
+                recording: find(media, key, &song.ids, AUDIO),
+                cover: None,
+                start_s: 0.,
+            },
+        );
+    }
+    report
 }
 
 pub(crate) fn artist_key(name: &str) -> String {

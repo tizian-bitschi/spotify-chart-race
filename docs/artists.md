@@ -22,6 +22,8 @@ Jede gewertete Wiedergabe zählt mit ihrer gesamten Hördauer für den Albuminte
 
 Mit dem Schieberegler wählst du den Tagesstand. Die Tabelle zeigt die ersten 30 Plätze des Endstands. Die Suche erfasst alle Artists im Endstand. Wähle in der Linienansicht einen Artist in der Tabelle, um seine Hördauer ab der ersten Wiedergabe zu verfolgen. „Zurücksetzen“ hebt die Auswahl auf.
 
+Ohne lokale Aufnahmen reicht die EXE mit dem ZIP-Archiv.
+
 ## Artist-Top-10 für 30 Tage
 
 ```powershell
@@ -43,3 +45,19 @@ Der erste Aufruf wertet für jeden Kalendertag diesen Tag und die 29 Vortage aus
 Ohne Porträt zeigt das Diagramm die Initialen. Speichere ein Bild unter dem Artist-Schlüssel aus `profiles.json` oder einer dort aufgeführten Spotify-ID im Ordner `artist-window/portraits`. Das Programm erkennt JPG, JPEG, PNG und WebP. Mit `--portraits D:\Bilder` wählst du einen anderen Ordner.
 
 Führe den ersten Aufruf nach Änderungen erneut aus und öffne die HTML-Datei neu. Sie enthält die Porträts und Tagesstände und funktioniert allein offline. Bewahre die Datei privat auf.
+
+## Tonspur für beide Artist-Wertungen
+
+```powershell
+chart-race artists history.zip --media media --out gesamt
+chart-race artists history.zip --media media --window 30 --out fenster
+```
+
+Lege die Aufnahmen unter dem Song-Schlüssel oder der Spotify-ID im Ordner `media` ab. Das Programm nutzt FFmpeg für die Hörproben und zusätzlich FFprobe für die Aufnahmelängen der Gesamtwertung. Beide Programme müssen im Suchpfad stehen. Die Startpositionen aus `offsets.json` gelten nur für Song-Charts.
+
+* Im Wertungsfenster beginnt bei jedem Wechsel des Spitzenreiters und spätestens nach 10,8 Sekunden ein neuer Musikeinsatz. Für die Auswahl zählt die Hördauer am ersten Tag des Einsatzes. Der verfügbare Song des Spitzenreiters mit der längsten Hördauer startet jeweils bei 1,25 Sekunden.
+* In der Gesamtwertung wechseln sich bis zu 18 Songs des Spitzenreiters mit der höchsten Hördauer im gesamten Verlauf ab. Die Aufnahme muss mindestens zwei Sekunden dauern. Bereits gehörte Songs haben Vorrang. Die Einsätze teilen die Führungsphase möglichst gleichmäßig auf. Die letzte Phase umfasst auch die rund vier Sekunden Standzeit.
+
+Im Ausgabeordner nennt `film/cues.csv` Beginn, Ende, Song und Startposition jeder Hörprobe. Fehlt eine passende Aufnahme oder ein Spitzenreiter, steht dort `silence`. Bei einer zu kurzen Hörprobe steht dort `short`. Sobald Ton vorliegt, enthält `film/assets/mix.wav` den vollständigen Stereomix mit 48 kHz. Lücken bleiben still.
+
+`cargo test --locked --test music` prüft die Tabelle und misst an künstlichen Testtönen, welcher Song an welcher Stelle zu hören ist.

@@ -212,3 +212,207 @@ fn jahreswechsel_setzt_pause_fort_bis_zum_neuen_musikeinsatz() {
     assert!(audio[..96000].iter().all(|v| *v == 0));
     pitch(&audio, 3, 340);
 }
+
+fn artists(dir: &Path, history: Value, window: bool) -> String {
+    common::write_history(dir.join("input.zip"), &history);
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_chart-race"));
+    cmd.current_dir(dir).args([
+        "artists",
+        "input.zip",
+        "--seconds-per-day",
+        "1",
+        "--media",
+        ".",
+        "--out",
+        ".",
+    ]);
+    if window {
+        cmd.args(["--window", "30"]);
+    }
+    let output = cmd.output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    fs::read_to_string(dir.join("film/cues.csv")).unwrap()
+}
+
+const ARTIST_MIX: &str = "film/assets/mix.wav";
+const A: &str = "AAAAAAAAAAAAAAAAAAAAAA";
+
+#[test]
+fn film_reference_restarts_same_song() {
+    let spec: Value = serde_json::from_str(include_str!("../reference/film.json")).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    tone(&dir.join(format!("{A}.wav")), 220, 14);
+    let csv = artists(dir, spec["history"].clone(), true);
+    assert_eq!(csv, spec["files"]["film/cues.csv"]);
+    let charts: Value =
+        serde_json::from_slice(&fs::read(dir.join("charts.json")).unwrap()).unwrap();
+    assert_eq!(charts, spec["files"]["charts.json"]);
+    let audio = read_mix(&dir.join(ARTIST_MIX), 12);
+    pitch(&audio, 1, 310);
+    pitch(&audio, 11, 310);
+}
+
+fn entry(day: u8, title: &str, id: char, minutes: u32) -> Value {
+    let mut row = wiedergabe(day, title);
+    row["ms_played"] = json!(minutes * 60000);
+    row["spotify_track_uri"] = json!(format!("spotify:track:{}", id.to_string().repeat(22)));
+    row
+}
+
+#[test]
+fn same_song_restarts_through_final_hold() {
+    for id in ['A', '!'] {
+        for window in [false, true] {
+            let tmp = tempfile::tempdir().unwrap();
+            let dir = tmp.path();
+            tone(
+                &dir.join(format!("{KEY}.wav")),
+                220,
+                if window { 14 } else { 8 },
+            );
+            let history = Value::Array((1..=12).map(|d| entry(d, "Song", id, 1)).collect());
+            let csv = artists(dir, history, window);
+            let audio = read_mix(&dir.join(ARTIST_MIX), if window { 12 } else { 16 });
+            assert!(
+                audio
+                    .chunks_exact(4800)
+                    .all(|block| block.iter().any(|v| *v != 0))
+            );
+            let cues: &[(usize, usize, f64)] = if window {
+                &[(0, 10, 1.25), (10, 12, 1.25)]
+            } else {
+                let data: Value =
+                    serde_json::from_slice(&fs::read(dir.join("artists.json")).unwrap()).unwrap();
+                assert_eq!(
+                    data["cues"],
+                    json!([[0, "Song"], [6, "Song"], [11, "Song"]])
+                );
+                &[(0, 6, 1.), (6, 11, 1.5), (11, 16, 1.5)]
+            };
+            assert_eq!(csv.lines().count(), 1 + cues.len());
+            for (row, &(start, end, source)) in csv.lines().skip(1).zip(cues) {
+                let fields: Vec<_> = row.split(';').collect();
+                assert_eq!(
+                    &fields[3..8],
+                    &[
+                        KEY,
+                        "Artist",
+                        "Song",
+                        if id == 'A' { A } else { "" },
+                        "ready"
+                    ]
+                );
+                assert_eq!(fields[0], format!("{start}.0"));
+                assert_eq!(fields[1], format!("{end}.0"));
+                assert_eq!(fields[8].parse::<f64>().unwrap(), source);
+                pitch(&audio, start + 1, 260 + (40. * source) as usize);
+            }
+        }
+    }
+}
+
+#[test]
+fn window_reselects_by_listening_time_at_cue_start() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    tone(&dir.join(format!("{A}.wav")), 220, 20);
+    tone(&dir.join(format!("{}.wav", "B".repeat(22))), 660, 20);
+    let csv = artists(
+        dir,
+        json!([
+            entry(1, "First", 'A', 3),
+            entry(1, "Second", 'B', 1),
+            entry(6, "Second", 'B', 4),
+            entry(12, "First", 'A', 1)
+        ]),
+        true,
+    );
+    let rows: Vec<_> = csv.lines().skip(1).collect();
+    assert_eq!(rows.len(), 2);
+    assert!(
+        rows[0].starts_with("0.0;10.0;")
+            && rows[0].contains(";First;")
+            && rows[0].contains(";ready;1.25;")
+    );
+    assert!(
+        rows[1].starts_with("10.0;12.0;")
+            && rows[1].contains(";Second;")
+            && rows[1].contains(";ready;1.25;")
+    );
+    let audio = read_mix(&dir.join(ARTIST_MIX), 12);
+    pitch(&audio, 9, 630);
+    pitch(&audio, 11, 750);
+}
+
+#[test]
+fn window_skips_missing_recordings_of_the_leader() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    for (id, hz) in [("B", 440), ("C", 660), ("D", 880)] {
+        tone(&dir.join(format!("{}.wav", id.repeat(22))), hz, 20);
+    }
+    let mut rival = entry(1, "Rival", 'D', 4);
+    rival["master_metadata_album_artist_name"] = json!("Other");
+    let csv = artists(
+        dir,
+        json!([
+            entry(1, "Shortest", 'C', 1),
+            entry(1, "Missing", 'A', 5),
+            entry(1, "Fallback", 'B', 3),
+            rival,
+            entry(3, "Missing", 'A', 1)
+        ]),
+        true,
+    );
+    assert_eq!(csv.lines().count(), 2);
+    assert!(csv.contains("0.0;3.0;") && csv.contains(";Fallback;") && csv.contains(";ready;1.25;"));
+    pitch(&read_mix(&dir.join(ARTIST_MIX), 3), 1, 530);
+}
+
+#[test]
+fn artist_offsets_are_independent_of_song_settings() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    fs::write(dir.join("offsets.json"), "invalid").unwrap();
+    tone(&dir.join(format!("{A}.wav")), 220, 4);
+    let mut last = entry(1, "Song", 'A', 1);
+    last["ts"] = json!("2024-02-02T12:00:00Z");
+    let csv = artists(dir, json!([entry(1, "Missing", 'B', 2), last]), true);
+    assert!(csv.contains("0.0;32.0;2024-01-01;;;;;silence;0.0;"));
+    let audio = read_mix(&dir.join(ARTIST_MIX), 33);
+    assert!(audio[..32 * 48000].iter().all(|v| *v == 0));
+    assert!(audio[32 * 48000..].iter().any(|v| *v != 0));
+}
+
+#[test]
+fn overall_rotates_available_songs_starting_with_a_known_one() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    for (id, hz, len) in [("A", 220, 8), ("B", 660, 8), ("C", 880, 1)] {
+        tone(&dir.join(format!("{}.wav", id.repeat(22))), hz, len);
+    }
+    let csv = artists(
+        dir,
+        json!([
+            entry(1, "First", 'A', 1),
+            entry(1, "Tiny", 'C', 8),
+            entry(12, "Later", 'B', 4)
+        ]),
+        false,
+    );
+    let titles: Vec<_> = csv
+        .lines()
+        .skip(1)
+        .map(|row| row.split(';').nth(5).unwrap())
+        .collect();
+    assert_eq!(titles, ["First", "Later", "First"]);
+    let audio = read_mix(&dir.join(ARTIST_MIX), 16);
+    pitch(&audio, 1, 300);
+    pitch(&audio, 7, 760);
+    pitch(&audio, 12, 320);
+}

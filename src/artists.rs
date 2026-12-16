@@ -1,5 +1,6 @@
 mod view;
 
+use crate::audio::{AudioDay, Mix};
 use crate::history::{History, Options, Ranking, read_history};
 use crate::output::write_json;
 use anyhow::{Context, Result, ensure};
@@ -23,7 +24,7 @@ pub struct Command {
     lines: bool,
     #[arg(long, default_value = "artist-build")]
     out: PathBuf,
-    /// Reserved for local audio previews. Data export does not read media.
+    /// Local audio previews indexed by song key or Spotify ID.
     #[arg(long, default_value = "media")]
     media: PathBuf,
     #[arg(long, default_value = "Europe/Berlin")]
@@ -63,9 +64,9 @@ impl Command {
         )?;
         if self.window.is_some() {
             let portraits = self.portraits.unwrap_or_else(|| self.out.join("portraits"));
-            return rolling(&history, &self.out, step, self.prepare, &portraits);
+            return rolling(&history, &self.out, &self.media, step, self.prepare, &portraits);
         }
-        cumulative(&history, &self.out, step, self.lines)
+        cumulative(&history, &self.out, &self.media, step, self.lines)
     }
 }
 
@@ -73,7 +74,7 @@ impl Command {
 struct Total<'a> {
     ms: u64,
     plays: u64,
-    songs: BTreeSet<&'a str>,
+    songs: BTreeMap<&'a str, SongTotal>,
     folded: String,
     series: Vec<(usize, u64)>,
 }
@@ -86,7 +87,7 @@ impl Total<'_> {
 
 type Standing<'a> = (&'a str, u64, u64, usize);
 
-fn cumulative(history: &History, out: &Path, step: f64, lines: bool) -> Result<()> {
+fn cumulative(history: &History, out: &Path, media: &Path, step: f64, lines: bool) -> Result<()> {
     let start = *history.days.keys().next().unwrap();
     let end = *history.days.keys().next_back().unwrap();
     let mut totals = BTreeMap::<&str, Total>::new();
@@ -105,7 +106,15 @@ fn cumulative(history: &History, out: &Path, step: f64, lines: bool) -> Result<(
                     .checked_add(score.ms)
                     .context("Listening time overflow")?;
                 total.plays += score.plays;
-                total.songs.insert(key);
+                total
+                    .songs
+                    .entry(key)
+                    .or_insert(SongTotal {
+                        ms: 0,
+                        first_day: index,
+                        order: score.first_seen.1,
+                    })
+                    .ms += score.ms;
                 top.insert(name);
                 if lines {
                     if total.series.last().is_some_and(|p| p.0 == index) {
@@ -160,8 +169,29 @@ fn cumulative(history: &History, out: &Path, step: f64, lines: bool) -> Result<(
                 .collect::<Vec<_>>()
         })
         .collect();
-    let duration = (days.len() as f64 + (4. / step).round_ties_even()) * step;
-    let mut data = json!({"window":null,"names":names,"days":days,"date":start,"step":step,"cues":[[0,""]],"duration":format!("{duration:.6}").parse::<f64>()?});
+    let report = crate::media::artist_recordings(history, media);
+    let mix = Mix {
+        history,
+        report: &report,
+        media,
+        step,
+        half_seconds: Some(0.26),
+    };
+    let clips = cumulative_music(&mix, &rows, &totals)?;
+    let cues: Vec<_> = clips
+        .iter()
+        .enumerate()
+        .filter(|(i, d)| *i == 0 || d.source_s.is_some() || clips[*i - 1].key != d.key)
+        .map(|(i, d)| {
+            (
+                i,
+                history.tracks.get(d.key).map_or("", |s| s.title.as_str()),
+            )
+        })
+        .collect();
+    mix.write(&out.join("film"), &clips, 0)?;
+    let duration = clips.len() as f64 * step;
+    let mut data = json!({"window":null,"names":names,"days":days,"date":start,"step":step,"cues":cues,"duration":format!("{duration:.6}").parse::<f64>()?});
     if lines {
         data["series"] = json!(
             names
@@ -180,6 +210,99 @@ fn cumulative(history: &History, out: &Path, step: f64, lines: bool) -> Result<(
     )
 }
 
+fn cumulative_music<'a>(
+    mix: &Mix,
+    rows: &[Vec<(&str, u64)>],
+    totals: &BTreeMap<&str, Total<'a>>,
+) -> Result<Vec<AudioDay<'a>>> {
+    let start = *mix.history.days.keys().next().unwrap();
+    let step = mix.step;
+    let report = mix.report;
+    let media = mix.media;
+    let hold = (4. / step).round_ties_even() as usize;
+    let mut clips = Vec::new();
+    let mut lengths = BTreeMap::new();
+    for phase in rows.chunk_by(|a, b| a[0].0 == b[0].0) {
+        let artist = phase[0][0].0;
+        let mut until = clips.len() + phase.len();
+        if until == rows.len() {
+            until += hold;
+        }
+        let mut songs: Vec<_> = totals[artist].songs.iter().collect();
+        songs.sort_by_key(|(_, s)| s.rank());
+        let mut recordings = Vec::new();
+        for (&key, song) in songs {
+            let Some(file) = &report.songs[key].recording else {
+                continue;
+            };
+            if let std::collections::btree_map::Entry::Vacant(slot) = lengths.entry(key) {
+                slot.insert(recording_length(&media.join(file))?);
+            }
+            if lengths[key] >= 2. {
+                recordings.push((key, song.first_day, lengths[key]));
+                if recordings.len() == 18 {
+                    break;
+                }
+            }
+        }
+        let mut recent = std::collections::VecDeque::new();
+        while clips.len() < until {
+            let index = clips.len();
+            let remaining = until - index;
+            let candidate = recordings
+                .iter()
+                .filter(|(k, _, _)| !recent.contains(k))
+                .min_by_key(|(_, first, _)| *first > index);
+            let (key, take, offset) = if let Some(&(key, _, length)) = candidate {
+                recent.push_back(key);
+                if recent.len() == recordings.len() {
+                    recent.pop_front();
+                }
+                let limit = (((length - 1.5).min(12.) / step) as usize).max(1);
+                let take = if recordings.len() == 1 && (remaining as f64) * step < length - 1. {
+                    remaining
+                } else {
+                    remaining.div_ceil(remaining.div_ceil(limit))
+                };
+                (
+                    key,
+                    take,
+                    Some(((length - take as f64 * step) / 2.).clamp(0.3, 4.)),
+                )
+            } else {
+                ("", remaining, None)
+            };
+            for i in index..index + take {
+                clips.push(AudioDay {
+                    key,
+                    date: start + chrono::Days::new(i.min(rows.len() - 1) as u64),
+                    source_s: if i == index { offset } else { None },
+                });
+            }
+        }
+    }
+    Ok(clips)
+}
+
+fn recording_length(path: &Path) -> Result<f64> {
+    let output = std::process::Command::new("ffprobe")
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "csv=p=0",
+        ])
+        .arg(path)
+        .output()
+        .context("Cannot start ffprobe")?;
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .trim()
+        .parse()
+        .unwrap_or_default())
+}
+
 fn write_csv(path: &Path, standings: &[Standing]) -> Result<()> {
     let mut csv = crate::output::Csv::create(path)?;
     csv.row(["Rang", "Artist", "Minuten", "Wiedergaben", "Titel"])?;
@@ -196,15 +319,29 @@ fn write_csv(path: &Path, standings: &[Standing]) -> Result<()> {
 }
 
 #[derive(Default)]
+struct SongTotal {
+    ms: u64,
+    first_day: usize,
+    order: usize,
+}
+
+impl SongTotal {
+    fn rank(&self) -> (Reverse<u64>, usize, usize) {
+        (Reverse(self.ms), self.first_day, self.order)
+    }
+}
+
+#[derive(Default)]
 struct WindowTotal<'a> {
     ms: u64,
     plays: u64,
-    songs: BTreeMap<&'a str, u64>,
+    songs: BTreeMap<&'a str, SongTotal>,
 }
 
 fn rolling(
     history: &History,
     out: &Path,
+    media: &Path,
     step: f64,
     prepare: bool,
     portraits: &Path,
@@ -226,7 +363,16 @@ fn rolling(
     let mut standings = Vec::new();
     let start = *history.days.keys().next().unwrap();
     let end = *history.days.keys().next_back().unwrap();
-    for date in start.iter_days().take_while(|d| *d <= end) {
+    let report = if prepare {
+        Default::default()
+    } else {
+        crate::media::artist_recordings(history, media)
+    };
+    let mut clips = Vec::new();
+    let mut leader = None;
+    let mut key = "";
+    let mut next = 0;
+    for (index, date) in start.iter_days().take_while(|d| *d <= end).enumerate() {
         let mut touched = BTreeSet::new();
         for day in [date - Days::new(30), date] {
             let Some(scores) = history.days.get(&day) else {
@@ -236,19 +382,23 @@ fn rolling(
                 let name = history.tracks[key].artist.as_str();
                 touched.insert(name);
                 let total = active.entry(name).or_default();
-                let song = total.songs.entry(key).or_default();
+                let song = total.songs.entry(key).or_insert(SongTotal {
+                    ms: 0,
+                    first_day: index,
+                    order: score.first_seen.1,
+                });
                 if day == date {
                     total.ms = total
                         .ms
                         .checked_add(score.ms)
                         .context("Listening time overflow")?;
                     total.plays += score.plays;
-                    *song += score.ms;
+                    song.ms += score.ms;
                 } else {
                     total.ms -= score.ms;
                     total.plays -= score.plays;
-                    *song -= score.ms;
-                    if *song == 0 {
+                    song.ms -= score.ms;
+                    if song.ms == 0 {
                         total.songs.remove(key.as_str());
                     }
                 }
@@ -270,10 +420,34 @@ fn rolling(
                 .map(|(&name, t)| (name, t.ms, t.plays, t.songs.len())),
         );
         standings.sort_unstable_by_key(|&(name, ms, n, _)| (Reverse(ms), Reverse(n), order[name]));
+        let today = standings.first().map(|s| s.0);
+        let restart = today != leader || index == next;
+        if restart {
+            leader = today;
+            next = index + (10.8 / step) as usize;
+            key = leader
+                .and_then(|name| {
+                    active[name]
+                        .songs
+                        .iter()
+                        .filter(|(k, _)| {
+                            report.songs.get(**k).is_some_and(|s| s.recording.is_some())
+                        })
+                        .min_by_key(|(_, s)| s.rank())
+                        .map(|(&k, _)| k)
+                })
+                .unwrap_or("");
+        }
+        clips.push(AudioDay {
+            date,
+            key,
+            source_s: (restart && !key.is_empty()).then_some(1.25),
+        });
         let mut rows = Vec::new();
         for &(name, ms, n, count) in standings.iter().take(10) {
             let k = visible.entry(name).or_insert_with(|| artist_key(name));
             let sub = match (rows.len(), count) {
+                (0, _) if !key.is_empty() => history.tracks[key].title.clone(),
                 (0, _) => "No audio preview".to_owned(),
                 (_, 1) => "1 track".to_owned(),
                 _ => format!("{count} tracks"),
@@ -318,6 +492,14 @@ fn rolling(
     if prepare {
         return Ok(());
     }
+    Mix {
+        history,
+        report: &report,
+        media,
+        step,
+        half_seconds: None,
+    }
+    .write(&out.join("film"), &clips, 0)?;
     let charts = json!({"window_days":30,"days_per_sample":1,"ranking":"minutes","weeks":weeks,"tracks":tracks,"step":step,"artist_mode":true});
     write_json(out.join("charts.json"), &charts)?;
     view::window(out, &charts, &changes, &photos)?;
