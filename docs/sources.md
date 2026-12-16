@@ -68,5 +68,19 @@ und Mediendateien vor dem Segmentabruf. Seiten und Manifeste dürfen jeweils
 bis zu 8 MiB groß sein. HLS unterstützt abgeschlossene Aufnahmen mit bis zu
 10.000 vollständigen Segmenten ohne Verschlüsselung, Bytebereiche oder
 Diskontinuitäten. Die Auswahl bevorzugt die Variante mit der höchsten Bandbreite
-und deren separate Standardtonspur. Für DASH, JavaScript-Player und spezielle
-Anbieter fehlt die Unterstützung. #33 bleibt offen.
+und deren separate Standardtonspur.
+
+Für statisches DASH mit genau einer Periode wählt der Import die Audiofassung
+mit der höchsten angegebenen Bandbreite. Rust prüft die HTTPS-Adressen und
+lädt die Dateien vor der Konvertierung. FFmpeg erhält nur die lokale Aufnahme.
+Die Tests prüfen eine einzelne M4A-Datei über BaseURL sowie zwei von FFmpeg
+erzeugte Varianten mit Initialisierungsdatei und je zwei MP4-Fragmenten.
+Eine Variante verwendet SegmentList, die andere SegmentTemplate mit
+SegmentTimeline und nummerierten Dateien.
+
+Der Import lehnt Live-Manifeste und Manifeste mit ContentProtection ab.
+Für Segmentlisten und Vorlagen gilt eine Obergrenze von 10.001 Dateien
+einschließlich Initialisierung. Bytebereiche in SegmentList, Vorlagen ohne
+explizite Zeitleiste und offene Wiederholungen unterstützt er nicht.
+Weitere DASH-Profile, JavaScript-Player und anbieterspezifische Seiten sind
+nicht durch die lokalen Tests abgedeckt. #33 bleibt offen.

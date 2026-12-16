@@ -294,3 +294,115 @@ fn imports_a_finite_hls_recording() {
             >= 2.0
     );
 }
+
+#[test]
+fn selects_highest_bandwidth_audio_in_static_dash() {
+    let manifest = br#"<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static">
+        <BaseURL>assets/</BaseURL>
+        <Period>
+          <AdaptationSet contentType="video">
+            <Representation bandwidth="1000000"><BaseURL>video.mp4</BaseURL></Representation>
+          </AdaptationSet>
+          <AdaptationSet mimeType="audio/mp4">
+            <Representation bandwidth="32000"><BaseURL>low.m4a</BaseURL></Representation>
+            <Representation bandwidth="96000"><BaseURL>song.m4a</BaseURL></Representation>
+          </AdaptationSet>
+        </Period></MPD>"#;
+    let audio = Command::new("ffmpeg")
+        .args([
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=sample_rate=32000:duration=1",
+            "-c:a",
+            "aac",
+            "-movflags",
+            "frag_keyframe+empty_moov",
+            "-f",
+            "mp4",
+            "pipe:1",
+        ])
+        .output()
+        .unwrap();
+    assert!(audio.status.success());
+    let f = Fixture::new(vec![
+        ("/manifest", "application/dash+xml", manifest.to_vec()),
+        ("/assets/song.m4a", "audio/mp4", audio.stdout),
+    ]);
+    f.verify("/manifest");
+    assert_eq!(
+        f.requests.try_iter().collect::<Vec<_>>(),
+        ["/manifest", "/assets/song.m4a"]
+    );
+}
+
+#[test]
+fn imports_fragmented_dash_audio_with_template_or_list() {
+    for template in ["1", "0"] {
+        let dir = tempfile::tempdir().unwrap();
+        let status = Command::new("ffmpeg")
+            .current_dir(dir.path())
+            .args([
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=sample_rate=32000:duration=1.5",
+                "-c:a",
+                "aac",
+                "-f",
+                "dash",
+                "-seg_duration",
+                "1",
+                "-use_template",
+                template,
+                "song.mpd",
+            ])
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let files = [
+            "/song.mpd",
+            "/init-stream0.m4s",
+            "/chunk-stream0-00001.m4s",
+            "/chunk-stream0-00002.m4s",
+        ];
+        let routes = files
+            .iter()
+            .map(|path| {
+                (
+                    *path,
+                    "application/octet-stream",
+                    fs::read(dir.path().join(&path[1..])).unwrap(),
+                )
+            })
+            .collect();
+        let f = Fixture::new(routes);
+        f.verify("/song.mpd");
+        assert_eq!(f.requests.try_iter().collect::<Vec<_>>(), files);
+    }
+}
+
+#[test]
+fn rejects_live_protected_or_insecure_dash_before_fetching_audio() {
+    for (kind, protection, media) in [
+        ("dynamic", "", "audio.m4a"),
+        ("static", "<ContentProtection/>", "audio.m4a"),
+        ("static", "", "http://127.0.0.1:1/file"),
+    ] {
+        let body = format!(
+            "<MPD type='{kind}'><Period><AdaptationSet contentType='audio'>{protection}<Representation><BaseURL>{media}</BaseURL></Representation></AdaptationSet></Period></MPD>"
+        );
+        let f = Fixture::new(vec![(
+            "/song.mpd",
+            "application/dash+xml",
+            body.into_bytes(),
+        )]);
+        assert!(!f.import("/song.mpd").status.success());
+        assert_eq!(f.requests.try_iter().collect::<Vec<_>>(), ["/song.mpd"]);
+        assert_eq!(fs::read_dir(f.dir.path().join("songs")).unwrap().count(), 0);
+    }
+}

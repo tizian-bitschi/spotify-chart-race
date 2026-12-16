@@ -10,6 +10,8 @@ use std::{
 };
 use url::Url;
 
+mod dash;
+
 #[derive(clap::Args)]
 pub struct Options {
     /// Semicolon-separated file with key and url columns.
@@ -201,6 +203,18 @@ fn retrieve(client: &Client, mut url: Url, input: &Path) -> Result<()> {
         if mime.starts_with("text/html") || mime.starts_with("application/xhtml+xml") {
             url = page_source(&base, &document(response)?)?;
             continue;
+        }
+        if mime.starts_with("application/dash+xml")
+            || base.path().to_ascii_lowercase().ends_with(".mpd")
+        {
+            let parts = dash::recording(&base, &document(response)?)?;
+            ensure!(parts.iter().all(approved), "Invalid DASH media URL");
+            let mut file = fs::File::create(input)?;
+            for part in parts {
+                let size = std::io::copy(&mut fetch(client, part)?, &mut file)?;
+                ensure!(size > 0, "Empty DASH segment");
+            }
+            return Ok(());
         }
         if mime.contains("mpegurl") || base.path().to_ascii_lowercase().ends_with(".m3u8") {
             match hls(client, &base, &document(response)?, input)? {
