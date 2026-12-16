@@ -33,6 +33,9 @@ pub struct Options {
 
 #[derive(Default, Serialize)]
 pub struct Score {
+    // Original day and song insertion order breaks ties for artist portraits.
+    #[serde(skip)]
+    pub(crate) first_seen: (usize, usize),
     pub plays: u64,
     pub ms: u64,
 }
@@ -62,6 +65,7 @@ pub fn read_history(path: &Path, options: &Options) -> Result<History> {
         .collect();
     paths.sort();
     let mut history = History::default();
+    let mut day_order = indexmap::IndexSet::new();
     let mut metadata = BTreeMap::new();
     for path in paths {
         let mut data = String::new();
@@ -95,7 +99,13 @@ pub fn read_history(path: &Path, options: &Options) -> Result<History> {
                     metadata_text(&record, "master_metadata_album_album_name")?,
                     metadata_text(&record, "spotify_track_uri")?,
                 );
-            let score = history.days.entry(day).or_default().entry(key).or_default();
+            let (day_position, _) = day_order.insert_full(day);
+            let scores = history.days.entry(day).or_default();
+            let first_seen = (day_position, scores.len());
+            let score = scores.entry(key).or_insert_with(|| Score {
+                first_seen,
+                ..Default::default()
+            });
             score.plays += 1;
             score.ms = score
                 .ms
