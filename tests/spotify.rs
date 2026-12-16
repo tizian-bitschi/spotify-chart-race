@@ -582,3 +582,34 @@ fn portraits_reuse_existing_files_and_report_misses() {
         assert_eq!(fs::read(f.unwrap().path()).unwrap(), b"original")
     }
 }
+
+#[test]
+fn existing_portraits_avoid_all_requests() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let folder = dir.join("photos");
+    fs::create_dir(&folder).unwrap();
+    let later = "X".repeat(22);
+    let list = json!({
+        (A):{"name":"A","ids":["A".repeat(22)]},
+        (B):{"name":"A","ids":["A".repeat(22)]},
+        (C):{"name":"C","ids":["invalid","A".repeat(22),"B".repeat(22),"C".repeat(22),later]}
+    });
+    fs::write(dir.join("profiles.json"), list.to_string()).unwrap();
+    for file in [
+        format!("{A}.jpg"),
+        format!("{B}.jpeg"),
+        format!("{later}.png"),
+        "invalid.jpg".into(),
+    ] {
+        fs::write(folder.join(file), b"original").unwrap();
+    }
+    let (out, paths) = run(dir, PHOTOS, |_| (200, embed(json!({"artists":[]}))));
+    assert!(out.status.success(), "{out:?}");
+    assert!(paths.is_empty(), "{paths:?}");
+    assert!(String::from_utf8_lossy(&out.stdout).contains("3/3 · 3 images"));
+    fs::remove_file(folder.join(format!("{later}.png"))).unwrap();
+    let (out, paths) = run(dir, PHOTOS, |_| (200, embed(json!({"artists":[]}))));
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(paths[0], format!("/embed/track/{}", "A".repeat(22)));
+}

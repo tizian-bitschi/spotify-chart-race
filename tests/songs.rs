@@ -180,6 +180,186 @@ fn eleventh_song_moves_up_during_break_after_leader_expires() {
 }
 
 #[test]
+fn continuous_leader_over_leap_day() {
+    let chart = charts(
+        vec![
+            wiedergabe("2024-02-28", "A", 31000),
+            wiedergabe("2024-03-01", "A", 31000),
+        ],
+        &[],
+    );
+    let days = chart["weeks"].as_array().unwrap();
+    assert_eq!(days.len(), 3);
+    for (index, date) in ["2024-02-28", "2024-02-29", "2024-03-01"]
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(days[index]["date"], *date);
+        assert_eq!(titles(&chart, index), ["A"]);
+    }
+    assert_eq!(days[2]["rows"][0]["n"], 2);
+}
+
+#[test]
+fn skip_indicators_each_exclude_a_play() {
+    let song = |title| wiedergabe("2024-01-03", title, 31000);
+    let mut skipped = song("A");
+    skipped["skipped"] = json!(true);
+    skipped["reason_end"] = json!("trackdone");
+    let mut explicit = song("B");
+    explicit["skipped"] = json!(false);
+    explicit["reason_end"] = json!("fwdbtn");
+    let mut forward = song("C");
+    forward["reason_end"] = json!("fwdbtn");
+    let mut stopped = song("D");
+    stopped["reason_end"] = json!("endplay");
+    let chart = charts(
+        vec![
+            skipped,
+            explicit,
+            forward,
+            stopped,
+            song("E"),
+            wiedergabe("2024-01-03", "F", 30000),
+        ],
+        &["--ranking", "plays"],
+    );
+    let mut names = titles(&chart, 0);
+    names.sort();
+    assert_eq!(names, ["D", "E", "F"]);
+    assert_eq!(chart["tracks"].as_object().unwrap().len(), 3);
+}
+
+#[test]
+fn minutes_count_skips_above_thirty_seconds_in_full() {
+    let song = |title, ms| wiedergabe("2024-01-03", title, ms);
+    let mut skipped = song("B", 30001);
+    skipped["skipped"] = json!(true);
+    let mut forward = song("C", 90000);
+    forward["reason_end"] = json!("fwdbtn");
+    let chart = charts(
+        vec![song("A", 30000), skipped, forward, song("B", 31000)],
+        &[],
+    );
+    assert_eq!(titles(&chart, 0), ["C", "B"]);
+    let rows = &chart["weeks"][0]["rows"];
+    assert_eq!(rows[0]["ms"], 90000);
+    assert_eq!(rows[1]["ms"], 61001);
+}
+
+#[test]
+fn january_includes_december_and_excludes_short_songs() {
+    let chart = charts(
+        vec![
+            wiedergabe("2023-12-31", "A", 31000),
+            wiedergabe("2024-01-01", "B", 35000),
+            wiedergabe("2024-01-01", "C", 29999),
+        ],
+        &[],
+    );
+    assert_eq!(chart["tracks"].as_object().unwrap().len(), 2);
+    assert_eq!(chart["weeks"][1]["date"], "2024-01-01");
+    assert_eq!(titles(&chart, 1), ["B", "A"]);
+}
+
+fn seven_days(history: Vec<Value>) -> (Value, Vec<csv::StringRecord>) {
+    let (dir, output) = songs(&Value::Array(history), &["--window", "7", "--mode", "data"]);
+    assert!(output.status.success(), "{output:?}");
+    let out = dir.path().join("race-build");
+    let chart = serde_json::from_slice(&fs::read(out.join("charts.json")).unwrap()).unwrap();
+    let winners = csv::ReaderBuilder::new()
+        .delimiter(b';')
+        .from_path(out.join("winners.csv"))
+        .unwrap()
+        .records()
+        .map(Result::unwrap)
+        .collect();
+    (chart, winners)
+}
+
+fn recording(day: u8, artist: &str, title: &str, minutes: u64, id: &str) -> Value {
+    let mut row = wiedergabe(&format!("2024-01-{day:02}"), title, minutes * 60000);
+    row["master_metadata_album_artist_name"] = json!(artist);
+    row["spotify_track_uri"] = json!(format!("spotify:track:{id}"));
+    row
+}
+
+#[test]
+fn song_identity_uses_artist_and_title_and_album_uses_full_history() {
+    let mut history = Vec::new();
+    for (day, id, album) in [
+        (1, "A", "Single"),
+        (2, "B", "Studio"),
+        (3, "B", "Studio"),
+        (10, "A", "Compilation"),
+        (10, "B", "Studio"),
+        (10, "A", "Compilation"),
+    ] {
+        let mut row = recording(day, "Nord", "Wind", 4, &id.repeat(22));
+        row["master_metadata_album_album_name"] = json!(album);
+        history.push(row);
+    }
+    history.extend([
+        recording(10, "Süd", "Wind", 2, ""),
+        recording(10, "Nord", "Wind Live", 1, ""),
+    ]);
+    let (chart, winners) = seven_days(history);
+    let rows = &chart["weeks"][9]["rows"];
+    assert_eq!(chart["tracks"].as_object().unwrap().len(), 3);
+    assert_eq!(titles(&chart, 9), ["Wind", "Wind", "Wind Live"]);
+    for (index, (artist, count)) in [("Nord", 3), ("Süd", 1), ("Nord", 1)]
+        .into_iter()
+        .enumerate()
+    {
+        let key = rows[index]["k"].as_str().unwrap();
+        assert_eq!(chart["tracks"][key]["artist"], artist);
+        assert_eq!(rows[index]["n"], count);
+    }
+    assert_eq!(
+        chart["tracks"][rows[0]["k"].as_str().unwrap()]["album"],
+        "Studio"
+    );
+    assert_eq!(winners.len(), 1);
+    assert_eq!(&winners[0][3], "Studio");
+}
+
+#[test]
+fn returning_leader_with_invalid_id_appears_once_without_url() {
+    let (chart, winners) = seven_days(vec![
+        recording(1, "West", "Welle", 1, "invalid"),
+        recording(2, "Ost", "Flut", 2, &"B".repeat(22)),
+        recording(3, "West", "Welle", 3, "invalid"),
+    ]);
+    assert_eq!(chart["weeks"].as_array().unwrap().len(), 3);
+    for (index, (title, n)) in [("Welle", 1), ("Flut", 1), ("Welle", 2)]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!(
+            chart["weeks"][index]["date"],
+            format!("2024-01-0{}", index + 1)
+        );
+        assert_eq!(titles(&chart, index)[0], title);
+        assert_eq!(chart["weeks"][index]["rows"][0]["n"], n);
+    }
+    let links: Vec<_> = winners
+        .iter()
+        .map(|row| (&row[1], &row[2], &row[5]))
+        .collect();
+    assert_eq!(
+        links,
+        [
+            ("West", "Welle", ""),
+            (
+                "Ost",
+                "Flut",
+                "https://open.spotify.com/track/BBBBBBBBBBBBBBBBBBBBBB"
+            )
+        ]
+    );
+}
+
+#[test]
 fn default_preview_is_portable_and_data_skips_the_project() {
     let history = json!([{"ts":"2023-12-31T12:00:00Z", "ms_played":120000, "master_metadata_album_artist_name":"A","master_metadata_track_name":"One"}]);
     let (dir, result) = songs(&history, &[]);

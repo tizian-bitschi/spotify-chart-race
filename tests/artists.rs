@@ -248,3 +248,50 @@ fn json_escapes_script_tags_and_preserves_artist_names() {
         assert_eq!(read(&dir, "standings.json")[0][0], "</script>");
     }
 }
+
+#[test]
+fn only_overall_csv_keeps_the_leader_before_a_pause() {
+    let mut late = wiedergabe(2, "Late", "Song", 300000);
+    late["ts"] = json!("2024-02-02T12:00:00Z");
+    let history = json!([
+        wiedergabe(1, "Early", "Song", 420000),
+        wiedergabe(1, "Early", "Song", 420000),
+        wiedergabe(1, "Early", "Other", 360000),
+        late
+    ]);
+    let header = "\u{feff}Rang;Artist;Minuten;Wiedergaben;Titel\r\n";
+    let window = run(history.clone(), &["--window", "30"]);
+    assert_eq!(
+        fs::read_to_string(window.path().join("Top-10.csv")).unwrap(),
+        format!("{header}1;Late;5,00;1;1\r\n")
+    );
+    let overall = run(history, &[]);
+    assert_eq!(
+        fs::read_to_string(overall.path().join("Top-30.csv")).unwrap(),
+        format!("{header}1;Early;20,00;3;2\r\n2;Late;5,00;1;1\r\n")
+    );
+}
+
+#[test]
+fn second_song_takes_overall_lead_after_a_month() {
+    let december = |artist, title, ms| {
+        let mut row = wiedergabe(1, artist, title, ms);
+        row["ts"] = json!("2023-12-01T12:00:00Z");
+        row
+    };
+    let dir = run(
+        json!([
+            december("A", "x", 60000),
+            december("B", "z", 55000),
+            december("B", "z", 55000),
+            wiedergabe(1, "A", "y", 60000)
+        ]),
+        &[],
+    );
+    let data = read(&dir, "artists.json");
+    assert_eq!(data["names"], json!(["A", "B"]));
+    assert_eq!(data["days"].as_array().unwrap().len(), 32);
+    assert_eq!(data["days"][30][0], json!([1, 110000]));
+    assert_eq!(data["days"][31][0], json!([0, 120000]));
+    assert_eq!(read(&dir, "standings.json")[0], json!(["A", 120000, 2, 2]));
+}

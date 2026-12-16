@@ -258,3 +258,67 @@ fn copied_binary_runs_alone_with_an_archive() {
         "2024-02-01 to 2024-02-01: 2 qualifying plays"
     );
 }
+
+fn synced(offline: bool, stamp: Value) -> Value {
+    let mut record = wiedergabe(31000);
+    record["ts"] = json!("2024-01-03T12:00:00Z");
+    record["offline"] = json!(offline);
+    record["offline_timestamp"] = stamp;
+    record
+}
+
+#[test]
+fn offline_seconds_and_milliseconds_use_local_new_year() {
+    let rows = json!([
+        synced(true, json!(1704066300)),
+        synced(true, json!(1704066300500_i64))
+    ]);
+    assert_eq!(
+        details(rows, &[])["days"],
+        json!({"2024-01-01":{(ECHO):{"plays":2,"ms":62000}}})
+    );
+}
+
+#[test]
+fn invalid_or_online_offline_timestamp_uses_sync_day() {
+    let mut rows: Vec<_> = [
+        Value::Null,
+        json!(0),
+        json!("invalid"),
+        json!(1704412800),
+        json!(946684800),
+    ]
+    .into_iter()
+    .map(|stamp| synced(true, stamp))
+    .collect();
+    rows.push(synced(false, json!(1704067200)));
+    assert_eq!(
+        details(json!(rows), &[])["days"],
+        json!({"2024-01-03":{(ECHO):{"plays":6,"ms":186000}}})
+    );
+}
+
+#[test]
+fn exact_platform_filter_is_optional() {
+    let rows = ["phone", "phone 2", "desktop"].map(|platform| {
+        let mut row = wiedergabe(if platform == "phone 2" { 61000 } else { 60000 });
+        row["platform"] = json!(platform);
+        row
+    });
+    assert_eq!(
+        details(json!(rows), &[])["days"]["2024-02-01"][ECHO]["plays"],
+        3
+    );
+    assert_eq!(
+        details(
+            json!(rows),
+            &[
+                "--exclude-platform",
+                "phone",
+                "--exclude-platform",
+                "desktop"
+            ]
+        )["days"]["2024-02-01"][ECHO],
+        json!({"plays":1,"ms":61000})
+    );
+}

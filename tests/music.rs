@@ -421,6 +421,65 @@ fn overall_rotates_available_songs_starting_with_a_known_one() {
 }
 
 #[test]
+fn automatic_offset_and_mix_use_the_same_m4a_before_wav() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    for (ext, hz, delay) in [("wav", 880, 0), ("m4a", 440, 2000)] {
+        assert!(
+            Command::new("ffmpeg")
+                .current_dir(dir)
+                .args([
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    &format!("sine=frequency={hz}:duration=1"),
+                    "-af",
+                    &format!("adelay={delay},apad=whole_dur=4"),
+                    &format!("{KEY}.{ext}")
+                ])
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
+    common::write_history(dir.join("input.zip"), &json!([wiedergabe(1, "Song")]));
+    let cli = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_chart-race"))
+            .current_dir(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+    };
+    let offsets = dir.join("offsets.json");
+    let import = || {
+        cli(&[
+            "spotify-import",
+            "race-build/charts.json",
+            "--media",
+            ".",
+            "--step",
+            "1",
+        ]);
+        serde_json::from_slice::<Value>(&fs::read(&offsets).unwrap()).unwrap()
+    };
+    cli(&["songs", "input.zip", "--mode", "data", "--step", "1"]);
+    assert_eq!(import()[KEY], 2.0);
+    // Seven seconds per week give one second of audio for this day.
+    run(dir, vec![wiedergabe(1, "Song")]);
+    let audio = read_mix(&dir.join(WAV), 1);
+    let cycles = audio[12000..36000]
+        .windows(2)
+        .filter(|pair| pair[0] <= 0 && pair[1] > 0)
+        .count();
+    assert!(cycles.abs_diff(220) <= 2, "{cycles} cycles");
+    fs::write(&offsets, json!({(KEY):1.75}).to_string()).unwrap();
+    assert_eq!(import()[KEY], 1.75);
+}
+
+#[test]
 fn report_each_project_and_warn_about_silent_overall() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
