@@ -78,6 +78,9 @@ erzeugte Varianten mit Initialisierungsdatei und je zwei MP4-Fragmenten.
 Eine Variante verwendet SegmentList, die andere SegmentTemplate mit
 SegmentTimeline und nummerierten Dateien.
 
+Bei HLS und DASH stoppt der Import am ersten leeren Segment. Das gilt auch
+für die Initialisierungsdatei.
+
 Der Import lehnt Live-Manifeste und Manifeste mit ContentProtection ab.
 Für Segmentlisten und Vorlagen gilt eine Obergrenze von 10.001 Dateien
 einschließlich Initialisierung. Bytebereiche in SegmentList, Vorlagen ohne

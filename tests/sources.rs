@@ -406,3 +406,25 @@ fn rejects_live_protected_or_insecure_dash_before_fetching_audio() {
         assert_eq!(fs::read_dir(f.dir.path().join("songs")).unwrap().count(), 0);
     }
 }
+
+#[test]
+fn empty_hls_initialization_stops_before_media_download() {
+    let playlist = b"#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:2\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:1,\npart.m4s\n#EXT-X-ENDLIST\n";
+    let f = Fixture::new(vec![
+        (
+            "/song.m3u8",
+            "application/vnd.apple.mpegurl",
+            playlist.to_vec(),
+        ),
+        ("/init.mp4", "audio/mp4", vec![]),
+        ("/part.m4s", "audio/mp4", vec![1]),
+    ]);
+    let out = f.import("/song.m3u8");
+    assert!(!out.status.success());
+    assert_eq!(
+        f.requests.try_iter().collect::<Vec<_>>(),
+        ["/song.m3u8", "/init.mp4"]
+    );
+    assert!(String::from_utf8_lossy(&out.stderr).contains("Empty HLS segment"));
+    assert_eq!(fs::read_dir(f.dir.path().join("songs")).unwrap().count(), 0);
+}

@@ -190,6 +190,13 @@ fn page_source(base: &Url, body: &str) -> Result<Url> {
     }
     anyhow::bail!("No supported HTTPS recording found")
 }
+
+fn append_segment(client: &Client, url: Url, file: &mut fs::File, protocol: &str) -> Result<()> {
+    let size = std::io::copy(&mut fetch(client, url)?, file)?;
+    ensure!(size > 0, "Empty {protocol} segment");
+    Ok(())
+}
+
 fn retrieve(client: &Client, mut url: Url, input: &Path) -> Result<()> {
     for _ in 0..6 {
         let mut response = fetch(client, url)?;
@@ -211,8 +218,7 @@ fn retrieve(client: &Client, mut url: Url, input: &Path) -> Result<()> {
             ensure!(parts.iter().all(approved), "Invalid DASH media URL");
             let mut file = fs::File::create(input)?;
             for part in parts {
-                let size = std::io::copy(&mut fetch(client, part)?, &mut file)?;
-                ensure!(size > 0, "Empty DASH segment");
+                append_segment(client, part, &mut file, "DASH")?;
             }
             return Ok(());
         }
@@ -269,10 +275,9 @@ fn hls(client: &Client, base: &Url, body: &str, input: &Path) -> Result<Option<U
                 );
                 if let Some(map) = segment.map {
                     ensure!(map.byte_range.is_none(), "Unsupported HLS byte range");
-                    std::io::copy(&mut fetch(client, base.join(&map.uri)?)?, &mut file)?;
+                    append_segment(client, base.join(&map.uri)?, &mut file, "HLS")?;
                 }
-                let size = std::io::copy(&mut fetch(client, base.join(&segment.uri)?)?, &mut file)?;
-                ensure!(size > 0, "Empty HLS segment");
+                append_segment(client, base.join(&segment.uri)?, &mut file, "HLS")?;
             }
             Ok(None)
         }
