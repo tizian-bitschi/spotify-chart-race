@@ -11,10 +11,11 @@ import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import local_media
 import race
 
 BASE = Path(__file__).resolve().parent
-AUDIO = ["mp3", "m4a", "wav", "flac", "ogg", "opus", "aac", "mp4"]
 
 
 def cumulative(history, meta):
@@ -103,7 +104,7 @@ def rolling_music(rows, choices, meta, media, step, hold):
         while i < end:
             options = choices[min(i, len(rows) - 1)]
             k = next(
-                (x for x in options if race.findfile(media, x, meta[x], AUDIO)), ""
+                (x for x in options if local_media.recording(media, x, meta[x])), ""
             )
             n = min(limit, end - i)
             if k:
@@ -129,7 +130,7 @@ def audio_schedule(rows, songs, first, meta, media, step, hold):
             end += hold
         tracks = []
         for k, _ in songs[artist].most_common():
-            f = race.findfile(media, k, meta[k], AUDIO)
+            f = local_media.recording(media, k, meta[k])
             if not f:
                 continue
             if k not in lengths:
@@ -210,7 +211,7 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
             scores[k] += ms
     by_artist = defaultdict(list)
     for k, _ in scores.most_common():
-        by_artist[meta[k]["artist"]].extend(meta[k]["ids"][:1])
+        by_artist[meta[k]["artist"]].extend(local_media.track_ids(meta[k])[:1])
     keys = {a: artist_key(a) for a in artists}
     manifest = {keys[a]: dict(name=a, ids=by_artist[a][:3]) for a in artists}
     (folder / "profiles.json").write_text(safe(manifest), "utf8")
@@ -236,7 +237,10 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
             entries.append(dict(k=keys[a], n=plays, ms=ms, sub=sub))
         timeline.append(dict(date=day.isoformat(), year=day.year, rows=entries))
         clips.append(dict(date=day.isoformat(), rows=[dict(k=k)] if k else []))
-    tracks = {keys[a]: dict(title=a, artist=a, ids=[], isArtist=True) for a in artists}
+    tracks = {
+        key: dict(title=a, artist=a, ids=manifest[key]["ids"], isArtist=True)
+        for a, key in keys.items()
+    }
     data = dict(
         window_days=30,
         days_per_sample=1,
@@ -277,7 +281,7 @@ def artist_viewer(folder, portraits):
     changes = (folder / "changes.json").read_text("utf8")
     photos = {}
     for key, track in data["tracks"].items():
-        pic = race.findfile(portraits, key, track, ["jpg", "jpeg", "webp", "png"])
+        pic = local_media.picture(portraits, key, track)
         if pic:
             ext = "jpeg" if pic.suffix == ".jpg" else pic.suffix[1:]
             photos[key] = (

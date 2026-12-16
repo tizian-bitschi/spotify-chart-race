@@ -8,6 +8,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from urllib.error import HTTPError
 
+import local_media
 from spotify_cover import entity_data, cover
 
 
@@ -34,10 +35,10 @@ def download(item, folder):
     key, info = item
     if not re.fullmatch("[a-f0-9]{16}", key):
         raise ValueError("Invalid artist key")
-    if any((folder / (key + ext)).exists() for ext in (".jpg", ".png", ".webp")):
+    if local_media.picture(folder, key, info):
         return True
     try:
-        artist_id = resolve_artist(info["name"], info["ids"])
+        artist_id = resolve_artist(info["name"], local_media.track_ids(info))
         if artist_id:
             data, ext = cover("artist", artist_id)
             with (folder / (key + ext)).open("xb") as f:

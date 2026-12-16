@@ -10,6 +10,7 @@ import shutil
 import subprocess as sp
 from pathlib import Path
 
+import local_media
 import race
 
 
@@ -80,9 +81,8 @@ def main():
         master = base / "master"
         race.build(days, tracks, master, media, step, offsets, window, ranking=ranking)
     shutil.copyfile(master / "cues.csv", out / "Musikeinsaetze.csv")
-    rows = list(
-        csv.DictReader((master / "cues.csv").open(encoding="utf-8-sig"), delimiter=";")
-    )
+    with (master / "cues.csv").open(encoding="utf-8-sig") as cues:
+        rows = list(csv.DictReader(cues, delimiter=";"))
     bad = [x for x in rows if x["status"] in ["short", "missing"]]
     update(
         f"Tonspur fertig. {len(bad)} fehlende oder zu kurze Ausschnitte. Details in Musikeinsaetze.csv."
@@ -106,7 +106,7 @@ def main():
         keys = {r["k"] for w in days[max(0, first - 2) : end + 2] for r in w["rows"]}
         subset = {k: dict(tracks[k]) for k in keys}
         for k, m in subset.items():
-            art = race.findfile(media, k, m, ["jpg", "jpeg", "png", "webp"])
+            art = local_media.picture(media, k, m)
             if art:
                 dst = assets / (k + art.suffix)
                 shutil.copyfile(art, dst)

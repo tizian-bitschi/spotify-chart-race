@@ -2,7 +2,6 @@
 
 import argparse
 import array
-import itertools
 import json
 import re
 import subprocess
@@ -11,6 +10,8 @@ import time
 from pathlib import Path
 from urllib.error import HTTPError
 
+import local_media
+import race
 from spotify_cover import cover
 from spotify_preview import preview
 
@@ -36,20 +37,13 @@ def main():
 
     def fetch(k, audio):
         t = tracks[k]
-        exts = (
-            [".mp3", ".wav", ".flac", ".m4a", ".opus", ".ogg", ".aac", ".mp4"]
-            if audio
-            else [".jpg", ".jpeg", ".png", ".webp"]
-        )
-        ids = [x for x in t["ids"] if re.fullmatch("[A-Za-z0-9]{22}", x)]
-        for name in [k] + ids:
-            if not re.fullmatch("[A-Za-z0-9]{16,22}", name):
-                raise ValueError("Invalid key")
-            for ext in exts:
-                f = dest / (name + ext)
-                if f.is_file():
-                    return f
-        for tid in ids:
+        if not re.fullmatch("[A-Za-z0-9]{16,22}", k):
+            raise ValueError("Invalid key")
+        lookup = local_media.recording if audio else local_media.picture
+        existing = lookup(dest, k, t)
+        if existing:
+            return existing
+        for tid in local_media.track_ids(t):
             try:
                 time.sleep(0.65)
                 buf, ext = (preview(tid), ".mp3") if audio else cover("track", tid)
@@ -70,10 +64,8 @@ def main():
     offsets = dest / "offsets.json"
     starts = json.loads(offsets.read_text("utf-8-sig")) if offsets.exists() else {}
     lengths = {}
-    for key, run in itertools.groupby(
-        data["weeks"], lambda w: w["rows"][0]["k"] if w["rows"] else ""
-    ):
-        lengths[key] = max(lengths.get(key, 0), len(list(run)) * args.step / factor)
+    for first, end, key in race.spans(data["weeks"]):
+        lengths[key] = max(lengths.get(key, 0), (end - first) * args.step / factor)
     # Choose a steady passage in each excerpt using quarter-second signal energy.
     for k, f in audio.items():
         if not f or k in starts:

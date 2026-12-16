@@ -18,6 +18,8 @@
 !/artists.html
 !/test_artists.py
 !/artist_photos.py
+!/local_media.py
+!/test_media.py
 !/artist_lines.js
 !/test_artist_lines.py
 !/AGENTS.md

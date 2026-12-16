@@ -15,6 +15,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import local_media
+
 BASE = Path(__file__).resolve().parent
 
 
@@ -131,14 +133,6 @@ def spans(weeks):
         i = j
 
 
-def findfile(media, k, m, ext):
-    for name in [k] + m["ids"]:
-        for e in ext:
-            f = media / (name + "." + e)
-            if f.is_file():
-                return f
-
-
 def write_csv(path, rows):
     with path.open("w", encoding="utf-8-sig", newline="") as f:
         csv.writer(f, delimiter=";").writerows(
@@ -212,16 +206,7 @@ def mix_audio(weeks, tracks, folder, media, step, offsets, prior=0, half_seconds
         for i, j, k in spans(weeks):
             m = tracks.get(k, {})
             sec = (j - i) * step
-            f = (
-                findfile(
-                    media,
-                    k,
-                    m,
-                    ["mp3", "m4a", "wav", "flac", "ogg", "opus", "aac", "mp4"],
-                )
-                if k
-                else None
-            )
+            f = local_media.recording(media, k.removeprefix("repeat-"), m) if k else None
             start = offsets.get(k, 0) + (prior * step if i == 0 else 0)
             before = min(half, max(0, round(start * rate))) if f else 0
             samples = array("h")
@@ -348,7 +333,7 @@ def build(
     shutil.copyfile(BASE / "gsap.min.js", assets / "gsap.min.js")
     tracks = {r["k"]: dict(meta[r["k"]]) for w in weeks for r in w["rows"]}
     for k, m in tracks.items():
-        art = findfile(media, k, m, ["jpg", "jpeg", "png", "webp"])
+        art = local_media.picture(media, k, m)
         if art:
             dst = assets / (k + art.suffix)
             shutil.copyfile(art, dst)
