@@ -1,0 +1,35 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Spitzenreiter</title><style>body{background:#161227;color:#f9f5ee;font:18px system-ui;max-width:780px;margin:6vh auto;padding:0 16px}h1{font-size:clamp(30px,7vw,56px);letter-spacing:-.05em}input{width:100%;padding:14px;font:inherit;border:0;border-radius:8px;box-sizing:border-box}ul{padding:0}li{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #49445f;gap:12px;padding:18px 0;color:#d4cced}strong{color:white}a{display:inline-block;color:#d6ff78;padding:6px;white-space:nowrap}li div+div{text-align:right}li[hidden]{display:none}</style>
+<h1></h1>
+<p>Nach dem ersten Sieg sortiert. V2, V3 usw. öffnen weitere Spotify-Versionen.</p>
+<input type="search" placeholder="Titel oder Artist suchen" aria-label="Suche">
+<ul></ul>
+<script>
+const winners = WINNERS_JSON;
+document.querySelector('h1').textContent = winners.length + ' Spitzenreiter';
+const list = document.querySelector('ul');
+for (const {title, artist, ids} of winners) {
+  const row = document.createElement('li');
+  const song = document.createElement('div');
+  const name = document.createElement('strong');
+  name.textContent = title;
+  song.append(name, document.createElement('br'), artist);
+  const versions = document.createElement('div');
+  ids.forEach((id, i) => {
+    const link = document.createElement('a');
+    link.href = 'https://open.spotify.com/track/' + id;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    link.textContent = i ? 'V' + (i + 1) : 'Spotify ↗';
+    versions.append(link);
+  });
+  row.append(song, versions);
+  list.append(row);
+}
+document.querySelector('input').oninput = event => {
+  const query = event.target.value.toLowerCase();
+  winners.forEach(({title, artist}, i) => {
+    list.children[i].hidden = ![title, artist].some(text => text.toLowerCase().includes(query));
+  });
+};
+</script>
+</html>

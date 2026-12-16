@@ -1,0 +1,441 @@
+{
+  "command": "artists",
+  "args": [
+    "--window",
+    "30",
+    "--seconds-per-day",
+    "1"
+  ],
+  "history": [
+    {
+      "ts": "2023-12-26T12:00:00Z",
+      "master_metadata_album_artist_name": "Artist",
+      "spotify_track_uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
+      "master_metadata_track_name": "Song",
+      "ms_played": 480000
+    },
+    {
+      "ts": "2023-12-26T12:00:00Z",
+      "master_metadata_album_artist_name": "BLUE",
+      "spotify_track_uri": null,
+      "master_metadata_track_name": "Song",
+      "ms_played": 120000
+    },
+    {
+      "ts": "2023-12-26T12:00:00Z",
+      "master_metadata_album_artist_name": "GREEN",
+      "spotify_track_uri": null,
+      "master_metadata_track_name": "Song",
+      "ms_played": 60000
+    },
+    {
+      "ts": "2024-01-01T12:00:00Z",
+      "master_metadata_album_artist_name": "GREEN",
+      "spotify_track_uri": null,
+      "master_metadata_track_name": "Song",
+      "ms_played": 180000
+    },
+    {
+      "ts": "2024-01-06T12:00:00Z",
+      "master_metadata_album_artist_name": "Artist",
+      "spotify_track_uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
+      "master_metadata_track_name": "Song",
+      "ms_played": 60000
+    }
+  ],
+  "status": 0,
+  "files": {
+    "changes.json": [
+      [
+        [
+          "Artist",
+          480000,
+          1,
+          1,
+          0
+        ],
+        [
+          "BLUE",
+          120000,
+          1,
+          1,
+          1
+        ],
+        [
+          "GREEN",
+          60000,
+          1,
+          1,
+          2
+        ]
+      ],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [
+        [
+          "GREEN",
+          240000,
+          2,
+          1,
+          2
+        ]
+      ],
+      [],
+      [],
+      [],
+      [],
+      [
+        [
+          "Artist",
+          540000,
+          2,
+          1,
+          0
+        ]
+      ]
+    ],
+    "charts.json": {
+      "window_days": 30,
+      "days_per_sample": 1,
+      "ranking": "minutes",
+      "weeks": [
+        {
+          "date": "2023-12-26",
+          "year": 2023,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 1,
+              "ms": 480000,
+              "sub": "Song"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 1,
+              "ms": 60000,
+              "sub": "1 track"
+            }
+          ]
+        },
+        {
+          "date": "2023-12-27",
+          "year": 2023,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 1,
+              "ms": 480000,
+              "sub": "Song"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 1,
+              "ms": 60000,
+              "sub": "1 track"
+            }
+          ]
+        },
+        {
+          "date": "2023-12-28",
+          "year": 2023,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 1,
+              "ms": 480000,
+              "sub": "Song"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 1,
+              "ms": 60000,
+              "sub": "1 track"
+            }
+          ]
+        },
+        {
+          "date": "2023-12-29",
+          "year": 2023,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 1,
+              "ms": 480000,
+              "sub": "Song"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 1,
+              "ms": 60000,
+              "sub": "1 track"
+            }
+          ]
+        },
+        {
+          "date": "2023-12-30",
+          "year": 2023,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 1,
+              "ms": 480000,
+              "sub": "Song"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 1,
+              "ms": 60000,
+              "sub": "1 track"
+            }
+          ]
+        },
+        {
+          "date": "2023-12-31",
+          "year": 2023,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 1,
+              "ms": 480000,
+              "sub": "Song"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 1,
+              "ms": 60000,
+              "sub": "1 track"
+            }
+          ]
+        },
+        {
+          "date": "2024-01-01",
+          "year": 2024,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 1,
+              "ms": 480000,
+              "sub": "Song"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 2,
+              "ms": 240000,
+              "sub": "1 track"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            }
+          ]
+        },
+        {
+          "date": "2024-01-02",
+          "year": 2024,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 1,
+              "ms": 480000,
+              "sub": "Song"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 2,
+              "ms": 240000,
+              "sub": "1 track"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            }
+          ]
+        },
+        {
+          "date": "2024-01-03",
+          "year": 2024,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 1,
+              "ms": 480000,
+              "sub": "Song"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 2,
+              "ms": 240000,
+              "sub": "1 track"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            }
+          ]
+        },
+        {
+          "date": "2024-01-04",
+          "year": 2024,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 1,
+              "ms": 480000,
+              "sub": "Song"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 2,
+              "ms": 240000,
+              "sub": "1 track"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            }
+          ]
+        },
+        {
+          "date": "2024-01-05",
+          "year": 2024,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 1,
+              "ms": 480000,
+              "sub": "Song"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 2,
+              "ms": 240000,
+              "sub": "1 track"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            }
+          ]
+        },
+        {
+          "date": "2024-01-06",
+          "year": 2024,
+          "rows": [
+            {
+              "k": "1d3981ba1e1892a8",
+              "n": 2,
+              "ms": 540000,
+              "sub": "Song"
+            },
+            {
+              "k": "cd9fcbf0c0b40bf7",
+              "n": 2,
+              "ms": 240000,
+              "sub": "1 track"
+            },
+            {
+              "k": "24a866f4940f1b00",
+              "n": 1,
+              "ms": 120000,
+              "sub": "1 track"
+            }
+          ]
+        }
+      ],
+      "tracks": {
+        "1d3981ba1e1892a8": {
+          "title": "Artist",
+          "artist": "Artist",
+          "ids": [
+            "AAAAAAAAAAAAAAAAAAAAAA"
+          ],
+          "isArtist": true,
+          "film_portrait_ext": ""
+        },
+        "24a866f4940f1b00": {
+          "title": "BLUE",
+          "artist": "BLUE",
+          "ids": [],
+          "isArtist": true,
+          "film_portrait_ext": ""
+        },
+        "cd9fcbf0c0b40bf7": {
+          "title": "GREEN",
+          "artist": "GREEN",
+          "ids": [],
+          "isArtist": true,
+          "film_portrait_ext": ""
+        }
+      },
+      "step": 1.0,
+      "artist_mode": true
+    },
+    "profiles.json": {
+      "1d3981ba1e1892a8": {
+        "name": "Artist",
+        "ids": [
+          "AAAAAAAAAAAAAAAAAAAAAA"
+        ]
+      },
+      "24a866f4940f1b00": {
+        "name": "BLUE",
+        "ids": []
+      },
+      "cd9fcbf0c0b40bf7": {
+        "name": "GREEN",
+        "ids": []
+      }
+    },
+    "Top-10.csv": "﻿Rang;Artist;Minuten;Wiedergaben;Titel\r\n1;Artist;9,00;2;1\r\n2;GREEN;4,00;2;1\r\n3;BLUE;2,00;1;1\r\n",
+    "film/cues.csv": "﻿start_s;end_s;date;key;artist;title;spotify_ids;status;source_s;spotify_url\r\n0.0;10.0;2023-12-26;1d3a891bbf5cf055;Artist;Song;AAAAAAAAAAAAAAAAAAAAAA;ready;1.25;https://open.spotify.com/track/AAAAAAAAAAAAAAAAAAAAAA\r\n10.0;12.0;2024-01-05;1d3a891bbf5cf055;Artist;Song;AAAAAAAAAAAAAAAAAAAAAA;ready;1.25;https://open.spotify.com/track/AAAAAAAAAAAAAAAAAAAAAA\r\n"
+  }
+}

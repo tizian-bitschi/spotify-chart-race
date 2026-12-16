@@ -14,16 +14,16 @@ Der Film verbindet die Rangfolge mit der Musik der Spitzenreiter.
 
 | Frage | Ansicht | Aufruf mit der ZIP-Datei |
 | --- | --- | --- |
-| Welchen Song höre ich am längsten oder am häufigsten? | Song-Top-10 für 7 oder 30 Tage | `race.py` |
-| Welche Artists höre ich in den letzten 30 Tagen am längsten? | Artist-Top-10 | `artists.py --window 30` |
-| Wer führt seit Beginn des Hörverlaufs? | Artist-Top-30 mit Balken | `artists.py` |
-| Wann hat ein Artist aufgeholt? | Artist-Top-30 mit Linien | `artists.py --lines` |
+| Welchen Song höre ich am längsten oder am häufigsten? | Song-Top-10 für 7 oder 30 Tage | `chart-race songs` |
+| Welche Artists höre ich in den letzten 30 Tagen am längsten? | Artist-Top-10 | `chart-race artists --window 30` |
+| Wer führt seit Beginn des Hörverlaufs? | Artist-Top-30 mit Balken | `chart-race artists` |
+| Wann hat ein Artist aufgeholt? | Artist-Top-30 mit Linien | `chart-race artists --lines` |
 
 Die Jahresfilme zeigen Ausschnitte derselben Auswertung. Am 1. Januar beginnt keine neue Wertung.
 
 ## Hörverlauf eingrenzen
 
-[Import und Songwertung](../race.py) und [Artist-Wertung](../artists.py) nutzen dieselben Regeln für Datum und Zuordnung.
+[Import und Songwertung](songs.md) und [Artist-Wertung](artists.md) nutzen dieselben Regeln für Datum und Zuordnung.
 
 - Das Programm liest die Dateien `Streaming_History_Audio*.json` direkt aus der ZIP-Datei.
 - Ein Eintrag braucht einen Songtitel und einen Albuminterpreten. Einträge ohne diese Angaben entfallen.
@@ -79,7 +79,7 @@ Bei einer Grenze von 10 Minuten zählen zwei Wiedergaben von 12 und 8 Minuten zu
 ### Tage mit und ohne Musik
 
 Das Wertungsfenster enthält den angezeigten Tag. Bei 30 Tagen kommen 29 Vortage hinzu.
-Mit `race.py --window 7` kommen sechs Vortage hinzu.
+Mit `chart-race songs --window 7` kommen sechs Vortage hinzu.
 Am Anfang zählen nur die vorhandenen Tage.
 
 Ein Beispiel für sieben Tage zeigt die Wirkung einer Hörpause.
@@ -150,7 +150,7 @@ Erzeuge die Auswertung nach Änderungen an den Wertungsregeln erneut aus der ZIP
 ## Bilder und Musik ergänzen
 
 Die Auswertung braucht keinen Spotify-Zugang. ZIP-Datei, Zeitstempel und Abspielzahlen bleiben lokal.
-Die optionalen Abrufe senden Kennungen an Spotify oder öffnen die angegebenen Quellen.
+Die optionalen Abrufe senden Kennungen an Spotify.
 Auch ein Klick auf einen Spotify-Link stellt eine Verbindung her.
 Projekte, Tabellen, HTML-Dateien und Filme enthalten persönliche Daten.
 
@@ -173,11 +173,10 @@ Erstelle das Filmprojekt nach einer Änderung der Medien erneut.
 
 | Werkzeug | Funktion |
 | --- | --- |
-| [spotify_preview.py](../spotify_preview.py) | Speichert die öffentliche Hörprobe eines Songs als MP3. |
-| [spotify_cover.py](../spotify_cover.py) | Speichert das größte verfügbare Bild eines Songs oder Albums. Es prüft das Bildformat und die Dateiendung. |
-| [spotify_import.py](../spotify_import.py) | Sucht Hörproben für die Spitzenreiter und Cover für alle Songs der Top 10 im gewählten Zeitraum. |
-| [artist_photos.py](../artist_photos.py) | Sucht die passenden Spotify-Profile und speichert Porträts für die Artist-Top-10. |
-| [quellen.py](../quellen.py) | Prüft eine eigene Quellenliste und lädt auf Wunsch einzelne Aufnahmen als FLAC. |
+| [`chart-race preview`](spotify.md) | Speichert die öffentliche Hörprobe eines Songs als MP3. |
+| [`chart-race cover`](spotify.md) | Speichert das größte verfügbare Bild eines Songs oder Albums. Es prüft das Bildformat und die Dateiendung. |
+| [`chart-race spotify-import`](spotify.md) | Sucht Hörproben für die Spitzenreiter und Cover für alle Songs der Top 10 im gewählten Zeitraum. |
+| [`chart-race artist-photos`](spotify.md) | Sucht die passenden Spotify-Profile und speichert Porträts für die Artist-Top-10. |
 
 Die beiden Einzelabrufe akzeptieren Spotify-Links, Spotify-URIs und reine Track-IDs.
 Mit `-o` wählst du die Zieldatei. Bestehende Dateien bleiben erhalten.
@@ -192,17 +191,11 @@ Er prüft die Lautstärke in Viertelsekunden und berücksichtigt die längste F�
 Verwende für `--step` dasselbe Tempo wie im Film.
 Der Import ergänzt fehlende Startpunkte in `offsets.json`. Vorhandene Werte bleiben erhalten.
 
-`artists.py --window 30 --prepare` erstellt nur `profiles.json`.
+`chart-race artists --window 30 --prepare` erstellt nur `profiles.json`.
 Die Datei enthält die Artists, die mindestens einmal in den Top 10 stehen.
 Der Fotoabruf prüft je Artist bis zu drei Track-IDs und vergleicht die Namen ohne Beachtung der Großschreibung.
 Verwende beim späteren Filmaufbau dieselbe Zeitzone und dieselben Filter.
 Beide Sammelabrufe stoppen bei HTTP 403 oder 429.
-
-Ergänze für eigene Quellen eine Kopie von `winners.csv` um die Spalte `url`.
-Trage nur freigegebene HTTPS-Links ein. Ohne `--download` prüft das Programm Schlüssel und Adressformat.
-Es überspringt leere Links. Die Prüfung umfasst weder die Erreichbarkeit noch die Nutzungsrechte.
-Mit `--download` lädt `yt-dlp` einzelne Quellen. FFmpeg speichert die erste Tonspur unter dem Songschlüssel.
-Vorhandene FLAC-Dateien bleiben erhalten.
 
 ### Musikeinsätze nachvollziehen
 
@@ -244,7 +237,7 @@ Erst der Export erzeugt die MP4-Datei.
 
 ### Projekt und Tempo wählen
 
-`race.py` erstellt immer die Songdaten, `winners.csv` und `links.html`.
+`chart-race songs` erstellt immer die Songdaten, `winners.csv` und `links.html`.
 Die Vorgabe für den Ausgabeordner ist `race-build`.
 
 | `--mode` | Zusätzliche Filmprojekte |
@@ -259,7 +252,7 @@ Bei Songs legt `--step` die Filmsekunden pro Woche fest.
 Erlaubt sind ganze Zahlen von 1 bis 30. Die Vorgabe ist 3.
 Eine Führungsphase über den Jahreswechsel setzt die Aufnahme im nächsten Jahresprojekt an der erreichten Stelle fort.
 
-`artists.py` erstellt das Projekt im Unterordner `film` des Ausgabeordners. Die Vorgabe für den Ausgabeordner ist `artist-build`.
+`chart-race artists` erstellt das Projekt im Unterordner `film` des Ausgabeordners. Die Vorgabe für den Ausgabeordner ist `artist-build`.
 `--seconds-per-day` erlaubt 1/30 bis 1 Filmsekunde pro Tag.
 Die Artist-Top-10 nutzt standardmäßig drei Sekunden pro Woche.
 Die Gesamtwertung nutzt 0,06 Sekunden pro Tag und zeigt den Endstand etwa vier Sekunden lang.
@@ -269,14 +262,14 @@ Die Gesamtwertung nutzt 0,06 Sekunden pro Tag und zeigt den Endstand etwa vier S
 
 - **Einzelprojekt.** Prüfe das Projekt mit `hyperframes check`. Öffne es mit `hyperframes preview`.
   Erzeuge mit `hyperframes render` eine MP4-Datei. Dieser Weg funktioniert auch ohne Ton.
-- **Vorhandene Songprojekte.** [render.ps1](../render.ps1) verarbeitet die Jahresordner und `full` unter `-Folder`.
-  Das Skript prüft vorab die Musikeinsätze und stoppt bei vorhandenen Zielvideos.
-  `-AllowMissing` erlaubt fehlende oder kurze Aufnahmen. Das Skript prüft und rendert jedes Projekt einzeln.
-- **Jahresfilme und Gesamtfilm aus Tagesständen.** [export.py](../export.py) verarbeitet `charts.json` aus beiden Top-10-Ansichten.
+- **Vorhandene Songprojekte.** [`chart-race render`](export.md) verarbeitet die Jahresordner und `full` im angegebenen Ordner.
+  Das Programm prüft vorab die Musikeinsätze und stoppt bei vorhandenen Zielvideos.
+  `--allow-missing` erlaubt fehlende oder kurze Aufnahmen. Das Programm prüft und rendert jedes Projekt einzeln.
+- **Jahresfilme und Gesamtfilm aus Tagesständen.** [`chart-race export`](export.md) verarbeitet `charts.json` aus beiden Top-10-Ansichten.
   Gib `--media` und einen neuen Ausgabeordner mit `--out` an.
   Für die Artist-Top-30 nutze das Einzelprojekt.
 
-Bei Songs mischt `export.py` die Tonspur neu. Ohne Wertungsangabe in älteren Songdaten gilt die Anzahlwertung.
+Bei Songs mischt `chart-race export` die Tonspur neu. Ohne Wertungsangabe in älteren Songdaten gilt die Anzahlwertung.
 Bei Artists übernimmt es Tempo, Porträts und Tonspur aus der vorhandenen Auswertung.
 Die Artist-Wertung bleibt eine Zeitwertung.
 

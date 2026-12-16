@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Song-Top-10</title>
+<style>
+body { margin: 0; background: #161227; color: #fff9e9; font: 16px system-ui; }
+canvas { display: block; margin: auto; width: min(100%, (100dvh - 60px) * 9 / 16); }
+footer { display: flex; align-items: center; gap: .75rem; margin: 12px auto; width: min(94%, 640px); }
+input { flex: 1; min-width: 0; accent-color: #e1ff65; }
+button { padding: .45rem .8rem; border: none; background: #e1ff65; border-radius: .4rem; }
+</style>
+<canvas width="1080" height="1920"></canvas>
+<footer>
+  <button>Start</button>
+  <input type="range" min="0" value="0" aria-label="Tag">
+  <output></output>
+</footer>
+<script>
+GSAP_SCRIPT
+</script>
+<script>
+RACE_RENDERER
+const charts = CHARTS_JSON;
+const step = STEP_SECONDS;
+const draw = raceChart(document.querySelector('canvas'), {...charts, step});
+const slider = document.querySelector('input');
+const date = document.querySelector('output');
+const button = document.querySelector('button');
+slider.max = charts.weeks.length - 1;
+function show(seconds) {
+  const index = Math.min(charts.weeks.length - 1, Math.floor(seconds / step + 1e-8));
+  slider.value = index;
+  date.value = charts.weeks[index].date;
+  draw(seconds);
+}
+const clock = {seconds: 0};
+const duration = charts.weeks.length * step;
+const playback = gsap.to(clock, {
+  seconds: duration, duration, ease: 'none', paused: true,
+  onUpdate: () => show(clock.seconds),
+  onComplete: () => button.textContent = 'Start'
+});
+slider.oninput = () => {
+  const index = slider.valueAsNumber;
+  // On the first empty day the previous leader fades out past mid-day.
+  const position = charts.weeks[index].rows.length ? 0.5 : 0.95;
+  playback.pause().seek((index + position) * step);
+  button.textContent = 'Start';
+  show(clock.seconds);
+};
+button.onclick = () => {
+  if (playback.isActive()) playback.pause();
+  else if (playback.progress() === 1) playback.restart();
+  else playback.play();
+  button.textContent = playback.paused() ? 'Start' : 'Pause';
+};
+show(0);
+</script>
+</html>

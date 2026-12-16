@@ -1,0 +1,13 @@
+{
+  "name": "spotify-chart-race",
+  "scripts": {
+    "test": "tsc --noEmit && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "fflate": "^0.8.4",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}
