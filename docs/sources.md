@@ -2,7 +2,7 @@
 
 ## Ausgangslage vor dem Austausch
 
-Stand 8b6cee3, README.md, docs/funktionen.md und src/chart_race/media/quellen.py.
+Stand 8b6cee3, README.md, docs/funktionen.md und dem Quellenimport.
 Eine Kopie der winners.csv enthält zusätzlich die Spalte url. Der Import ignoriert
 spotify_url und Zeilen ohne URL. Suche, Anmeldung und Cookies sind ausgeschlossen.
 Der bisherige Downloader übernimmt die Erkennung der HTTPS-Adresse, bevorzugt
@@ -28,7 +28,7 @@ Die erste Abtastrate und den FLAC-Codec mit FFprobe kontrollieren.
 ## Blocker für #33
 
 Der frühere Import delegiert die Erkennung an die jeweils installierte
-yt-dlp-Version. Im Referenzstand fehlen eine feste Version, eine Anbieterliste
+Version eines externen Downloaders. Im Referenzstand fehlen eine feste Version, eine Anbieterliste
 und reproduzierbare Anbieterantworten. Die Tabelle beschreibt Prüffälle.
 Sie belegt keine historische Unterstützung einzelner Anbieter. Für einen
 vollständigen Vergleich fehlen insbesondere Fälle mit dynamischen Playern,

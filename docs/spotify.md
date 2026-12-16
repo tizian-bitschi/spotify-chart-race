@@ -48,8 +48,7 @@ chart-race artists Verlauf.zip --window 30 --prepare --out artists30
 chart-race artist-photos artists30/profiles.json --out artists30/portraits
 ```
 
-Hast du bereits eine Profilliste, reicht der zweite Aufruf. Er ersetzt
-`artist_photos.py`. Der Zielordner ist Pflicht. Der Import verwendet vorhandene
+Hast du bereits eine Profilliste, reicht der zweite Aufruf. Der Zielordner ist Pflicht. Der Import verwendet vorhandene
 JPG-, JPEG-, PNG- und WebP-Dateien mit dem Artist-Schlüssel oder einer
 zugehörigen Song-ID als Dateinamen.
 

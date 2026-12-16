@@ -1,6 +1,6 @@
 # Song-Top-10 aus dem erweiterten Hörverlauf
 
-Für die Tagesstände und die Liste der Spitzenreiter ersetzt `chart-race songs` den Aufruf von `race.py --mode data`. Die EXE liest das Spotify-ZIP lokal.
+`chart-race songs Verlauf.zip --mode data` liest das Spotify-ZIP lokal und erzeugt die Tagesstände und die Liste der Spitzenreiter.
 
 ```powershell
 .\chart-race.exe songs .\history.zip --mode data
@@ -25,9 +25,10 @@ Im Ausgabeordner (`--out`, Standard `race-build`) ersetzt der Aufruf vier Dateie
 Beide HTML-Dateien lassen sich einzeln kopieren und offline öffnen. Erst ein Klick auf einen Spotify-Link öffnet eine externe Seite. Die EXE enthält die Vorlagen, den Canvas-Code und GSAP 3.15.0 mit dem [Lizenzhinweis von GreenSock](https://gsap.com/standard-license).
 
 Die Dateien enthalten private Hörgewohnheiten. Halte den Ausgabeordner außerhalb des Repositorys. Mit `cargo test --test songs` prüfst du JSON und CSV anhand künstlicher Hörverläufe.
+
 ## Browserabnahme
 
-Mit Node.js und einem installierten Chrome prüfst du beide Ansichten unter Windows.
+Mit Node.js, Chrome, FFmpeg und FFprobe prüfst du beide Ansichten unter Windows.
 
 ```powershell
 cargo build --locked

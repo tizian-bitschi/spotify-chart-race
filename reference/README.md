@@ -2,6 +2,8 @@
 
 [69 Tests und der separate MP4-Test](cases.md) stammen aus dem Git-Stand `8b6cee3`. Die Tabelle hält Eingaben und Sollwerte für die Migration fest. Der Dateivergleich unten deckt fünf ausgewählte CLI-Läufe ab. Die Tabelle beschreibt auch Fälle für spätere Browser-, Import- und Filmtests.
 
+Die [Abnahmematrix](coverage.md) verknüpft alle Fälle mit den Tests.
+
 ## Vergleich starten
 
 Im Projektordner mit Node.js 24, ohne Paketinstallation oder Netzwerkzugriff
@@ -12,7 +14,7 @@ node --test reference/compare.test.mjs
 
 Der Selbsttest prüft zunächst einen unveränderten Stand. Dann erhöht er die Hördauer auf Platz eins am 1. Januar 2024 um eine Millisekunde. Der Vergleich muss mit Status 1 abbrechen. Ein zweiter Test prüft die Fehlermeldung bei leerer Wertung.
 
-Die fünf JSON-Dateien enthalten je einen künstlichen Hörverlauf (`history`), Aufruf (`command`, `args`), Exitcode (`status`) und die erwarteten Dateien (`files`). Die Ausgaben stammen aus den Aufrufen von `scripts/race.py` (songs) und `scripts/artists.py` (artists) unter Windows im Referenzstand. Beide verwenden dasselbe leere Verzeichnis für Medien und Ausgabe, bei film mit dem unten beschriebenen Testton. Keine persönlichen Archive oder Medien ins Repository kopieren.
+Die fünf JSON-Dateien enthalten je einen künstlichen Hörverlauf (`history`), Aufruf (`command`, `args`), Exitcode (`status`) und die erwarteten Dateien (`files`). Die Ausgaben stammen aus der Song- und Artist-Auswertung unter Windows im Referenzstand. Beide verwenden dasselbe leere Verzeichnis für Medien und Ausgabe, bei film mit dem unten beschriebenen Testton. Keine persönlichen Archive oder Medien ins Repository kopieren.
 
 | Fall | Geprüfte Ausgaben |
 |---|---|
