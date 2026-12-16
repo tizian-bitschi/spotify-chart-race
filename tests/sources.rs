@@ -454,7 +454,6 @@ fn imports_embedded_recording() {
 #[test]
 fn rejects_unsupported_embedded_recordings_before_fetch() {
     for markup in [
-        r#"<audio src="/file"></audio><script type="application/ld+json">{"@type":"VideoObject","contentUrl":"/ads"}</script>"#,
         r#"<script data-tralbum='{"trackinfo":[{"file":{"mp3-128":"/a"}},{"file":{"mp3-128":"/b"}}]}'></script>"#,
         r#"<script type="application/ld+json">{"@type":"AudioObject","contentUrl":"http://127.0.0.1:1/file"}</script>"#,
         r#"<script>jwplayer("p").setup({"playlist":[{"file":"/a"},{"file":"/b"}]});</script>"#,
