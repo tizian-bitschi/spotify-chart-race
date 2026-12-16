@@ -2,6 +2,9 @@
 
 import csv
 import json
+from pathlib import Path
+import tempfile
+import unittest
 
 from browser_fixture import BrowserTestCase, build_charts, wiedergabe
 
@@ -10,30 +13,43 @@ B = "B" * 22
 SPOTIFY = "https://open.spotify.com/track/"
 
 
-class SongLinksTests(BrowserTestCase):
+def versions(day):
+    return [wiedergabe(day, "Nord", 1, "Wind", track) for track in (A, B, B)]
+
+
+def returning_leader():
+    return [
+        wiedergabe("2024-01-01", "West", 1, "Welle", "invalid"),
+        wiedergabe("2024-01-02", "Ost", 2, "Flut", B),
+        wiedergabe("2024-01-03", "West", 3, "Welle", "invalid"),
+    ]
+
+
+def generate(folder, records):
+    build_charts(folder, records, "--mode", "data", "--window", "7", script="race.py")
+
+
+class SongDataTests(unittest.TestCase):
     def generate(self, records):
-        build_charts(self.folder, records, "--mode", "data", "--window", "7", script="race.py")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        generate(self.folder, records)
         charts = json.loads((self.folder / "charts.json").read_text("utf8"))
         self.tracks = charts["tracks"]
         self.days = {day["date"]: day["rows"] for day in charts["weeks"]}
         with (self.folder / "winners.csv").open(encoding="utf-8-sig", newline="") as file:
             self.winners = list(csv.DictReader(file, delimiter=";"))
-        self.page.goto((self.folder / "links.html").as_uri())
-        self.entries = self.page.get_by_role("listitem")
 
     def test_most_frequent_track_id_is_the_main_link(self):
         day = "2024-01-01"
-        self.generate([wiedergabe(day, "Nord", 1, "Wind", track) for track in (A, B, B)])
+        self.generate(versions(day))
         self.assertEqual([row["n"] for row in self.days[day]], [3], day)
         self.assertEqual(len(self.winners), 1, day)
         winner = self.winners[0]
         with self.subTest(day=day, output="winners.csv"):
             self.assertEqual(winner["spotify_url"], SPOTIFY + B)
             self.assertEqual(winner["spotify_ids"], f"{B},{A}")
-        with self.subTest(day=day, output="links.html"):
-            links = self.entries.get_by_role("link")
-            self.assertEqual([link.get_attribute("href") for link in links.all()],
-                             [SPOTIFY + B, SPOTIFY + A])
 
     def test_album_uses_plays_before_the_final_window_and_song_identity_is_exact(self):
         day = "2024-01-10"
@@ -64,11 +80,7 @@ class SongLinksTests(BrowserTestCase):
         self.assertEqual([row["album"] for row in self.winners], ["Studio"], day)
 
     def test_returning_leader_appears_once_and_invalid_id_keeps_song_without_link(self):
-        self.generate([
-            wiedergabe("2024-01-01", "West", 1, "Welle", "invalid"),
-            wiedergabe("2024-01-02", "Ost", 2, "Flut", B),
-            wiedergabe("2024-01-03", "West", 3, "Welle", "invalid"),
-        ])
+        self.generate(returning_leader())
         leaders = [(date, self.tracks[rows[0]["k"]]["title"], rows[0]["n"])
                    for date, rows in self.days.items()]
         self.assertEqual(leaders, [
@@ -79,6 +91,24 @@ class SongLinksTests(BrowserTestCase):
         self.assertEqual([(row["title"], row["artist"], row["spotify_url"])
                           for row in self.winners],
                          [("Welle", "West", ""), ("Flut", "Ost", SPOTIFY + B)])
+
+
+class SongLinksTests(BrowserTestCase):
+    def open_links(self, records):
+        generate(self.folder, records)
+        self.page.goto((self.folder / "links.html").as_uri())
+        self.entries = self.page.get_by_role("listitem")
+
+    def test_most_frequent_track_id_is_the_main_link(self):
+        self.open_links(versions("2024-01-01"))
+        self.assertEqual(self.entries.get_by_role("link").count(), 2)
+        for label, track in [("Spotify ↗", B), ("V2", A)]:
+            with self.subTest(song="Wind", link=label):
+                link = self.entries.get_by_role("link", name=label, exact=True)
+                self.assertEqual(link.get_attribute("href"), SPOTIFY + track)
+
+    def test_search_finds_returning_leader_without_link_and_other_winner(self):
+        self.open_links(returning_leader())
 
         def visible_songs():
             return [text.splitlines()[:2] for text in self.entries.all_inner_texts()]

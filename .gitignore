@@ -51,5 +51,6 @@
 !/test_calendar.py
 !/export_fixture.py
 !/browser_fixture.py
+!/music_fixture.py
 !/spotify_fixture.py
 !/mp4_check.py

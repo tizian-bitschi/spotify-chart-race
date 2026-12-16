@@ -26,6 +26,16 @@ def build_charts(folder, records, *options, script="artists.py", stderr=None):
     ], check=True, stdout=subprocess.DEVNULL, stderr=stderr)
 
 
+def daily_standings(charts):
+    return {
+        day["date"]: [
+            (charts["tracks"][row["k"]]["title"], row["n"], row["ms"])
+            for row in day["rows"]
+        ]
+        for day in charts["weeks"]
+    }
+
+
 @unittest.skipUnless(importlib.util.find_spec("playwright"), "Install playwright for browser tests")
 class BrowserTestCase(unittest.TestCase):
     def setUp(self):

@@ -1,11 +1,11 @@
 import csv
-import subprocess
 import tempfile
 import unittest
 import wave
 from pathlib import Path
 
 from browser_fixture import build_charts, wiedergabe
+from music_fixture import pitch_at, rising_tone
 
 
 class MusicCueTests(unittest.TestCase):
@@ -18,19 +18,7 @@ class MusicCueTests(unittest.TestCase):
             for day in range(1, 13)
         ]
         key = "1d3a891bbf5cf055"
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-f",
-                "lavfi",
-                "-i",
-                f"aevalsrc=0.1*sin(2*PI*(220*t+20*t*t)):d={seconds}",
-                root / f"{key}.wav",
-            ],
-            check=True,
-        )
+        rising_tone(root / f"{key}.wav", 220, seconds)
         build_charts(root, events, *options, script=script)
         film = root / project
         with (film / "cues.csv").open(encoding="utf-8-sig", newline="") as stream:
@@ -41,16 +29,10 @@ class MusicCueTests(unittest.TestCase):
             )
             while block := audio.readframes(audio.getframerate() // 10):
                 self.assertTrue(any(block), "Silent interval in mix")
-            # The tone rises by 40 Hz per second. Measure each excerpt away from fades.
-            rate = audio.getframerate()
             for cue in cues:
-                audio.setpos(round((float(cue["start_s"]) + 0.5) * rate))
-                channel = memoryview(audio.readframes(rate)).cast("h")[
-                    :: audio.getnchannels()
-                ]
-                cycles = sum(a <= 0 < b for a, b in zip(channel, channel[1:]))
+                second = float(cue["start_s"]) + 1
                 expected = 220 + 40 * (float(cue["source_s"]) + 1)
-                self.assertAlmostEqual(cycles, expected, delta=2)
+                self.assertAlmostEqual(pitch_at(audio, second), expected, delta=2, msg=f"{project} at {second}s")
         for cue in cues:
             self.assertEqual(cue["key"], key)
             self.assertEqual(cue["spotify_ids"], track_id)

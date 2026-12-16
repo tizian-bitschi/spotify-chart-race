@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from browser_fixture import build_charts, wiedergabe
+from browser_fixture import build_charts, daily_standings, wiedergabe
 
 
 DAY = "2024-01-01"
@@ -24,14 +24,7 @@ def song_charts(records, ranking, window=30):
 
 
 def standings(records, ranking, window=30):
-    charts = song_charts(records, ranking, window)
-    return {
-        day["date"]: [
-            (charts["tracks"][row["k"]]["title"], row["n"], row["ms"])
-            for row in day["rows"]
-        ]
-        for day in charts["weeks"]
-    }
+    return daily_standings(song_charts(records, ranking, window))
 
 
 class SongRankingTests(unittest.TestCase):

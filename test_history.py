@@ -6,23 +6,19 @@ import subprocess
 import tempfile
 import unittest
 
-from browser_fixture import build_charts, wiedergabe
+from browser_fixture import build_charts, daily_standings, wiedergabe
 
 
 class HistoryTests(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
 
     def daily_songs(self, records):
         build_charts(self.folder, records, "--mode", "data", "--zone", "UTC", script="race.py")
         charts = json.loads((self.folder / "charts.json").read_text(encoding="utf8"))
-        return {
-            day["date"]: [
-                (charts["tracks"][row["k"]]["title"], row["n"], row["ms"])
-                for row in day["rows"]
-            ]
-            for day in charts["weeks"]
-        }
+        return daily_standings(charts)
 
     def test_offline_time_counts_up_to_exactly_thirty_days_before_sync(self):
         # 2024-01-01 at 12:00:00 UTC and one second earlier, in both units.

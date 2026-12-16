@@ -1,12 +1,12 @@
 import csv
 import json
-import subprocess
 import tempfile
 import unittest
 import wave
 from pathlib import Path
 
 from browser_fixture import build_charts, wiedergabe
+from music_fixture import pitch_at, rising_tone
 
 
 class MusicSelectionTests(unittest.TestCase):
@@ -16,12 +16,7 @@ class MusicSelectionTests(unittest.TestCase):
         self.root = Path(tmp.name)
 
     def recording(self, track_id, hz):
-        # The pitch rises by 40 Hz per second to distinguish source positions.
-        subprocess.run([
-            "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
-            f"aevalsrc=0.1*sin(2*PI*({hz}*t+20*t*t)):d=20",
-            self.root / f"{track_id}.wav",
-        ], check=True)
+        rising_tone(self.root / f"{track_id}.wav", hz, 20)
 
     def assert_cues(self, project, expected):
         path = self.root / project / "cues.csv"
@@ -35,12 +30,7 @@ class MusicSelectionTests(unittest.TestCase):
 
     def assert_pitch(self, project, second, hz):
         with wave.open(str(self.root / project / "assets" / "mix.wav")) as audio:
-            rate = audio.getframerate()
-            audio.setpos(round((second - 0.5) * rate))
-            channel = memoryview(audio.readframes(rate)).cast("h")[::audio.getnchannels()]
-            self.assertEqual(len(channel), rate)
-            cycles = sum(a <= 0 < b for a, b in zip(channel, channel[1:]))
-            self.assertAlmostEqual(cycles, hz, delta=2, msg=f"{project} at {second}s")
+            self.assertAlmostEqual(pitch_at(audio, second), hz, delta=2, msg=f"{project} at {second}s")
 
     def test_artist_top_10_selects_again_at_next_cue(self):
         self.recording("A" * 22, 220)
