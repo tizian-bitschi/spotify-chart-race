@@ -1,5 +1,4 @@
-function raceChart(canvas, {weeks, tracks, step, window_days, ranking, offset_seconds = 0}, photos){
-const artistMode=Object.values(tracks).some(t=>t.isArtist);
+function raceChart(canvas, {weeks, tracks, step, window_days, ranking, artist_mode: artistMode, offset_seconds = 0}, photos){
 const byTime=artistMode||ranking==='minutes';
 const value=row=>byTime?row.ms:row.n;
 const display=v=>byTime?(v/60000).toFixed(v<6000000?1:0):String(Math.max(1,Math.round(v)));
@@ -21,7 +20,7 @@ function burst(x,y,r,f,angle,n=14){
 }
 function sleeve(k,x,y,d){
  const t=tracks[k],im=pics[k];
- if(t.isArtist){
+ if(artistMode){
    c.save();c.beginPath();c.arc(x+d/2,y+d/2,d/2,0,tau);c.clip();
    if(im?.naturalWidth){
      const side=Math.min(im.naturalWidth,im.naturalHeight);
@@ -48,14 +47,14 @@ function hero(k,top,b,time,sub){
  disc(78,2,145,ink);
  for(let j=0;j<9;j++){c.beginPath();c.arc(78,2,68+j*8,0,tau);c.strokeStyle='#464152';c.lineWidth=2;c.stroke()}
  disc(78,2,57,b);disc(78+41*Math.cos(time*3),2+41*Math.sin(time*3),7,ink);disc(78,2,9,ink);
- if(track.isArtist){disc(0,0,156,ink);disc(0,0,153,paper)}else rect(-142,-137,300,300,ink);sleeve(k,-150,-150,300);c.restore();
+ if(artistMode){disc(0,0,156,ink);disc(0,0,153,paper)}else rect(-142,-137,300,300,ink);sleeve(k,-150,-150,300);c.restore();
  label('#1',507,411,61,ink,130);label(display(top)+(byTime?' MIN':top===1?' PLAY':' PLAYS'),657,413,31,ink,205,700);
  let title=track.title.replace(/\s*\((?:feat\.|long edit)[^)]*\)$/i,""),words=title.split(' '),split=0;
  if(title.length>11&&words.length>1){
  for(let j=1;j<words.length;j++){let len=words.slice(0,j).join(' ').length;if(!split||Math.abs(title.length/2-len)<Math.abs(title.length/2-split))split=len}}
  let lines=split?[title.slice(0,split),title.slice(split+1)]:[title];
  lines.forEach((v,j)=>label(v,505,lines.length===1?528:496+j*63,Math.min(lines.length===1?70:58,Math.max(31,Math.floor(625/v.length))),ink,373));
- label(sub||track.artist,509,635,track.isArtist?32:40,ink,367,700);
+ label(sub||track.artist,509,635,artistMode?32:40,ink,367,700);
 
 }
 // UTC calendar arithmetic keeps every day equally wide across DST.

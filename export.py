@@ -4,6 +4,7 @@ import argparse
 import csv
 import datetime as dt
 import json
+import math
 import os
 import re
 import shutil
@@ -22,6 +23,7 @@ def chart_settings(data):
 
 
 def export_ranking(data):
+    """Compatibility API for callers that only need the ranking."""
     return chart_settings(data)[1]
 
 
@@ -95,29 +97,28 @@ def main():
         raise SystemExit("Fehlende oder kurze Aufnahmen. Siehe Musikeinsaetze.csv.")
     years = sorted({w["year"] for w in days})
     files = []
+    f1 = 0
     for year in years:
         first = next(j for j, w in enumerate(days) if w["year"] == year)
         end = first + sum(w["year"] == year for w in days)
-        f0, f1 = round(first * 30 * step), round(end * 30 * step)
+        # A frame belongs to the year at its start. Ignore floating-point
+        # noise at exact frame boundaries and round only the total duration.
+        f0 = f1
+        boundary = end * 30 * step
+        f1 = round(boundary) if end == len(days) else math.ceil(boundary - 1e-8)
         duration = (f1 - f0) / 30
         job = base / str(year)
         assets = job / "assets"
         assets.mkdir(exist_ok=True, parents=True)
         (job / "compositions").mkdir(exist_ok=True)
-        keys = {r["k"] for w in days[max(0, first - 2) : end + 2] for r in w["rows"]}
-        subset = {k: dict(tracks[k]) for k in keys}
-        for k, m in subset.items():
-            art = local_media.picture(media, k, m)
-            if art:
-                dst = assets / (k + art.suffix)
-                shutil.copyfile(art, dst)
-                m["cover"] = "assets/" + dst.name
+        subset = race.project_tracks(days[max(0, first - 2) : end + 2], tracks, media, assets)
         # Keep the neighboring dates so the ranking and the moving calendar continue across cuts.
         start = max(0, first - 4)
         series = days[start : end + 4]
         race.write_scene(
             job, duration, series, subset, step, window, ranking,
             offset_seconds=f0 / 30 - start * step,
+            artist_mode=artist_mode,
         )
         (job / "index.html").write_text(
             (src / "index.html")

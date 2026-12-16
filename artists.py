@@ -95,7 +95,7 @@ def artist_phases(rows, hold):
     def leader(day):
         return day[0][0] if day else None
 
-    for start, end, artist in race.leadership_phases(rows, leader):
+    for start, end, artist in race.consecutive_runs(rows, leader):
         yield start, end + hold if end == len(rows) else end, artist
 
 
@@ -261,6 +261,7 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
         {},
         30,
         soundtrack=(clips, meta, media, {}),
+        artist_mode=True,
     )
     (folder / "changes.json").write_text(safe(changes), "utf8")
     artist_viewer(folder, portraits)

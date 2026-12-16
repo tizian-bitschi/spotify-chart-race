@@ -122,19 +122,20 @@ def leader(w):
     return w["rows"][0]["k"] if w["rows"] else ""
 
 
-def leadership_phases(days, leader_key, starts_cue=lambda day: False):
+def consecutive_runs(days, key, starts_run=lambda day: False):
     i = 0
     while i < len(days):
-        k = leader_key(days[i])
+        k = key(days[i])
         j = i + 1
-        while j < len(days) and not starts_cue(days[j]) and leader_key(days[j]) == k:
+        while j < len(days) and not starts_run(days[j]) and key(days[j]) == k:
             j += 1
         yield i, j, k
         i = j
 
 
 def spans(weeks):
-    return leadership_phases(weeks, leader, lambda day: day.get("cue_start"))
+    """Split runs of the same recording at explicit music cue starts."""
+    return consecutive_runs(weeks, leader, lambda day: day.get("cue_start"))
 
 
 def write_csv(path, rows):
@@ -307,7 +308,9 @@ def mix_audio(weeks, tracks, folder, media, step, offsets, prior=0, half_seconds
     return ok, missing
 
 
-def write_scene(folder, duration, weeks, tracks, step, window, ranking, offset_seconds=0):
+def write_scene(
+    folder, duration, weeks, tracks, step, window, ranking, offset_seconds=0, artist_mode=False
+):
     data = json.dumps(
         dict(
             ranking=ranking,
@@ -317,6 +320,7 @@ def write_scene(folder, duration, weeks, tracks, step, window, ranking, offset_s
             tracks=tracks,
             step=step,
             offset_seconds=offset_seconds,
+            artist_mode=artist_mode,
         ),
         ensure_ascii=False,
         separators=(",", ":"),
@@ -330,13 +334,7 @@ def write_scene(folder, duration, weeks, tracks, step, window, ranking, offset_s
     )
 
 
-def build(
-    weeks, meta, folder, media, step, offsets, window, prior=0, ranking="minutes", soundtrack=None
-):
-    assets = folder / "assets"
-    assets.mkdir(exist_ok=True, parents=True)
-    (folder / "compositions").mkdir(exist_ok=True)
-    shutil.copyfile(BASE / "gsap.min.js", assets / "gsap.min.js")
+def project_tracks(weeks, meta, media, assets):
     tracks = {r["k"]: dict(meta[r["k"]]) for w in weeks for r in w["rows"]}
     for k, m in tracks.items():
         art = local_media.picture(media, k, m)
@@ -344,6 +342,18 @@ def build(
             dst = assets / (k + art.suffix)
             shutil.copyfile(art, dst)
             m["cover"] = "assets/" + dst.name
+    return tracks
+
+
+def build(
+    weeks, meta, folder, media, step, offsets, window, prior=0, ranking="minutes", soundtrack=None,
+    artist_mode=False,
+):
+    assets = folder / "assets"
+    assets.mkdir(exist_ok=True, parents=True)
+    (folder / "compositions").mkdir(exist_ok=True)
+    shutil.copyfile(BASE / "gsap.min.js", assets / "gsap.min.js")
+    tracks = project_tracks(weeks, meta, media, assets)
     duration = round(step * len(weeks), 8)
     if soundtrack is not None:
         audio_days,audio_meta,audio_media,audio_offsets=soundtrack
@@ -352,7 +362,7 @@ def build(
         ok,missing=mix_audio(audio_days,audio_meta,folder,audio_media,step,audio_offsets)
     else:
         ok, missing = mix_audio(weeks, tracks, folder, media, step, offsets, prior)
-    write_scene(folder, duration, weeks, tracks, step, window, ranking)
+    write_scene(folder, duration, weeks, tracks, step, window, ranking, artist_mode=artist_mode)
     audio = (
         f'<audio id="music" class="clip" data-start="0" data-duration="{duration}" data-track-index="1" src="assets/mix.wav"></audio>'
         if ok else ""
