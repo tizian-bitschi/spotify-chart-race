@@ -320,36 +320,11 @@ fn rolling(
     }
     let charts = json!({"window_days":30,"days_per_sample":1,"ranking":"minutes","weeks":weeks,"tracks":tracks,"step":step,"artist_mode":true});
     write_json(out.join("charts.json"), &charts)?;
-    write_window_view(out, &charts, &changes, &photos)?;
+    view::window(out, &charts, &changes, &photos)?;
     write_json(out.join("changes.json"), &changes)?;
     write_json(out.join("standings.json"), &standings)?;
     write_csv(
         &out.join("Top-10.csv"),
         &standings[..10.min(standings.len())],
     )
-}
-
-fn write_window_view(
-    out: &Path,
-    charts: &serde_json::Value,
-    changes: impl serde::Serialize,
-    photos: &BTreeMap<String, String>,
-) -> Result<()> {
-    let script = format!(
-        r#"{}
-function artistChart(canvas,data){{return raceChart(canvas,data,photos)}}
-const photos={};
-const chartData={};
-chartData.days=chartData.weeks;
-chartData.date=chartData.days[0].date;
-chartData.duration=chartData.days.length*chartData.step;
-chartData.window=chartData.window_days;
-const changes={};
-const standings=[];"#,
-        include_str!("../race.js"),
-        view::script_data(photos)?,
-        view::script_data(charts)?,
-        view::script_data(changes)?,
-    );
-    view::write(out, "30-Day Artists", 10, &script)
 }

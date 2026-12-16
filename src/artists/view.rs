@@ -1,9 +1,8 @@
+use crate::output::script_data;
 use anyhow::Result;
-use std::{fs, path::Path};
+use std::{collections::BTreeMap, fs, path::Path};
 
-pub(super) use crate::output::script_data;
-
-pub(super) fn write(out: &Path, title: &str, limit: usize, script: &str) -> Result<()> {
+fn write(out: &Path, title: &str, limit: usize, script: &str) -> Result<()> {
     let html = include_str!("../../artists.html")
         .replace("CHART_TITLE", title)
         .replace("RANK_LIMIT", &limit.to_string())
@@ -33,4 +32,29 @@ pub(super) fn overall(
         script_data(standings)?,
     );
     write(out, title, super::LIMIT, &script)
+}
+
+pub(super) fn window(
+    out: &Path,
+    charts: &serde_json::Value,
+    changes: impl serde::Serialize,
+    photos: &BTreeMap<String, String>,
+) -> Result<()> {
+    let script = format!(
+        r#"{}
+function artistChart(canvas,data){{return raceChart(canvas,data,photos)}}
+const photos={};
+const chartData={};
+chartData.days=chartData.weeks;
+chartData.date=chartData.days[0].date;
+chartData.duration=chartData.days.length*chartData.step;
+chartData.window=chartData.window_days;
+const changes={};
+const standings=[];"#,
+        include_str!("../../race.js"),
+        script_data(photos)?,
+        script_data(charts)?,
+        script_data(changes)?,
+    );
+    write(out, "30-Day Artists", 10, &script)
 }
