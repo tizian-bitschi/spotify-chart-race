@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, wiedergabe } from './fixture';
 
@@ -85,4 +86,70 @@ test('Leere Tage zeigen weiterhin die Artist-Wertung', async ({page,folder,gener
   expect(snapshot.day).toBe('01');
   expect(snapshot.labels).toContain('No listening');
   expect(snapshot.labels).toContain('SPOTIFY  /  ARTISTS');
+});
+
+function exportArtists(folder: string) {
+  const script = join(folder, 'node_modules', 'hyperframes', 'bin', 'hyperframes.mjs');
+  mkdirSync(dirname(script), { recursive: true });
+  copyFileSync('tests/blank.mjs', script);
+  const win = process.platform === 'win32';
+  if (!win) {
+    writeFileSync(join(folder, 'hyperframes'), '#!/bin/sh\nexec node "' + script + '" "$@"\n', { mode: 0o755 });
+  }
+  execFileSync(join(folder, win ? 'chart-race.exe' : 'chart-race'),
+    ['export', 'out/charts.json', '--out', 'out/export', '--media', '.'],
+    { cwd: folder, env: { ...process.env, PATH: folder + delimiter + process.env.PATH } });
+}
+
+function recording(folder: string, id: string) {
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=4', id + '.wav'], { cwd: folder });
+}
+
+test('Der Artist-Export beginnt im Januar am ersten Tag', async ({ generate, page, folder, openView }) => {
+  const id = 'a'.repeat(22);
+  recording(folder, id);
+  generate([wiedergabe('2023-12-27', 'A', 'Song', 120000, id), wiedergabe('2024-01-05', 'A', 'Song', 60000, id)],
+    'artists', '--window', '30', '--seconds-per-day', '0.1', '--media', '.');
+  exportArtists(folder);
+  const january = await mount(page, folder, openView, 'export/build/2024');
+  expect((await january(0)).day).toBe('01');
+});
+
+test('Nur das aktuelle Porträt gelangt ins Jahresprojekt', async ({ generate, page, folder, openView }) => {
+  const id = 'X'.repeat(22);
+  const history = [
+    ...['invalid', ...['A', 'B', 'C'].map(c => c.repeat(22)), id].map(
+      key => wiedergabe('2024-01-01', 'A', 'Song', 60000, key)),
+    wiedergabe('2024-01-01', 'B', 'Andere', 31000),
+  ];
+  recording(folder, id);
+  const build = () => generate(history, 'artists', '--window', '30', '--seconds-per-day', '1', '--media', '.');
+  const out = join(folder, 'out');
+  const portraits = join(out, 'portraits');
+  const film = join(out, 'film/assets');
+  mkdirSync(portraits, { recursive: true });
+  const png = await page.evaluate(() => document.createElement('canvas').toDataURL());
+  const bytes = Buffer.from(png.split(',')[1], 'base64');
+  writeFileSync(join(portraits, 'invalid.jpg'), 'invalid');
+  writeFileSync(join(portraits, id + '.png'), bytes);
+  build();
+  const [a, b] = JSON.parse(readFileSync(join(out, 'charts.json'), 'utf8')).weeks[0].rows.map((row: { k: string }) => row.k);
+  expect(readFileSync(join(film, a + '.png'))).toEqual(bytes);
+  for (const key of [a, b]) writeFileSync(join(portraits, key + '.jpg'), 'old');
+  build();
+  for (const key of [a, b]) unlinkSync(join(portraits, key + '.jpg'));
+  unlinkSync(join(portraits, id + '.png'));
+  writeFileSync(join(portraits, id + '.jpg'), 'fallback');
+  writeFileSync(join(portraits, a + '.webp'), 'alternate');
+  writeFileSync(join(portraits, a + '.png'), bytes);
+  build();
+  await openView('30-Day-Artists.html');
+  expect(await page.content()).toContain(png);
+  expect(readFileSync(join(film, a + '.png'))).toEqual(bytes);
+  writeFileSync(join(film, a + '.webp'), 'alternate');
+  exportArtists(folder);
+  const year = join(out, 'export/build/2024/assets');
+  expect(readFileSync(join(year, a + '.png'))).toEqual(bytes);
+  expect(existsSync(join(year, b + '.jpg'))).toBe(false);
+  expect(readFileSync(join(film, b + '.jpg'), 'utf8')).toBe('old');
 });
