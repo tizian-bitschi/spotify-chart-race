@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 const bars = 'All-Time-Artists.html';
 const lines = 'All-Time-Artists-Lines.html';
 
-function play(day: number, artist: string, minutes: number, song = 'Song') {
+function januarWiedergabe(day: number, artist: string, minutes: number, song = 'Song') {
   return wiedergabe('2023-01-' + String(day).padStart(2, '0'), artist, song, minutes * 60000);
 }
 
@@ -12,15 +12,15 @@ for (const file of [bars, lines]) {
   const options = file === lines ? ['artists', '--lines'] : ['artists'];
 
   test(file + ' behält die Führung vor einer Hörpause im Endstand', async ({ generate, openView, page }) => {
-    generate([play(1, 'Early', 7), play(1, 'Early', 7), play(1, 'Early', 6, 'Other'),
+    generate([januarWiedergabe(1, 'Early', 7), januarWiedergabe(1, 'Early', 7), januarWiedergabe(1, 'Early', 6, 'Other'),
       wiedergabe('2023-02-02', 'Late', 'Song', 300000)], ...options);
     await openView(file);
     await expect(page.locator('#results td')).toHaveText(['1', 'Early', '20', '3', '2', '2', 'Late', '5', '1', '1']);
   });
 
   test(file + ' sortiert vor dem Runden', async ({ generate, openView, page }) => {
-    generate([play(1, 'Zulu', 2.25), play(1, 'Delta', 1), play(1, 'Delta', 1),
-      ...['Beta', 'alpha', 'Alpha'].map(name => play(1, name, 2))], ...options);
+    generate([januarWiedergabe(1, 'Zulu', 2.25), januarWiedergabe(1, 'Delta', 1), januarWiedergabe(1, 'Delta', 1),
+      ...['Beta', 'alpha', 'Alpha'].map(name => januarWiedergabe(1, name, 2))], ...options);
     await openView(file);
     await expect(page.locator('#results td:nth-child(2)')).toHaveText(['Zulu', 'Delta', 'Alpha', 'alpha', 'Beta']);
     await expect(page.locator('#results td:nth-child(3)')).toHaveText(Array(5).fill('2'));
@@ -28,7 +28,7 @@ for (const file of [bars, lines]) {
 
   test(file + ' findet auch Platz 31 und behandelt Namen als Text', async ({ generate, openView, page }) => {
     const name = '</script><b>Öl</b>';
-    generate([...Array.from({ length: 30 }, (_, i) => play(1, 'Artist ' + i, 2)), play(1, name, 1)], ...options);
+    generate([...Array.from({ length: 30 }, (_, i) => januarWiedergabe(1, 'Artist ' + i, 2)), januarWiedergabe(1, name, 1)], ...options);
     await openView(file);
     await expect(page.locator('#results tr')).toHaveCount(30);
     await page.getByRole('searchbox').fill('öl');
@@ -77,7 +77,7 @@ async function watchCanvas(page: Page) {
 
 for (const file of [bars, lines]) {
   test(file + ' wechselt Datum und Führung nach genau drei Tagen', async ({ generate, openView, page }) => {
-    generate([play(1, 'A', 2), play(4, 'B', 3)], 'artists', '--seconds-per-day', '0.1',
+    generate([januarWiedergabe(1, 'A', 2), januarWiedergabe(4, 'B', 3)], 'artists', '--seconds-per-day', '0.1',
       ...(file === lines ? ['--lines'] : []));
     const seek = await watchCanvas(page);
     await openView(file);
@@ -89,7 +89,7 @@ for (const file of [bars, lines]) {
 }
 
 test('Balken erscheinen ab der ersten Wiedergabe', async ({ generate, openView, page }) => {
-  generate([play(1, 'A', 2), play(2, 'B', 3)], 'artists', '--seconds-per-day', '1');
+  generate([januarWiedergabe(1, 'A', 2), januarWiedergabe(2, 'B', 3)], 'artists', '--seconds-per-day', '1');
   const seek = await watchCanvas(page);
   await openView(bars);
   expect((await seek(0.5)).bars).toEqual({ A: 2 });
@@ -110,7 +110,7 @@ function checkLines(frame: Frame, minutes: number[], names: string[]) {
 }
 
 test('Linien zeigen den Rangwechsel auch zwischen zwei Tagen', async ({ generate, openView, page }) => {
-  generate([play(1, 'A', 2), play(1, 'B', 1), play(2, 'B', 19)], 'artists', '--lines', '--seconds-per-day', '1');
+  generate([januarWiedergabe(1, 'A', 2), januarWiedergabe(1, 'B', 1), januarWiedergabe(2, 'B', 19)], 'artists', '--lines', '--seconds-per-day', '1');
   const seek = await watchCanvas(page);
   await openView(lines);
   checkLines(await seek(0), [2, 1], ['A', 'B']);
@@ -119,9 +119,9 @@ test('Linien zeigen den Rangwechsel auch zwischen zwei Tagen', async ({ generate
 });
 
 test('Die ausgewählte Linie bleibt außerhalb der Top 30 sichtbar', async ({ generate, openView, page }) => {
-  generate([play(1, 'A', 2), play(2, 'C', 1),
-    ...Array.from({ length: 30 }, (_, i) => play(3, 'Other ' + i, 3)),
-    play(4, 'C', 19)], 'artists', '--lines', '--seconds-per-day', '1');
+  generate([januarWiedergabe(1, 'A', 2), januarWiedergabe(2, 'C', 1),
+    ...Array.from({ length: 30 }, (_, i) => januarWiedergabe(3, 'Other ' + i, 3)),
+    januarWiedergabe(4, 'C', 19)], 'artists', '--lines', '--seconds-per-day', '1');
   const seek = await watchCanvas(page);
   await openView(lines);
   checkLines(await seek(2.5), Array(30).fill(3), []);
@@ -139,8 +139,8 @@ test('Die ausgewählte Linie bleibt außerhalb der Top 30 sichtbar', async ({ ge
 });
 
 test('Die Linie beginnt vor dem ersten Eintritt in die Top 30', async ({ generate, openView, page }) => {
-  generate([play(1, 'C', 1), ...Array.from({ length: 30 }, (_, i) => play(1, 'Other ' + i, 3)),
-    play(2, 'C', 19)], 'artists', '--lines', '--seconds-per-day', '1');
+  generate([januarWiedergabe(1, 'C', 1), ...Array.from({ length: 30 }, (_, i) => januarWiedergabe(1, 'Other ' + i, 3)),
+    januarWiedergabe(2, 'C', 19)], 'artists', '--lines', '--seconds-per-day', '1');
   const seek = await watchCanvas(page);
   await openView(lines);
   await page.getByRole('cell', { name: 'C', exact: true }).click();
