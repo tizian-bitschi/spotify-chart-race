@@ -1,0 +1,620 @@
+{
+  "command": "songs",
+  "args": [
+    "--mode",
+    "data",
+    "--window",
+    "30",
+    "--ranking",
+    "minutes"
+  ],
+  "history": [
+    {
+      "ts": "2024-01-01T12:00:00Z",
+      "master_metadata_album_artist_name": "Bär",
+      "spotify_track_uri": "spotify:track:XXXXXXXXXXXXXXXXXXXXXX",
+      "master_metadata_track_name": "=Echo;1",
+      "ms_played": 60000,
+      "master_metadata_album_album_name": "A"
+    },
+    {
+      "ts": "2024-01-01T12:00:00Z",
+      "master_metadata_album_artist_name": "Bär",
+      "spotify_track_uri": "spotify:track:XXXXXXXXXXXXXXXXXXXXXX",
+      "master_metadata_track_name": "=Echo;1",
+      "ms_played": 60000,
+      "master_metadata_album_album_name": "A"
+    },
+    {
+      "ts": "2024-01-01T12:00:00Z",
+      "master_metadata_album_artist_name": "Bär",
+      "spotify_track_uri": "spotify:track:YYYYYYYYYYYYYYYYYYYYYY",
+      "master_metadata_track_name": "=Echo;1",
+      "ms_played": 60000,
+      "master_metadata_album_album_name": "B"
+    },
+    {
+      "ts": "2024-01-01T12:00:00Z",
+      "master_metadata_album_artist_name": "Z",
+      "spotify_track_uri": "spotify:track:ZZZZZZZZZZZZZZZZZZZZZZ",
+      "master_metadata_track_name": "Lang",
+      "ms_played": 360000,
+      "master_metadata_album_album_name": "A"
+    },
+    {
+      "ts": "2024-02-02T12:00:00Z",
+      "master_metadata_album_artist_name": "Bär",
+      "spotify_track_uri": "spotify:track:XXXXXXXXXXXXXXXXXXXXXX",
+      "master_metadata_track_name": "=Echo;1",
+      "ms_played": 120000,
+      "master_metadata_album_album_name": "A"
+    }
+  ],
+  "status": 0,
+  "files": {
+    "charts.json": {
+      "ranking": "minutes",
+      "cap_minutes": null,
+      "window_days": 30,
+      "days_per_sample": 1,
+      "weeks": [
+        {
+          "date": "2024-01-01",
+          "year": 2024,
+          "week": 1,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-02",
+          "year": 2024,
+          "week": 1,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-03",
+          "year": 2024,
+          "week": 1,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-04",
+          "year": 2024,
+          "week": 1,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-05",
+          "year": 2024,
+          "week": 1,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-06",
+          "year": 2024,
+          "week": 1,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-07",
+          "year": 2024,
+          "week": 1,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-08",
+          "year": 2024,
+          "week": 2,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-09",
+          "year": 2024,
+          "week": 2,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-10",
+          "year": 2024,
+          "week": 2,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-11",
+          "year": 2024,
+          "week": 2,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-12",
+          "year": 2024,
+          "week": 2,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-13",
+          "year": 2024,
+          "week": 2,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-14",
+          "year": 2024,
+          "week": 2,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-15",
+          "year": 2024,
+          "week": 3,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-16",
+          "year": 2024,
+          "week": 3,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-17",
+          "year": 2024,
+          "week": 3,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-18",
+          "year": 2024,
+          "week": 3,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-19",
+          "year": 2024,
+          "week": 3,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-20",
+          "year": 2024,
+          "week": 3,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-21",
+          "year": 2024,
+          "week": 3,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-22",
+          "year": 2024,
+          "week": 4,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-23",
+          "year": 2024,
+          "week": 4,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-24",
+          "year": 2024,
+          "week": 4,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-25",
+          "year": 2024,
+          "week": 4,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-26",
+          "year": 2024,
+          "week": 4,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-27",
+          "year": 2024,
+          "week": 4,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-28",
+          "year": 2024,
+          "week": 4,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-29",
+          "year": 2024,
+          "week": 5,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-30",
+          "year": 2024,
+          "week": 5,
+          "rows": [
+            {
+              "k": "0b9d1cf3be771c11",
+              "n": 1,
+              "ms": 360000
+            },
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 3,
+              "ms": 180000
+            }
+          ]
+        },
+        {
+          "date": "2024-01-31",
+          "year": 2024,
+          "week": 5,
+          "rows": []
+        },
+        {
+          "date": "2024-02-01",
+          "year": 2024,
+          "week": 5,
+          "rows": []
+        },
+        {
+          "date": "2024-02-02",
+          "year": 2024,
+          "week": 5,
+          "rows": [
+            {
+              "k": "95a2695a6a7ff125",
+              "n": 1,
+              "ms": 120000
+            }
+          ]
+        }
+      ],
+      "tracks": {
+        "0b9d1cf3be771c11": {
+          "title": "Lang",
+          "artist": "Z",
+          "ids": [
+            "ZZZZZZZZZZZZZZZZZZZZZZ"
+          ],
+          "spotify_url": "https://open.spotify.com/track/ZZZZZZZZZZZZZZZZZZZZZZ",
+          "album": "A"
+        },
+        "95a2695a6a7ff125": {
+          "title": "=Echo;1",
+          "artist": "Bär",
+          "ids": [
+            "XXXXXXXXXXXXXXXXXXXXXX",
+            "YYYYYYYYYYYYYYYYYYYYYY"
+          ],
+          "spotify_url": "https://open.spotify.com/track/XXXXXXXXXXXXXXXXXXXXXX",
+          "album": "A"
+        }
+      }
+    },
+    "winners.csv": "﻿key;artist;title;album;spotify_ids;spotify_url\r\n0b9d1cf3be771c11;Z;Lang;A;ZZZZZZZZZZZZZZZZZZZZZZ;https://open.spotify.com/track/ZZZZZZZZZZZZZZZZZZZZZZ\r\n95a2695a6a7ff125;Bär;\"'=Echo;1\";A;XXXXXXXXXXXXXXXXXXXXXX,YYYYYYYYYYYYYYYYYYYYYY;https://open.spotify.com/track/XXXXXXXXXXXXXXXXXXXXXX\r\n"
+  }
+}

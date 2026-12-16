@@ -1,0 +1,19 @@
+{
+  "command": "songs",
+  "args": [
+    "--mode",
+    "data"
+  ],
+  "history": [
+    {
+      "ts": "2024-01-01T12:00:00Z",
+      "master_metadata_album_artist_name": "",
+      "spotify_track_uri": null,
+      "master_metadata_track_name": "Song",
+      "ms_played": 60000
+    }
+  ],
+  "status": 1,
+  "files": {},
+  "error": "No qualifying tracks"
+}

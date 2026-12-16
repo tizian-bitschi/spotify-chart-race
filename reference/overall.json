@@ -1,0 +1,398 @@
+{
+  "command": "artists",
+  "args": [],
+  "history": [
+    {
+      "ts": "2024-01-01T12:00:00Z",
+      "master_metadata_album_artist_name": "Bär",
+      "spotify_track_uri": "spotify:track:XXXXXXXXXXXXXXXXXXXXXX",
+      "master_metadata_track_name": "=Echo;1",
+      "ms_played": 60000,
+      "master_metadata_album_album_name": "A"
+    },
+    {
+      "ts": "2024-01-01T12:00:00Z",
+      "master_metadata_album_artist_name": "Bär",
+      "spotify_track_uri": "spotify:track:XXXXXXXXXXXXXXXXXXXXXX",
+      "master_metadata_track_name": "=Echo;1",
+      "ms_played": 60000,
+      "master_metadata_album_album_name": "A"
+    },
+    {
+      "ts": "2024-01-01T12:00:00Z",
+      "master_metadata_album_artist_name": "Bär",
+      "spotify_track_uri": "spotify:track:YYYYYYYYYYYYYYYYYYYYYY",
+      "master_metadata_track_name": "=Echo;1",
+      "ms_played": 60000,
+      "master_metadata_album_album_name": "B"
+    },
+    {
+      "ts": "2024-01-01T12:00:00Z",
+      "master_metadata_album_artist_name": "Z",
+      "spotify_track_uri": "spotify:track:ZZZZZZZZZZZZZZZZZZZZZZ",
+      "master_metadata_track_name": "Lang",
+      "ms_played": 360000,
+      "master_metadata_album_album_name": "A"
+    },
+    {
+      "ts": "2024-02-02T12:00:00Z",
+      "master_metadata_album_artist_name": "Bär",
+      "spotify_track_uri": "spotify:track:XXXXXXXXXXXXXXXXXXXXXX",
+      "master_metadata_track_name": "=Echo;1",
+      "ms_played": 120000,
+      "master_metadata_album_album_name": "A"
+    }
+  ],
+  "status": 0,
+  "files": {
+    "artists.json": {
+      "window": null,
+      "names": [
+        "Bär",
+        "Z"
+      ],
+      "days": [
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            180000
+          ]
+        ],
+        [
+          [
+            1,
+            360000
+          ],
+          [
+            0,
+            300000
+          ]
+        ]
+      ],
+      "date": "2024-01-01",
+      "step": 0.06,
+      "cues": [
+        [
+          0,
+          ""
+        ]
+      ],
+      "duration": 6.0
+    },
+    "Top-30.csv": "﻿Rang;Artist;Minuten;Wiedergaben;Titel\r\n1;Z;6,00;1;1\r\n2;Bär;5,00;4;1\r\n"
+  }
+}
