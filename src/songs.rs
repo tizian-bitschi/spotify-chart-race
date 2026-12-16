@@ -1,3 +1,5 @@
+mod song_view;
+
 use crate::{
     history::{History, Options, Ranking, Song, read_history},
     output::Csv,
@@ -27,7 +29,7 @@ pub struct Songs {
     media: Option<PathBuf>,
     #[arg(long,default_value="data",value_parser=["data","full","preview","years","all"])]
     mode: String,
-    /// Seconds per seven days for playback (unused in data mode).
+    /// Seconds per day for playback.
     #[arg(long,default_value_t=3,value_parser=clap::value_parser!(u8).range(1..=30))]
     step: u8,
     /// Trailing calendar days, including the current day.
@@ -146,6 +148,7 @@ impl Songs {
                 &song.spotify_url,
             ])?;
         }
+        song_view::write(&self.out, &charts, &winners, self.step)?;
         csv.finish()?;
         let empty = charts
             .weeks

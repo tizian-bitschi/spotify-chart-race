@@ -57,3 +57,7 @@ Fortschritt.txt
 /target/
 standings.json
 /artist-lines/
+
+Songs.html
+/test-results/
+/playwright-report/
