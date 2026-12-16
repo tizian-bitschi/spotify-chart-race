@@ -4,15 +4,11 @@ use std::{
     process::{Command, Output},
 };
 use tempfile::{TempDir, tempdir};
-use zip::{ZipWriter, write::SimpleFileOptions};
+mod common;
 
 fn songs(history: &Value, args: &[&str]) -> (TempDir, Output) {
     let dir = tempdir().unwrap();
-    let mut zip = ZipWriter::new(fs::File::create(dir.path().join("input.zip")).unwrap());
-    zip.start_file("Streaming_History_Audio.json", SimpleFileOptions::default())
-        .unwrap();
-    serde_json::to_writer(&mut zip, history).unwrap();
-    zip.finish().unwrap();
+    common::write_history(dir.path().join("input.zip"), history);
     let result = Command::new(env!("CARGO_BIN_EXE_chart-race"))
         .current_dir(dir.path())
         .args(["songs", "input.zip", "--media", "."])
@@ -54,6 +50,7 @@ fn matches_reference_files() {
         );
     }
 }
+
 #[test]
 fn invalid_options_and_empty_history_fail_without_output() {
     let case: Value = serde_json::from_str(include_str!("../reference/empty.json")).unwrap();
@@ -79,9 +76,11 @@ fn invalid_options_and_empty_history_fail_without_output() {
         assert!(!dir.path().join("race-build").exists());
     }
 }
-fn play(date: &str, title: &str, ms: u64) -> Value {
+
+fn wiedergabe(date: &str, title: &str, ms: u64) -> Value {
     json!({"ts":format!("{date}T12:00:00Z"),"master_metadata_album_artist_name":"Band","master_metadata_track_name":title,"ms_played":ms})
 }
+
 fn charts(history: Vec<Value>, args: &[&str]) -> Value {
     let (dir, result) = songs(&Value::Array(history), args);
     assert!(
@@ -91,6 +90,7 @@ fn charts(history: Vec<Value>, args: &[&str]) -> Value {
     );
     serde_json::from_slice(&fs::read(dir.path().join("race-build/charts.json")).unwrap()).unwrap()
 }
+
 fn titles(chart: &Value, index: usize) -> Vec<&str> {
     chart["weeks"][index]["rows"]
         .as_array()
@@ -103,9 +103,10 @@ fn titles(chart: &Value, index: usize) -> Vec<&str> {
         })
         .collect()
 }
+
 #[test]
-fn cap_per_play_changes_leader_and_count_breaks_tie() {
-    let song = |name, ms| play("2023-01-01", name, ms);
+fn grenze_pro_wiedergabe_aendert_spitzenreiter_bei_gleicher_hoerdauer() {
+    let song = |name, ms| wiedergabe("2023-01-01", name, ms);
     let history = vec![song("A", 1500000), song("B", 300000), song("B", 300000)];
     let default = charts(history.clone(), &[]);
     assert_eq!(default["ranking"], "minutes");
@@ -128,9 +129,10 @@ fn cap_per_play_changes_leader_and_count_breaks_tie() {
         ["A", "B"]
     );
 }
+
 #[test]
 fn compare_ms_before_rounding_then_key_regardless_of_input_order() {
-    let song = |name, ms| play("2024-01-01", name, ms);
+    let song = |name, ms| wiedergabe("2024-01-01", name, ms);
     for ranking in ["minutes", "plays"] {
         let args = ["--ranking", ranking];
         for (a, b) in [("A", "B"), ("B", "A")] {
@@ -144,14 +146,15 @@ fn compare_ms_before_rounding_then_key_regardless_of_input_order() {
         );
     }
 }
+
 #[test]
 fn eleventh_song_moves_up_during_break_after_leader_expires() {
     let mut history = vec![
-        play("2024-01-01", "A", 660000),
-        play("2024-02-01", "Later", 60000),
+        wiedergabe("2024-01-01", "A", 660000),
+        wiedergabe("2024-02-01", "Later", 60000),
     ];
     for (i, title) in "BCDEFGHIJK".chars().enumerate() {
-        history.push(play(
+        history.push(wiedergabe(
             "2024-01-02",
             &title.to_string(),
             (10 - i as u64) * 60000,
