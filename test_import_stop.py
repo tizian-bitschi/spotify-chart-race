@@ -34,6 +34,23 @@ class ImportTests(unittest.TestCase):
         ):
             main()
 
+    def test_individual_photo_calls_without_batch(self):
+        key, info = next(iter(artist_manifest(1).items()))
+        artist_id = "a" * 22
+        image = b"\xff\xd8\xffimage\xff\xd9"
+
+        def respond(url, timeout):
+            if "/track/" in url:
+                return embed(artists=[{"name": "0", "uri": "spotify:artist:" + artist_id}])
+            if "/artist/" in url:
+                return embed(visualIdentity={"image": [{"url": "https://i.scdn.co/a"}]})
+            return io.BytesIO(image)
+
+        with patch("spotify_cover.urlopen", respond):
+            self.assertEqual(artist_photos.resolve_artist("0", info["ids"]), artist_id)
+            self.assertTrue(artist_photos.download((key, info), self.folder))
+        self.assertEqual((self.folder / f"{key}.jpg").read_bytes(), image)
+
     def test_artist_block_stops_waiting_jobs_and_delayed_image(self):
         for stage in ("track", "artist"):
             for status in (403, 429):

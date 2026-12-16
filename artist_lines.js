@@ -77,8 +77,7 @@ function artistChart(canvas,data){
     stroke(R,T,R,B,'#706B8E',2);
   }
   const draw=seconds=>{
-    const position=Math.max(0,seconds/step);
-    const day=Math.min(days.length-1,Math.max(position,Math.floor(position+1e-8)));
+    const day=artistDay(seconds,step,days.length);
     const i=Math.floor(day), f=day-i;
     const order=days[i].map(([id])=>id);
     const leader=order[0],pinned=data.focus??null;

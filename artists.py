@@ -385,7 +385,8 @@ def build(history, meta, folder, media, step=0.06, window=None, lines=False):
     engine = (BASE / ("artist_lines.js" if lines else "artists.js")).read_text(
         "utf-8-sig"
     )
-    script = engine + "\nconst chartData=" + safe(payload) + ";"
+    timing = (BASE / "artist_time.js").read_text("utf8")
+    script = timing + "\n" + engine + "\nconst chartData=" + safe(payload) + ";"
     title = "All-Time Artists Lines" if lines else "All-Time Artists"
     root = (
         (BASE / "index.html")

@@ -1,6 +1,27 @@
-"""Read the actual line endpoints and labels in the generated Chrome viewer."""
+"""Read the actual chart labels and line endpoints in the generated Chrome viewers."""
 
 from browser_fixture import BrowserTestCase, build_charts, wiedergabe
+
+
+class ArtistBarsTests(BrowserTestCase):
+    def test_artist_appears_on_first_wiedergabe(self):
+        build_charts(self.folder, [wiedergabe("2023-01-01", "A", 2),
+                                   wiedergabe("2023-01-02", "B", 3)],
+                     "--seconds-per-day", "1")
+        self.page.add_init_script("""
+            const ctx = CanvasRenderingContext2D.prototype, paint = ctx.fillText;
+            ctx.fillText = function(text,x,y,...args) {
+                if(text==='ALL-TIME') window.bars={};
+                if(x===149) window.artist=text;
+                if(x===956) window.bars[window.artist]=Number(text);
+                return paint.call(this,text,x,y,...args);
+            };
+        """)
+        self.page.goto((self.folder / "All-Time-Artists.html").as_uri())
+        self.page.fill("#seek", "0.5")
+        self.assertEqual(self.page.evaluate("window.bars"), {"A": 2})
+        self.page.fill("#seek", "1")
+        self.assertEqual(self.page.evaluate("window.bars"), {"A": 2, "B": 3})
 
 
 class ArtistLinesTests(BrowserTestCase):

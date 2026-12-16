@@ -12,7 +12,9 @@ import local_media
 from spotify_cover import entity_data, cover
 
 
-def resolve_artist(name, track_ids, stop):
+def resolve_artist(name, track_ids, stop=None):
+    if stop is None:
+        stop = Event()
     for track_id in track_ids[:3]:
         if stop.wait(0.35):
             raise CancelledError
@@ -32,7 +34,9 @@ def resolve_artist(name, track_ids, stop):
     return None
 
 
-def download(item, folder, stop):
+def download(item, folder, stop=None):
+    if stop is None:
+        stop = Event()
     if stop.is_set():
         return False
     key, info = item

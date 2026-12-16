@@ -39,8 +39,8 @@ function artistChart(canvas,data){
   // Sample nearby rank positions to give even a one-day overtake a short visible path.
   const positions=days.map(day=>new Map(day.map(([id,n],i)=>[id,[i,n]])));
   return function draw(seconds){
-    const t=Math.max(0,Math.min(seconds,data.duration)),position=t/step;
-    const day=Math.min(days.length-1,Math.max(position,Math.floor(position+1e-8)));
+    const t=Math.max(0,Math.min(seconds,data.duration));
+    const day=artistDay(t,step,days.length);
     const i=Math.floor(day),j=Math.min(days.length-1,i+1),f=day-i;
     const winner=days[i][0][0],peak=days[i][0][1]*(1-f)+days[j][0][1]*f;
     rect(0,0,1080,1920,ink);
@@ -62,7 +62,8 @@ function artistChart(canvas,data){
     const radius=Math.min(3,Math.max(1,.17/step));
     const a=Math.max(0,Math.floor(day-radius)),b=Math.min(days.length-1,Math.ceil(day+radius));
     const ids=new Set();
-    for(let n=a;n<=b;n++)for(const [id] of days[n])ids.add(id);
+    // Future ranks guide motion only once an artist has appeared.
+    for(let n=a;n<=i;n++)for(const [id] of days[n])ids.add(id);
     for(const id of ids){
       let rank=0,weight=0,visible=0,nearest=0,best=Infinity;
       for(let n=a;n<=b;n++){
