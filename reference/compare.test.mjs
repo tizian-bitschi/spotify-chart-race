@@ -8,9 +8,14 @@ import test from "node:test";
 
 const script = fileURLToPath(new URL("./compare.mjs", import.meta.url));
 
-test("Ein Millisekundenunterschied im ersten Tagesstand führt zu einem Fehler", t => {
+function temporaryDirectory(t) {
   const dir = mkdtempSync(join(tmpdir(), "charts-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test("Ein Millisekundenunterschied im ersten Tagesstand führt zu einem Fehler", t => {
+  const dir = temporaryDirectory(t);
   const { files } = JSON.parse(readFileSync(new URL("./songs7.json", import.meta.url)));
   function compare() {
     for (const [name, value] of Object.entries(files)) {
@@ -25,9 +30,9 @@ test("Ein Millisekundenunterschied im ersten Tagesstand führt zu einem Fehler",
   assert.equal(changed.status, 1);
   assert.match(changed.stderr, /charts.json/);
 });
+
 test("Eine fremde Fehlermeldung reicht bei leerer Wertung nicht aus", t => {
-  const dir = mkdtempSync(join(tmpdir(), "charts-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = temporaryDirectory(t);
   function compare(stderr) {
     writeFileSync(join(dir, "stderr.txt"), stderr);
     return spawnSync(process.execPath, [script, "empty", dir, "1"]).status;
