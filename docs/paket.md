@@ -1,10 +1,9 @@
 # Windows-Paket lokal prüfen und bauen
 
 In einer frischen Arbeitskopie mit Git, PowerShell ab 7.4, Rust, Node.js mit npm,
-Chrome, FFmpeg und FFprobe im Projektordner starten.
+Chrome, HyperFrames 0.10.44, FFmpeg, FFprobe und Tesseract mit englischen Sprachdaten im Projektordner starten.
 
 ```powershell
-$env:BROWSER_CHANNEL = 'chrome'
 pwsh -NoProfile -File scripts/package.ps1
 ```
 
@@ -21,7 +20,7 @@ Cargo-Baum einschließlich Build- und Testabhängigkeiten für alle Zielsysteme,
 den installierten npm-Baum und die Konsolenausgaben aus. Die Programme laufen
 in den Rust-, Referenz- und Browsertests. Unter `target/audit-…` liegen das
 lokale `build.log` mit Pfaden, `processes.log` mit Programmnamen und die
-Testdaten. Die Protokolle bleiben lokal.
+Testdaten. Die Protokolle bleiben lokal. Das Skript setzt `BROWSER_CHANNEL` auf `chrome` und führt den [echten Filmtest](export.md#abnahme) zusätzlich zur normalen Testsuite aus.
 
 Die Prüfung vergleicht den SHA-256-Wert der entpackten EXE mit dem Build und
 sucht nach bekannten Importnamen, Laufzeitsymbolen und Archivsignaturen im

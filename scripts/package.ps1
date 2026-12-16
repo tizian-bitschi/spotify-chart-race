@@ -89,7 +89,9 @@ try {
     Invoke-Checked node @('--test', 'reference/compare.test.mjs')
     $exe = Join-Path $work 'build/release/chart-race.exe'
     $env:CHART_RACE = $exe
+    $env:BROWSER_CHANNEL = 'chrome'
     Invoke-Checked npm.cmd @('test')
+    Invoke-Checked cargo @('test', '--locked', '--test', 'film', '--', '--ignored', '--nocapture')
     $archive = Join-Path $work 'chart-race.zip'
     Compress-Archive -LiteralPath $exe -DestinationPath $archive
     Assert-Archive $archive $exe
