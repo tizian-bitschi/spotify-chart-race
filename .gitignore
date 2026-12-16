@@ -3,6 +3,7 @@
 !/.gitignore
 !/README.md
 !/export.py
+!/test_export.py
 !/race.py
 !/quellen.py
 !/spotify_cover.py

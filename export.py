@@ -14,13 +14,15 @@ import local_media
 import race
 
 
+def chart_settings(data):
+    artist_mode = data.get("artist_mode")
+    if artist_mode is None:
+        artist_mode = any(track.get("isArtist") for track in data["tracks"].values())
+    return artist_mode, "minutes" if artist_mode else data.get("ranking", "plays")
+
+
 def export_ranking(data):
-    """Artist charts are always ranked and displayed by time, even in older slices."""
-    if data.get("artist_mode") or any(
-        t.get("isArtist") for t in data["tracks"].values()
-    ):
-        return "minutes"
-    return data.get("ranking", "plays")
+    return chart_settings(data)[1]
 
 
 def main():
@@ -35,7 +37,7 @@ def main():
     data = json.loads(args.charts.read_text("utf-8-sig"))
     days, tracks = data["weeks"], data["tracks"]
     window = data["window_days"]
-    ranking = export_ranking(data)
+    artist_mode, ranking = chart_settings(data)
     if not days or data.get("days_per_sample") != 1 or window not in (7, 30):
         parser.error("Use charts.json from race.py --mode data")
     if any(
@@ -52,7 +54,6 @@ def main():
     base = out / "build"
     base.mkdir()
     media = args.media.resolve()
-    artist_mode = data.get("artist_mode") is True
     step = data["step"] if artist_mode else args.step / 7
     report = out / "Fortschritt.txt"
 
@@ -65,11 +66,6 @@ def main():
     def run(cmd):
         sp.run(cmd, cwd=base, check=True)
 
-    offsets = (
-        json.loads((media / "offsets.json").read_text("utf-8-sig"))
-        if (media / "offsets.json").exists()
-        else {}
-    )
     if artist_mode:
         master = args.charts.resolve().parent / "film"
         media = master / "assets"
@@ -78,10 +74,15 @@ def main():
         update("Artist-Profilbilder und Tonspur werden aus dem Filmprojekt übernommen.")
     else:
         update("Tonspur wird gemischt.")
+        offsets = (
+            json.loads((media / "offsets.json").read_text("utf-8-sig"))
+            if (media / "offsets.json").exists()
+            else {}
+        )
         master = base / "master"
         race.build(days, tracks, master, media, step, offsets, window, ranking=ranking)
     shutil.copyfile(master / "cues.csv", out / "Musikeinsaetze.csv")
-    with (master / "cues.csv").open(encoding="utf-8-sig") as cues:
+    with (master / "cues.csv").open(encoding="utf-8-sig", newline="") as cues:
         rows = list(csv.DictReader(cues, delimiter=";"))
     bad = [x for x in rows if x["status"] in ["short", "missing"]]
     update(
