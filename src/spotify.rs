@@ -21,6 +21,20 @@ pub(crate) fn valid_id(id: &str) -> bool {
     id.len() == 22 && id.bytes().all(|c| c.is_ascii_alphanumeric())
 }
 
+fn valid_ids(ids: &[Value]) -> impl Iterator<Item = &String> {
+    ids.iter().filter_map(|v| match v {
+        Value::String(id) if valid_id(id) => Some(id),
+        _ => None,
+    })
+}
+
+fn valid_key(key: &str) -> bool {
+    key.len() == 16
+        && key
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}
+
 impl Spotify {
     pub(crate) fn new() -> Result<Self> {
         let test_port = std::env::var("CHART_RACE_SPOTIFY_TEST_PORT")

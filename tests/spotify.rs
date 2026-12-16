@@ -424,7 +424,7 @@ fn partial_http_response_retries_even_if_audio_decodes() {
 const PHOTOS: &[&str] = &["artist-photos", "profiles.json", "--out", "photos"];
 
 #[test]
-fn portrait_matches_artist_by_name_after_missing_track() {
+fn portrait_matches_artist_by_name_after_missing_song() {
     let tmp = tempfile::tempdir().unwrap();
     let next = "bbbbbbbbbbbbbbbbbbbbbb";
     fs::write(

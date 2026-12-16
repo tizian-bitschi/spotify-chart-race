@@ -1,4 +1,4 @@
-use super::{Spotify, save, valid_id};
+use super::{Spotify, save, valid_ids, valid_key};
 use crate::media::{self, AUDIO, IMAGE};
 use anyhow::{Context, Result, ensure};
 use indexmap::{IndexMap, IndexSet};
@@ -33,14 +33,6 @@ struct Track {
     artist: String,
     album: Option<String>,
     ids: Vec<Value>,
-}
-impl Track {
-    fn ids(&self) -> impl Iterator<Item = &String> {
-        self.ids.iter().filter_map(|v| match v {
-            Value::String(id) if valid_id(id) => Some(id),
-            _ => None,
-        })
-    }
 }
 #[derive(Deserialize)]
 struct Sample {
@@ -85,12 +77,7 @@ impl Import {
         );
         let mut albums = IndexMap::<_, Vec<&str>>::new();
         for &k in &keys {
-            ensure!(
-                k.len() == 16
-                    && k.bytes()
-                        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
-                "Invalid key"
-            );
+            ensure!(valid_key(k), "Invalid key");
             let track = data.tracks.get(k).context("Unknown song key")?;
             let album = match track.album.as_deref() {
                 Some(name) if !name.is_empty() => (Some(&track.artist), name),
@@ -103,7 +90,7 @@ impl Import {
         let mut recordings = IndexMap::new();
         for &k in &leaders {
             let track = &data.tracks[k];
-            let file = match media::find(&self.media, k, track.ids(), AUDIO) {
+            let file = match media::find(&self.media, k, valid_ids(&track.ids), AUDIO) {
                 Some(name) => Some(self.media.join(name)),
                 None => self.download(&spotify, track, true)?,
             };
@@ -121,7 +108,7 @@ impl Import {
             let existing: Vec<_> = songs
                 .iter()
                 .map(|&k| {
-                    let file = media::find(&self.media, k, data.tracks[k].ids(), IMAGE)
+                    let file = media::find(&self.media, k, valid_ids(&data.tracks[k].ids), IMAGE)
                         .map(|name| self.media.join(name));
                     (k, file)
                 })
@@ -154,7 +141,7 @@ impl Import {
     }
 
     fn download(&self, spotify: &Spotify, track: &Track, audio: bool) -> Result<Option<PathBuf>> {
-        for id in track.ids() {
+        for id in valid_ids(&track.ids) {
             if spotify.test_port.is_none() {
                 std::thread::sleep(Duration::from_millis(650));
             }

@@ -1,4 +1,4 @@
-use super::{Spotify, save, valid_id};
+use super::{Spotify, save, valid_id, valid_ids, valid_key};
 use crate::media::{self, IMAGE};
 use anyhow::{Result, ensure};
 use serde::Deserialize;
@@ -19,16 +19,9 @@ struct Profile {
 }
 
 impl Profile {
-    fn ids(&self) -> impl Iterator<Item = &String> {
-        self.ids.iter().filter_map(|v| match v {
-            Value::String(id) if valid_id(id) => Some(id),
-            _ => None,
-        })
-    }
-
     fn resolve(&self, spotify: &Spotify) -> Result<Option<String>> {
         let name = caseless::default_case_fold_str(&self.name);
-        for id in self.ids().take(3) {
+        for id in valid_ids(&self.ids).take(3) {
             if spotify.test_port.is_none() {
                 thread::sleep(Duration::from_millis(350));
             }
@@ -65,13 +58,7 @@ impl Photos {
             fs::read_to_string(&self.manifest)?.trim_start_matches('\u{feff}'),
         )?;
         for key in profiles.keys() {
-            ensure!(
-                key.len() == 16
-                    && key
-                        .bytes()
-                        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
-                "Invalid artist key"
-            );
+            ensure!(valid_key(key), "Invalid artist key");
         }
         fs::create_dir_all(&self.out)?;
         let spotify = Spotify::new()?;
@@ -105,7 +92,7 @@ impl Photos {
 
     fn download(&self, spotify: &Spotify, key: &str, profile: &Profile) -> Result<bool> {
         spotify.check()?;
-        if media::find(&self.out, key, profile.ids(), IMAGE).is_some() {
+        if media::find(&self.out, key, valid_ids(&profile.ids), IMAGE).is_some() {
             return Ok(true);
         }
         let image = profile
