@@ -1,4 +1,4 @@
-"""Cumulative or rolling Top 30 by Spotify album artist. Local HTML, CSV and HyperFrames."""
+"""Cumulative Top 30 or rolling Top 10 by Spotify album artist. Local HTML, CSV and HyperFrames."""
 
 import argparse
 import hashlib
@@ -14,6 +14,8 @@ from zoneinfo import ZoneInfo
 import local_media
 import race
 
+WINDOW_LIMIT = 10
+ALL_TIME_LIMIT = 30
 BASE = Path(__file__).resolve().parent
 
 
@@ -40,7 +42,7 @@ def cumulative(history, meta):
         def order(a):
             return (-totals[a], -plays[a], a.casefold(), a)
 
-        top = sorted(candidates, key=order)[:30]
+        top = sorted(candidates, key=order)[:ALL_TIME_LIMIT]
         rows.append([(a, totals[a]) for a in top])
     standings = [
         [a, totals[a], plays[a], len(songs[a])] for a in sorted(totals, key=order)
@@ -77,7 +79,7 @@ def rolling(history, meta, window=30):
                 if not totals[a]:
                     del totals[a], plays[a], songs[a]
         ranked = sorted(totals, key=lambda a: (-totals[a], -plays[a], name_order[a]))
-        rows.append([(a, totals[a]) for a in ranked[:10]])
+        rows.append([(a, totals[a]) for a in ranked[:WINDOW_LIMIT]])
         changes.append(
             [
                 [a, totals[a], plays[a], len(songs.get(a, ())), name_order[a]]
@@ -246,7 +248,7 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
         [["Rang", "Artist", "Minuten", "Wiedergaben", "Titel"]]
         + [
             [n, a, f"{ms / 60000:.2f}".replace(".", ","), count, titles]
-            for n, (a, ms, count, titles) in enumerate(standings[:10], 1)
+            for n, (a, ms, count, titles) in enumerate(standings[:WINDOW_LIMIT], 1)
         ],
     )
     film = folder / "film"
@@ -262,6 +264,14 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
     )
     (folder / "changes.json").write_text(safe(changes), "utf8")
     artist_viewer(folder, portraits)
+
+
+def write_viewer(folder, title, rank_limit, script):
+    viewer = (BASE / "artists.html").read_text("utf-8-sig")
+    viewer = viewer.replace("CHART_TITLE", title).replace("RANK_LIMIT", str(rank_limit))
+    (folder / (title.replace(" ", "-") + ".html")).write_text(
+        viewer.replace("/*DATA*/", script), "utf8"
+    )
 
 
 def artist_viewer(folder, portraits):
@@ -291,22 +301,7 @@ def artist_viewer(folder, portraits):
         + changes
         + ";\nconst standings=[];"
     )
-    viewer = (
-        (BASE / "artists.html")
-        .read_text("utf-8-sig")
-        .replace("All-Time Artists", "30-Day Artists")
-        .replace("Kumulierte Top 30", "Top 10 der letzten 30 Tage")
-        .replace(
-            "Links läuft die Top 30 ab dem ersten Hörtag. Die Tabelle zeigt den Endstand. Die Suche umfasst alle Artists.",
-            "Die Top 10 zeigen die Hörminuten der letzten 30 Tage. Die Suche umfasst alle Artists im angezeigten Zeitfenster.",
-        )
-        .replace("Top 30 von", "Top 10 von")
-        .replace("++count>30", "++count>10")
-        .replace("Math.min(30,count)", "Math.min(10,count)")
-    )
-    (folder / "30-Day-Artists.html").write_text(
-        viewer.replace("/*DATA*/", script), "utf8"
-    )
+    write_viewer(folder, "30-Day Artists", WINDOW_LIMIT, script)
     print(
         len(data["weeks"]),
         "days,",
@@ -378,7 +373,7 @@ def build(history, meta, folder, media, step=0.06, window=None, lines=False):
         [["Rang", "Artist", "Minuten", "Wiedergaben", "Titel"]]
         + [
             [n, a, f"{ms / 60000:.2f}".replace(".", ","), count, tracks]
-            for n, (a, ms, count, tracks) in enumerate(standings[:30], 1)
+            for n, (a, ms, count, tracks) in enumerate(standings[:ALL_TIME_LIMIT], 1)
         ],
     )
     if lines:
@@ -417,19 +412,8 @@ draw(0);window.__timelines.race=tl;
     (project / "hyperframes.json").write_text(
         '{"authoringSkill":"hyperframes"}', "utf8"
     )
-    viewer = (BASE / "artists.html").read_text("utf-8-sig")
-    (folder / (title.replace(" ", "-") + ".html")).write_text(
-        viewer.replace(
-            "/*DATA*/",
-            script
-            + "\nconst standings="
-            + safe(standings)
-            + ";\nconst changes="
-            + safe(changes)
-            + ";",
-        ),
-        "utf8",
-    )
+    script += "\nconst standings=" + safe(standings) + ";\nconst changes=" + safe(changes) + ";"
+    write_viewer(folder, title, ALL_TIME_LIMIT, script)
     print(
         len(days),
         "days,",
