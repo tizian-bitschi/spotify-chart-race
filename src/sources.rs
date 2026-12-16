@@ -57,13 +57,7 @@ pub fn run(options: Options) -> Result<()> {
         }
         let key = row.get(key_index).unwrap_or_default().trim();
         let error = "Invalid key or HTTPS URL";
-        ensure!(
-            key.len() == 16
-                && key
-                    .bytes()
-                    .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f')),
-            error
-        );
+        ensure!(crate::media::valid_key(key), error);
         let url = Url::parse(raw).context(error)?;
         ensure!(
             approved(&url)
