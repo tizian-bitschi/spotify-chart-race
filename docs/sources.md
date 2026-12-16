@@ -33,3 +33,40 @@ und reproduzierbare Anbieterantworten. Die Tabelle beschreibt Prüffälle.
 Sie belegt keine historische Unterstützung einzelner Anbieter. Für einen
 vollständigen Vergleich fehlen insbesondere Fälle mit dynamischen Playern,
 anbieterspezifischen Schnittstellen und Streaming-Manifesten.
+
+## Aufruf
+
+```powershell
+chart-race sources freigabe.csv
+chart-race sources freigabe.csv --download --media media
+cargo test --locked --test sources
+```
+
+Speichere die Liste als UTF-8 mit Semikolon. Trage unter `key` den Song-Schlüssel
+aus 16 kleinen Hexadezimalzeichen ein und unter `url` nur freigegebene
+HTTPS-Adressen ohne Anmeldedaten. Lasse die URL für alle übrigen Songs leer.
+Verwende keine Spotify-Links. Prüfe auch, ob du den verlinkten Seiten vertraust.
+Beim Download folgt der Import Weiterleitungen und eingebetteten HTTPS-Quellen,
+auch auf anderen Hosts.
+
+Der erste Aufruf prüft die Liste offline und zeigt Schlüssel und Host. Erst
+`--download` startet Abrufe. FFmpeg muss im Suchpfad liegen. Standardziel ist
+`media/<key>.flac` im Arbeitsverzeichnis. Bei einem Fehler bricht der Import ab.
+Bereits fertige Aufnahmen bleiben erhalten. Für eigene HTTPS-Server akzeptiert
+`--ca-cert datei.pem` ein zusätzliches vertrauenswürdiges Zertifikat.
+
+Die Tests benötigen FFmpeg und FFprobe. Sie starten einen lokalen TLS-Server
+mit kurzlebigem Zertifikat und erzeugen alle Medien selbst. Sie prüfen WAV,
+Matroska mit zwei Tonspuren, HTML-Audio und -Video, iframe, Open Graph und
+ein HLS-Mastermanifest mit zwei AAC-Segmenten. Sie kontrollieren auch den
+Schutz vorhandener Dateien und den Abbruch bei unvollständigen Antworten.
+
+Bei HTML haben Audioelemente und Audio-Metadaten Vorrang vor Video und
+eingebetteten Playern. Pro Kategorie zählt der erste passende HTTPS-Link.
+Der Import verarbeitet höchstens sechs aufeinanderfolgende Seiten, Manifeste
+und Mediendateien vor dem Segmentabruf. Seiten und Manifeste dürfen jeweils
+bis zu 8 MiB groß sein. HLS unterstützt abgeschlossene Aufnahmen mit bis zu
+10.000 vollständigen Segmenten ohne Verschlüsselung, Bytebereiche oder
+Diskontinuitäten. Die Auswahl bevorzugt die Variante mit der höchsten Bandbreite
+und deren separate Standardtonspur. Für DASH, JavaScript-Player und spezielle
+Anbieter fehlt die Unterstützung. #33 bleibt offen.

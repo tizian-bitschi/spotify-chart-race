@@ -5,6 +5,8 @@ use std::path::PathBuf;
 /// Evaluate Spotify Extended Streaming History locally.
 #[derive(Parser)]
 enum Cli {
+    /// Check selected HTTPS sources and optionally import one recording per song.
+    Sources(chart_race::sources::Options),
     /// Import public previews and covers for selected chart weeks.
     SpotifyImport(chart_race::spotify::Import),
     /// Download a public track preview.
@@ -38,6 +40,7 @@ enum Cli {
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse() {
+        Cli::Sources(options) => chart_race::sources::run(options),
         Cli::SpotifyImport(args) => args.run(),
         Cli::Preview(args) => args.preview(),
         Cli::Cover(args) => args.run(),
