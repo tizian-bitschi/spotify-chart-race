@@ -109,8 +109,17 @@ class MediaSelection(unittest.TestCase):
             ],
             check=True,
         )
-        history = {dt.date(2024, 1, 1): {self.key: (1, 60000)}}
+        other = "b" * 16
+        self.meta[other] = dict(title="Song B", artist="B", ids=[])
+        history = {dt.date(2024, 1, 1): {self.key: (1, 60000), other: (1, 30000)}}
         charts = self.folder / "charts"
+        previous = portraits / f"{key}.jpg"
+        removed = portraits / (artists.artist_key("B") + ".jpg")
+        removed.write_bytes(b"removed portrait")
+        previous.write_bytes(b"old portrait")
+        artists.build_window(history, self.meta, charts, self.folder, 1, portraits)
+        previous.unlink()
+        removed.unlink()
         artists.build_window(history, self.meta, charts, self.folder, 1, portraits)
         viewer = (charts / "30-Day-Artists.html").read_text("utf8")
         film = charts / "film/assets"
@@ -121,7 +130,9 @@ class MediaSelection(unittest.TestCase):
         )
         (film / f"{key}.webp").write_bytes((portraits / f"{key}.webp").read_bytes())
         out = self.folder / "export"
-        run_export(charts, out, 1)
+        run_export(charts, out)
+        self.assertFalse((out / "build/2024/assets" / removed.name).exists())
+        self.assertEqual((film / removed.name).read_bytes(), b"removed portrait")
         self.assertEqual(
             (out / "build/2024/assets" / f"{key}.png").read_bytes(), expected
         )
@@ -145,10 +156,10 @@ class MediaSelection(unittest.TestCase):
             artist_photos.main()
             request.assert_not_called()
 
-    def test_portraet_unter_der_ersten_gueltigen_track_id(self):
+    def test_portraet_unter_spaeterer_track_id_verhindert_fotoabruf(self):
         portraits = self.folder / "portraits"
         portraits.mkdir()
-        self.meta[self.key]["ids"] = ["invalid", "X" * 22]
+        self.meta[self.key]["ids"] = ["invalid", "A" * 22, "B" * 22, "C" * 22, "X" * 22]
         (portraits / "invalid.jpg").write_bytes(b"invalid")
         (portraits / ("X" * 22 + ".png")).write_bytes(b"fallback")
         charts = self.folder / "charts"
@@ -156,3 +167,12 @@ class MediaSelection(unittest.TestCase):
         artists.build_window(history, self.meta, charts, self.folder, 1, portraits)
         image = charts / "film/assets" / (artists.artist_key("A") + ".png")
         self.assertEqual(image.read_bytes(), b"fallback")
+        with (
+            patch.object(sys, "argv", [
+                "artist_photos.py", str(charts / "profiles.json"), "--out", str(portraits)
+            ]),
+            patch("spotify_cover.urlopen") as request,
+        ):
+            request.return_value.__enter__.return_value.read.return_value = b""
+            artist_photos.main()
+            request.assert_not_called()

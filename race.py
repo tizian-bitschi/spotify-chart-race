@@ -337,7 +337,16 @@ def write_scene(
 def project_tracks(weeks, meta, media, assets):
     tracks = {r["k"]: dict(meta[r["k"]]) for w in weeks for r in w["rows"]}
     for k, m in tracks.items():
-        art = local_media.picture(media, k, m)
+        if "film_portrait_ext" in m:
+            # A rebuild can leave older formats in assets. Use only the film's choice.
+            ext = m["film_portrait_ext"]
+            if not ext:
+                continue
+            if not re.fullmatch("[a-f0-9]{16}", k) or ext not in (".jpg", ".jpeg", ".png", ".webp"):
+                raise ValueError("Invalid film portrait")
+            art = media / (k + ext)
+        else:
+            art = local_media.picture(media, k, m)
         if art:
             dst = assets / (k + art.suffix)
             shutil.copyfile(art, dst)
@@ -383,6 +392,7 @@ def build(
         ok,
         "audio clips",
     )
+    return tracks
 
 
 def main():

@@ -203,9 +203,9 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
             scores[k] += ms
     by_artist = defaultdict(list)
     for k, _ in scores.most_common():
-        by_artist[meta[k]["artist"]].extend(local_media.track_ids(meta[k])[:1])
+        by_artist[meta[k]["artist"]].extend(local_media.track_ids(meta[k]))
     keys = {a: artist_key(a) for a in artists}
-    manifest = {keys[a]: dict(name=a, ids=by_artist[a][:3]) for a in artists}
+    manifest = {keys[a]: dict(name=a, ids=list(dict.fromkeys(by_artist[a]))) for a in artists}
     (folder / "profiles.json").write_text(safe(manifest), "utf8")
     if prepare:
         return
@@ -242,7 +242,6 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
         step=step,
         artist_mode=True,
     )
-    (folder / "charts.json").write_text(safe(data), "utf8")
     race.write_csv(
         folder / "Top-10.csv",
         [["Rang", "Artist", "Minuten", "Wiedergaben", "Titel"]]
@@ -252,7 +251,7 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
         ],
     )
     film = folder / "film"
-    race.build(
+    film_tracks = race.build(
         timeline,
         tracks,
         film,
@@ -263,6 +262,9 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
         soundtrack=(clips, meta, media, {}),
         artist_mode=True,
     )
+    for key, track in tracks.items():
+        track["film_portrait_ext"] = Path(film_tracks[key].get("cover", "")).suffix
+    (folder / "charts.json").write_text(safe(data), "utf8")
     (folder / "changes.json").write_text(safe(changes), "utf8")
     artist_viewer(folder, portraits)
 
