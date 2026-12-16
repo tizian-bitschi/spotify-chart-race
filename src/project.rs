@@ -3,6 +3,21 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{fs, ops::Range, path::Path};
 
+// script_data escapes '<', so titles cannot be mistaken for this marker.
+const SCENE_DATA: &str = "/*<chart-race-data>*/";
+
+pub(crate) fn scene_data(folder: &Path) -> Result<Value> {
+    let scene = fs::read_to_string(folder.join("compositions/race.html"))?;
+    let (_, json) = scene
+        .split_once(SCENE_DATA)
+        .or_else(|| scene.split_once("getElementById('board'),"))
+        .context("Tagesstände fehlen im Filmprojekt")?;
+    Ok(serde_json::Deserializer::from_str(json.trim_start())
+        .into_iter()
+        .next()
+        .context("Leere Projektdaten")??)
+}
+
 pub(crate) fn duration(step: f64, days: usize) -> Result<f64> {
     Ok(format!("{:.8}", step * days as f64).parse()?)
 }
@@ -39,7 +54,7 @@ pub(crate) fn write(
     let scene = include_str!("../scene.html")
         .replace("DURATION", &duration.to_string())
         .replace("RACE_RENDERER", renderer)
-        .replace("RACE_JSON", &script_data(data)?);
+        .replace("RACE_JSON", &format!("{SCENE_DATA}{}", script_data(data)?));
     fs::write(folder.join("index.html"), index)?;
     fs::write(folder.join("compositions/race.html"), scene)?;
     fs::write(

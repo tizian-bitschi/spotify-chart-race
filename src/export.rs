@@ -23,17 +23,6 @@ pub struct Export {
     allow_missing: bool,
 }
 
-fn scene_data(folder: &Path) -> Result<Value> {
-    let scene = fs::read_to_string(folder.join("compositions/race.html"))?;
-    let (_, json) = scene
-        .split_once("getElementById('board'),")
-        .context("Tagesstände fehlen im Filmprojekt")?;
-    Ok(serde_json::Deserializer::from_str(json.trim_start())
-        .into_iter()
-        .next()
-        .context("Leere Projektdaten")??)
-}
-
 fn gaps(path: &Path, data: Option<&Value>) -> Result<usize> {
     let mut cues = csv::ReaderBuilder::new()
         .delimiter(b';')
@@ -66,7 +55,7 @@ fn gaps(path: &Path, data: Option<&Value>) -> Result<usize> {
         let data = match data {
             Some(data) => data,
             None => {
-                scene = scene_data(path.parent().unwrap())?;
+                scene = project::scene_data(path.parent().unwrap())?;
                 &scene
             }
         };

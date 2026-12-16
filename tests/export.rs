@@ -42,9 +42,11 @@ fn cli(root: &Path) -> Command {
     cmd.current_dir(root).env("PATH", path);
     cmd
 }
+const SCENE_DATA: &str = "/*<chart-race-data>*/";
+
 fn scene(path: &Path) -> Value {
     let html = fs::read_to_string(path.join("compositions/race.html")).unwrap();
-    serde_json::Deserializer::from_str(html.split_once("getElementById('board'),").unwrap().1)
+    serde_json::Deserializer::from_str(html.split_once(SCENE_DATA).unwrap().1)
         .into_iter()
         .next()
         .unwrap()
@@ -457,10 +459,26 @@ fn silent_artist_cue_needs_permission_only_when_a_day_has_a_leader() {
     for file in ["index.html", "compositions/race.html"] {
         fs::copy(root.join("allowed/build/2024").join(file), full.join(file)).unwrap();
     }
-    error(
-        cli(root).args(["render", "."]).output().unwrap(),
-        "cues.csv",
-    );
+    let check = || {
+        error(
+            cli(root).args(["render", "."]).output().unwrap(),
+            "cues.csv",
+        )
+    };
+    check();
+    let scene_path = full.join("compositions/race.html");
+    let json = scene(&full);
+    for argument in [
+        format!("document.querySelector('#board'), {SCENE_DATA} {json}"),
+        format!("document.getElementById('board'),{json}"),
+    ] {
+        fs::write(
+            &scene_path,
+            format!("<script>raceChart({argument});</script>"),
+        )
+        .unwrap();
+        check();
+    }
     data["weeks"][1]["rows"] = json!([]);
     ok(export(root, &data, "empty", &[]));
 }
