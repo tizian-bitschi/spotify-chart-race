@@ -388,16 +388,7 @@ def build(history, meta, folder, media, step=0.06, window=None, lines=False):
     timing = (BASE / "artist_time.js").read_text("utf8")
     script = timing + "\n" + engine + "\nconst chartData=" + safe(payload) + ";"
     title = "All-Time Artists Lines" if lines else "All-Time Artists"
-    root = (
-        (BASE / "index.html")
-        .read_text("utf-8-sig")
-        .replace("Weekly Top 10", title)
-        .replace("DURATION", str(duration))
-    )
-    tag = f'<audio id="music" class="clip" data-start="0" data-duration="{duration}" data-track-index="1" src="assets/mix.wav"></audio>'
-    (project / "index.html").write_text(
-        root.replace("AUDIO_TAG", tag if audio else ""), "utf8"
-    )
+    race.write_index(project, duration, audio=bool(audio), title=title)
     scene = """<template><style>#root{position:absolute;inset:0}</style>
 <div id="root" data-composition-id="race" data-width="1080" data-height="1920" data-duration="DURATION">
 <canvas id="board" class="clip" data-start="0" data-duration="DURATION" data-track-index="0" width="1080" height="1920"></canvas></div>

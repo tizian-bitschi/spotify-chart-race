@@ -145,8 +145,15 @@ function draw(seconds){
  }
  const rows=w.rows,old=weeks[i-1]?.rows||[],next=weeks[i+1]?.rows||[];
  const before=s<step/2;
- const A=before&&old.length?old:rows,B=!before&&next.length?next:rows;
- const u=before ? .5+s/step:s/step-.5,p=smooth(u);
+ const A=before&&old.length?old:rows;
+ let B=!before&&next.length?next:rows;
+ let u=before ? .5+s/step:s/step-.5;
+ // A new Top 10 artist may have no listening time before this day.
+ if(artistMode && A!==B && B.some(row=>!A.some(prev=>prev.k===row.k))){
+   if(before)u=2*s/step;
+   else B=A;
+ }
+ const p=smooth(u);
  const out=!rows.length,drop=out&&old.length;
  const fall=drop?Math.min(1,s/Math.min(.62,step)):1;
  const enter=!out&&i&&!old.length?smooth(s/Math.min(step,.42)):1;

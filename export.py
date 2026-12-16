@@ -123,13 +123,7 @@ def main():
             offset_seconds=f0 / 30 - start * step,
             artist_mode=artist_mode,
         )
-        (job / "index.html").write_text(
-            (src / "index.html")
-            .read_text("utf-8-sig")
-            .replace("DURATION", str(duration))
-            .replace("AUDIO_TAG", ""),
-            "utf8",
-        )
+        race.write_index(job, duration)
         shutil.copyfile(src / "gsap.min.js", assets / "gsap.min.js")
         shutil.copyfile(master / "hyperframes.json", job / "hyperframes.json")
         vid = base / f"video{year}.mp4"

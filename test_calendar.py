@@ -20,6 +20,39 @@ class CalendarTests(BrowserTestCase):
             };
         """)
 
+    def test_new_artists_enter_top_ten_on_first_listening_day(self):
+        build_charts(self.folder, [
+            wiedergabe("2023-01-01", "Alpha", 20),
+            wiedergabe("2023-01-02", "Bravo", 10),
+            wiedergabe("2023-01-02", "Charlie", 30),
+        ], "--window", "30", "--seconds-per-day", "1")
+        page = self.page
+        page.add_init_script("""
+            const context = CanvasRenderingContext2D.prototype;
+            const original = context.fillText;
+            context.fillText = function(text,...args) {
+                if (text === 'TOP 10') window.labels = [];
+                window.labels.push(text);
+                return original.call(this,text,...args);
+            };
+        """)
+        for film in (False, True):
+            with self.subTest(film=film):
+                if film:
+                    self.open_film(self.folder / "film")
+                else:
+                    page.goto((self.folder / "30-Day-Artists.html").as_uri())
+                for seconds in (1.5, 0.9):
+                    if film:
+                        page.evaluate("""time => window.dispatchEvent(
+                            new CustomEvent('hf-seek', {detail:{time}}))""", seconds)
+                    else:
+                        page.fill("#seek", str(seconds))
+                    labels = page.evaluate("window.labels")
+                    self.assertIn("Alpha", labels)
+                    self.assertEqual("Bravo" in labels, seconds >= 1)
+                    self.assertEqual("Charlie" in labels, seconds >= 1)
+
     def test_leader_changes_on_exact_day_boundary(self):
         self.page.add_init_script("""
             const ctx = CanvasRenderingContext2D.prototype;
@@ -82,7 +115,10 @@ class CalendarTests(BrowserTestCase):
         output = self.folder / "export"
         run_export(self.folder, output)
 
-        project = output / "build" / "2024"
+        self.open_film(output / "build" / "2024")
+        self.assertEqual(self.page.evaluate("window.calendarDay"), "01")
+
+    def open_film(self, project):
         self.page.goto((project / "index.html").as_uri())
         self.page.evaluate("""html => {
             const template = document.createElement('div');
@@ -93,4 +129,3 @@ class CalendarTests(BrowserTestCase):
             scene.querySelector('script').remove();
             document.querySelector('#race').append(scene, script);
         }""", (project / "compositions/race.html").read_text("utf8"))
-        self.assertEqual(self.page.evaluate("window.calendarDay"), "01")

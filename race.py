@@ -354,6 +354,21 @@ def project_tracks(weeks, meta, media, assets):
     return tracks
 
 
+def write_index(folder, duration, audio=False, title="Weekly Top 10"):
+    tag = (
+        f'<audio id="music" class="clip" data-start="0" data-duration="{duration}" '
+        'data-track-index="1" src="assets/mix.wav"></audio>'
+        if audio else ""
+    )
+    (folder / "index.html").write_text(
+        (BASE / "index.html").read_text("utf-8-sig")
+        .replace("Weekly Top 10", title)
+        .replace("DURATION", str(duration))
+        .replace("AUDIO_TAG", tag),
+        "utf8",
+    )
+
+
 def build(
     weeks, meta, folder, media, step, offsets, window, prior=0, ranking="minutes", soundtrack=None,
     artist_mode=False,
@@ -372,16 +387,7 @@ def build(
     else:
         ok, missing = mix_audio(weeks, tracks, folder, media, step, offsets, prior)
     write_scene(folder, duration, weeks, tracks, step, window, ranking, artist_mode=artist_mode)
-    audio = (
-        f'<audio id="music" class="clip" data-start="0" data-duration="{duration}" data-track-index="1" src="assets/mix.wav"></audio>'
-        if ok else ""
-    )
-    (folder / "index.html").write_text(
-        (BASE / "index.html").read_text("utf-8-sig")
-        .replace("DURATION", str(duration))
-        .replace("AUDIO_TAG", audio),
-        "utf8",
-    )
+    write_index(folder, duration, audio=bool(ok))
     (folder / "hyperframes.json").write_text('{"authoringSkill":"hyperframes"}')
     print(
         folder,
