@@ -104,3 +104,10 @@ pub(crate) fn artist_profiles(history: &History) -> BTreeMap<&str, indexmap::Ind
     }
     profiles
 }
+
+pub(crate) fn valid_key(key: &str) -> bool {
+    key.len() == 16
+        && key
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}

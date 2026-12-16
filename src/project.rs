@@ -125,10 +125,7 @@ fn picture(
             return Ok(None);
         }
         ensure!(
-            key.len() == 16
-                && key
-                    .bytes()
-                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+            media::valid_key(key)
                 && ext
                     .strip_prefix('.')
                     .is_some_and(|x| media::IMAGE.contains(&x)),

@@ -7,9 +7,9 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{
     fs,
-    io::Write,
+    io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
 };
 
 #[derive(clap::Args)]
@@ -93,10 +93,7 @@ impl Export {
         let tracks = data["tracks"].as_object().context("Tracks fehlen")?;
         for (key, t) in tracks {
             ensure!(
-                key.len() == 16
-                    && key
-                        .bytes()
-                        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+                media::valid_key(key)
                     && t["ids"].as_array().is_some_and(|ids| ids
                         .iter()
                         .all(|id| id.as_str().is_some_and(crate::spotify::valid_id))),
@@ -198,7 +195,9 @@ impl Export {
             )?;
             update(&format!("{year} wird gerendert."))?;
             let video = base.join(format!("video{year}.mp4"));
-            render(&job, &video, duration, false)?;
+            render(&job, &video, duration, false, |pct| {
+                update(&format!("{year} · {pct} %"))
+            })?;
             list.push_str(&format!("file 'video{year}.mp4'\n"));
             mux(
                 &video,
@@ -297,7 +296,62 @@ fn verify(path: &Path, duration: f64, audio: bool) -> Result<()> {
     Ok(())
 }
 
-fn render(project: &Path, destination: &Path, duration: f64, audio: bool) -> Result<()> {
+fn publish(temp: PathBuf, destination: &Path) -> Result<()> {
+    // All staged files live on the same volume as their destination.
+    tempfile::TempPath::try_from_path(temp)?
+        .persist_noclobber(destination)
+        .map_err(|e| e.error)
+        .with_context(|| {
+            if destination.exists() {
+                format!("Ausgabe existiert bereits: {}", destination.display())
+            } else {
+                format!("Ausgabe fehlgeschlagen: {}", destination.display())
+            }
+        })
+}
+
+fn capture(cmd: &mut Command, progress: &mut impl FnMut(u64) -> Result<()>) -> Result<()> {
+    let mut child = cmd
+        .stdout(Stdio::piped())
+        .spawn()
+        .context("HyperFrames nicht gestartet")?;
+    let stdout = child.stdout.take().unwrap();
+    let mut last = None;
+    let read = (|| -> Result<()> {
+        for line in BufReader::new(stdout).split(b'\n') {
+            let bytes = line?;
+            let line = String::from_utf8_lossy(&bytes);
+            println!("{line}");
+            let Some(json) = line.strip_prefix("@hf-progress ") else {
+                continue;
+            };
+            let Ok(event) = serde_json::from_str::<Value>(json) else {
+                continue;
+            };
+            if let Some(pct) = event["pct"].as_u64().filter(|n| *n <= 100)
+                && last.is_none_or(|bucket| pct / 10 > bucket)
+            {
+                progress(pct)?;
+                last = Some(pct / 10);
+            }
+        }
+        Ok(())
+    })();
+    if read.is_err() {
+        let _ = child.kill();
+    }
+    let status = child.wait()?;
+    read?;
+    ensure!(status.success(), "HyperFrames render fehlgeschlagen");
+    Ok(())
+}
+fn render(
+    project: &Path,
+    destination: &Path,
+    duration: f64,
+    audio: bool,
+    mut progress: impl FnMut(u64) -> Result<()>,
+) -> Result<()> {
     let mut cmd = hyperframes(project)?;
     let dir = destination.parent().unwrap();
     let staging = tempfile::Builder::new().prefix("capture").tempdir_in(dir)?;
@@ -317,10 +371,9 @@ fn render(project: &Path, destination: &Path, duration: f64, audio: bool) -> Res
         if attempt > 0 && temp.exists() {
             fs::remove_file(&temp)?;
         }
-        match run(&mut cmd).and_then(|_| verify(&temp, duration, audio)) {
+        match capture(&mut cmd, &mut progress).and_then(|_| verify(&temp, duration, audio)) {
             Ok(()) => {
-                fs::rename(temp, destination)?;
-                return Ok(());
+                return publish(temp, destination);
             }
             Err(err) if attempt == 0 => eprintln!("{err}. Neuer Versuch."),
             Err(err) => return Err(err),
@@ -367,8 +420,7 @@ fn mux(
         ])
         .arg(&temp))?;
     verify(&temp, duration, true)?;
-    fs::rename(temp, destination)?;
-    Ok(())
+    publish(temp, destination)
 }
 
 #[derive(clap::Args)]
@@ -419,7 +471,7 @@ impl Render {
         for (job, target, duration, audio) in jobs {
             println!("Prüfe {}", job.display());
             run(hyperframes(&job)?.arg("check")).context("HyperFrames check fehlgeschlagen")?;
-            render(&job, &target, duration, audio)?;
+            render(&job, &target, duration, audio, |_| Ok(()))?;
             println!("{} ist fertig und geprüft.", target.display());
         }
         Ok(())

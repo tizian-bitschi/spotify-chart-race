@@ -74,7 +74,22 @@ fn silent_legacy_song() {
             .contains("<audio")
     );
     assert!(!master.join("assets/mix.wav").exists());
-    assert!(!root.join("out/2024.mp4").exists());
+    assert_no_movies(&root.join("out"));
+}
+fn assert_no_movies(dir: &Path) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            assert_no_movies(&path);
+        } else {
+            assert!(
+                !path
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("mp4")),
+                "{path:?}"
+            );
+        }
+    }
 }
 fn tone(root: &Path, key: &str, duration: f64) {
     assert!(
@@ -107,6 +122,15 @@ fn january_starts_on_frame_52() {
     let root = tmp.path();
     tone(root, KEY, 4.);
     ok(export(root, &charts("2023-12-28", 8), "out", &[]));
+    let report = fs::read_to_string(root.join("out/Fortschritt.txt")).unwrap();
+    for year in ["2023", "2024"] {
+        let prefix = format!("{year} · ");
+        let percentages: Vec<_> = report
+            .lines()
+            .filter_map(|line| line.split_once(&prefix).map(|(_, pct)| pct))
+            .collect();
+        assert_eq!(percentages, ["0 %", "10 %", "24 %", "90 %", "100 %"]);
+    }
     assert!(
         (scene(&root.join("out/build/2024"))["offset_seconds"]
             .as_f64()
@@ -335,5 +359,42 @@ fn missing_and_short_recordings_require_permission() {
             2 * rate
         };
         assert!(samples[gap..].iter().all(|v| *v == 0));
+    }
+}
+
+#[test]
+fn concurrent_output_survives_render_and_mux() {
+    for target in [
+        "full.mp4",
+        "out/build/video2024.mp4",
+        "out/2024.mp4",
+        "out/Chart-Race-2024-2024.mp4",
+    ] {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let destination = root.join(target);
+        let mut cmd = cli(root);
+        cmd.env("TEST_CONCURRENT_OUTPUT", &destination);
+        if target == "full.mp4" {
+            fs::create_dir(root.join("full")).unwrap();
+            fs::write(
+                root.join("full/index.html"),
+                r#"<div data-duration="1"></div>"#,
+            )
+            .unwrap();
+            fs::write(root.join("full/cues.csv"), "status\nready\n").unwrap();
+            cmd.args(["render", "."]);
+        } else {
+            tone(root, KEY, 4.);
+            fs::write(
+                root.join("charts.json"),
+                charts("2024-01-01", 1).to_string(),
+            )
+            .unwrap();
+            cmd.args(["export", "charts.json", "--media", ".", "--out", "out"]);
+        }
+        let result = cmd.output().unwrap();
+        assert!(fs::read(&destination).unwrap() == b"other job", "{target}");
+        error(result, "existiert bereits");
     }
 }

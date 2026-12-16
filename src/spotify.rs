@@ -1,3 +1,4 @@
+use crate::media::valid_key;
 use anyhow::{Context, Result, bail, ensure};
 use clap::Args;
 use reqwest::{Url, blocking::Client};
@@ -26,13 +27,6 @@ fn valid_ids(ids: &[Value]) -> impl Iterator<Item = &String> {
         Value::String(id) if valid_id(id) => Some(id),
         _ => None,
     })
-}
-
-fn valid_key(key: &str) -> bool {
-    key.len() == 16
-        && key
-            .bytes()
-            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
 impl Spotify {
