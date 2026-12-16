@@ -8,11 +8,13 @@ from unittest.mock import patch
 import export
 
 
-def run_export(folder, out):
+def run_export(folder, out, *options, forbid_render=False):
     popen = subprocess.Popen
 
     def render(cmd, **kwargs):
         if cmd[0] == "hyperframes":
+            if forbid_render:
+                raise AssertionError('Unexpected HyperFrames render')
             html = (kwargs["cwd"] / "index.html").read_text("utf8")
             duration = float(re.search(r'data-duration="([^"]+)"', html)[1])
             frames = round(duration * 30)
@@ -27,7 +29,7 @@ def run_export(folder, out):
 
     args = [
         "export.py", str(folder / "charts.json"),
-        "--media", str(folder), "--out", str(out),
+        "--media", str(folder), "--out", str(out), *options,
     ]
     with (
         patch.object(sys, "argv", args),
