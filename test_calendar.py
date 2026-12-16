@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import unittest
 
-from browser_fixture import BrowserTestCase, wiedergabe
+from browser_fixture import BrowserTestCase, build_charts, wiedergabe
 from export_fixture import run_export
 
 
@@ -31,7 +31,7 @@ class CalendarTests(BrowserTestCase):
         """)
         for title, options in [("All-Time-Artists", []), ("All-Time-Artists-Lines", ["--lines"])]:
             with self.subTest(title=title):
-                self.build_charts([
+                build_charts(self.folder, [
                     wiedergabe("2023-01-01", "A", 2),
                     wiedergabe("2023-01-04", "B", 3),
                 ], *options, "--seconds-per-day", "0.1")
@@ -42,7 +42,7 @@ class CalendarTests(BrowserTestCase):
                     self.assertEqual(self.page.evaluate("window.leader"), leader)
 
     def test_calendar_and_table_after_listening_gap(self):
-        self.build_charts([
+        build_charts(self.folder, [
             wiedergabe("2023-11-29", "A", 2),
             wiedergabe("2023-12-31", "B", 3),
             wiedergabe("2023-12-31", "A", 1),
@@ -75,7 +75,7 @@ class CalendarTests(BrowserTestCase):
             "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=4",
             self.folder / "aaaaaaaaaaaaaaaaaaaaaa.wav",
         ], check=True)
-        self.build_charts([
+        build_charts(self.folder, [
             wiedergabe("2023-12-27", "A", 2, track_id="a" * 22),
             wiedergabe("2024-01-05", "A", 1, track_id="a" * 22),
         ], "--window", "30", "--seconds-per-day", "0.1")

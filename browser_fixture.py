@@ -16,6 +16,16 @@ def wiedergabe(date, artist, minutes, song="Song", track_id=None):
                 master_metadata_track_name=song, ms_played=minutes * 60000)
 
 
+def build_charts(folder, records, *options, script="artists.py"):
+    source = folder / "history.zip"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("Streaming_History_Audio.json", json.dumps(records))
+    subprocess.run([
+        sys.executable, Path(__file__).with_name(script), source,
+        "--out", folder, "--media", folder, *options,
+    ], check=True, stdout=subprocess.DEVNULL)
+
+
 @unittest.skipUnless(importlib.util.find_spec("playwright"), "Install playwright for browser tests")
 class BrowserTestCase(unittest.TestCase):
     def setUp(self):
@@ -30,12 +40,3 @@ class BrowserTestCase(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
-
-    def build_charts(self, records, *options):
-        source = self.folder / "history.zip"
-        with zipfile.ZipFile(source, "w") as archive:
-            archive.writestr("Streaming_History_Audio.json", json.dumps(records))
-        subprocess.run([
-            sys.executable, Path(__file__).with_name("artists.py"), source,
-            "--out", self.folder, "--media", self.folder, *options,
-        ], check=True)

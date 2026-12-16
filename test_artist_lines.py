@@ -1,13 +1,13 @@
 """Read the actual line endpoints and labels in the generated Chrome viewer."""
 
-from browser_fixture import BrowserTestCase, wiedergabe
+from browser_fixture import BrowserTestCase, build_charts, wiedergabe
 
 
 class ArtistLinesTests(BrowserTestCase):
     def viewer(self, wiedergaben):
         records = [wiedergabe(f"2023-01-{day:02}", name, minutes)
                    for day, name, minutes in wiedergaben]
-        self.build_charts(records, "--lines", "--seconds-per-day", "1")
+        build_charts(self.folder, records, "--lines", "--seconds-per-day", "1")
         self.page.add_init_script("""
             const ctx = CanvasRenderingContext2D.prototype;
             const paint = ctx.fillText, arc = ctx.arc;

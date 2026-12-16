@@ -7,9 +7,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
-import zipfile
 
-from browser_fixture import wiedergabe
+from browser_fixture import build_charts, wiedergabe
 
 
 def render(folder):
@@ -20,17 +19,11 @@ def render(folder):
         wiedergabe("2024-01-01", "GREEN", 3),
         wiedergabe("2024-01-06", "Artist", 1, track_id="A" * 22),
     ]
-    history = folder / "history.zip"
-    with zipfile.ZipFile(history, "w") as archive:
-        archive.writestr("Streaming_History_Audio.json", json.dumps(events))
     subprocess.run([
         "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
         "aevalsrc=0.1*sin(2*PI*(220*t+20*t*t)):d=14", folder / ("A" * 22 + ".wav"),
     ], check=True)
-    subprocess.run([
-        sys.executable, Path(__file__).with_name("artists.py"), history,
-        "--out", folder, "--media", folder, "--window", "30", "--seconds-per-day", "1",
-    ], check=True)
+    build_charts(folder, events, "--window", "30", "--seconds-per-day", "1")
     charts = folder / "charts.json"
     data = json.loads(charts.read_text("utf8"))
     del data["artist_mode"], data["ranking"]

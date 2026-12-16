@@ -1,12 +1,11 @@
 import csv
-import json
 import subprocess
-import sys
 import tempfile
 import unittest
 import wave
-import zipfile
 from pathlib import Path
+
+from browser_fixture import build_charts, wiedergabe
 
 
 class MusicCueTests(unittest.TestCase):
@@ -15,18 +14,9 @@ class MusicCueTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         events = [
-            dict(
-                ts=f"2024-01-{day:02d}T12:00:00Z",
-                master_metadata_album_artist_name="Artist",
-                master_metadata_track_name="Song",
-                spotify_track_uri="spotify:track:" + (track_id or "invalid"),
-                ms_played=60000,
-            )
+            wiedergabe(f"2024-01-{day:02d}", "Artist", 1, track_id=track_id or "invalid")
             for day in range(1, 13)
         ]
-        history = root / "history.zip"
-        with zipfile.ZipFile(history, "w") as archive:
-            archive.writestr("Streaming_History_Audio.json", json.dumps(events))
         key = "1d3a891bbf5cf055"
         subprocess.run(
             [
@@ -41,20 +31,7 @@ class MusicCueTests(unittest.TestCase):
             ],
             check=True,
         )
-        subprocess.run(
-            [
-                sys.executable,
-                Path(__file__).with_name(script),
-                history,
-                "--out",
-                root,
-                "--media",
-                root,
-                *options,
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
+        build_charts(root, events, *options, script=script)
         film = root / project
         with (film / "cues.csv").open(encoding="utf-8-sig", newline="") as stream:
             cues = list(csv.DictReader(stream, delimiter=";"))

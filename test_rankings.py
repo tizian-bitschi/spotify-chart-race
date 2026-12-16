@@ -1,6 +1,6 @@
 """Check the generated Artist rankings in local Chrome."""
 
-from browser_fixture import BrowserTestCase, wiedergabe
+from browser_fixture import BrowserTestCase, build_charts, wiedergabe
 
 
 class RankingTests(BrowserTestCase):
@@ -18,7 +18,7 @@ class RankingTests(BrowserTestCase):
                 wiedergabe("2023-12-31", name, 1, "B"),
             ])
         for args in (["--window", "30"], [], ["--lines"]):
-            self.build_charts(records, *args)
+            build_charts(self.folder, records, *args)
 
     def test_search_keeps_ranks_and_follows_only_the_rolling_window(self):
         page = self.page
