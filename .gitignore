@@ -23,6 +23,7 @@
 !/GLOSSARY.md
 !/docs/
 /docs/*
+!/docs/funktionen.md
 !/docs/agents/
 /docs/agents/*
 !/docs/agents/issue-tracker.md

@@ -1,5 +1,7 @@
 # Spotify Chart Race
 
+[Fachlicher Zweck und Funktionen](docs/funktionen.md) · [Glossar](GLOSSARY.md)
+
 Das Tool erstellt aus einer ZIP mit dem erweiterten Spotify-Hörverlauf lokale HyperFrames-Projekte. Kein API-Schlüssel, keine KI, keine automatische Übermittlung der Hörhistorie. Die erzeugten Projekte und CSV-Dateien enthalten persönliche Charts. Teile nur das Tool, wenn die Daten privat bleiben sollen.
 
 ## Installation
