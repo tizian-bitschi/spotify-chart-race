@@ -10,13 +10,7 @@ from urllib.error import HTTPError
 
 import artist_photos
 import spotify_import
-
-
-def embed(**entity):
-    payload = {"props": {"pageProps": {"state": {"data": {"entity": entity}}}}}
-    return io.BytesIO(
-        f'<script id="__NEXT_DATA__">{json.dumps(payload)}</script>'.encode()
-    )
+from spotify_fixture import embed
 
 
 def artist_manifest(count):

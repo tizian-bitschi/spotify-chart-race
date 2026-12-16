@@ -32,18 +32,14 @@ def main():
     factor = 7 if data.get("days_per_sample") == 1 else 1
     ws = data["weeks"][args.start * factor :][: args.weeks * factor or None]
     tracks = data["tracks"]
-    winners = dict.fromkeys(w["rows"][0]["k"] for w in ws if w["rows"])
-    keys = dict.fromkeys([*winners, *[r["k"] for w in ws for r in w["rows"]]])
+    leaders = dict.fromkeys(w["rows"][0]["k"] for w in ws if w["rows"])
+    keys = dict.fromkeys([*leaders, *[r["k"] for w in ws for r in w["rows"]]])
 
-    def fetch(k, audio, *, local_only=False):
-        t = tracks[k]
-        if not re.fullmatch("[A-Za-z0-9]{16,22}", k):
-            raise ValueError("Invalid key")
-        lookup = local_media.recording if audio else local_media.picture
-        existing = lookup(dest, k, t)
-        if existing or local_only:
-            return existing
-        for tid in local_media.track_ids(t):
+    if any(not re.fullmatch("[a-f0-9]{16}", k) for k in keys):
+        raise ValueError("Invalid key")
+
+    def download(k, *, audio):
+        for tid in local_media.track_ids(tracks[k]):
             try:
                 time.sleep(0.65)
                 buf, ext = (preview(tid), ".mp3") if audio else cover("track", tid)
@@ -60,7 +56,10 @@ def main():
         if audio:
             print("Missing", k, "audio")
 
-    audio = {k: fetch(k, True) for k in winners}
+    audio = {
+        k: local_media.recording(dest, k, tracks[k]) or download(k, audio=True)
+        for k in leaders
+    }
     hits = sum(bool(x) for x in audio.values())
     offsets = dest / "offsets.json"
     starts = json.loads(offsets.read_text("utf-8-sig")) if offsets.exists() else {}
@@ -105,21 +104,19 @@ def main():
         if len(energy) >= size + 4:
             starts[k] = max(range(2, len(energy) - size - 1), key=quality) / 4
     offsets.write_text(json.dumps(starts, indent=2), "utf8")
-    print("Audio", hits, "/", len(winners), flush=True)
+    print("Audio", hits, "/", len(leaders), flush=True)
     albums: dict[tuple[str, ...], list[str]] = {}
     for k in keys:
-        if not re.fullmatch("[a-f0-9]{16}", k):
-            raise ValueError("Invalid key")
         t = tracks[k]
         album = (t["artist"], t["album"]) if t.get("album") else (k,)
         albums.setdefault(album, []).append(k)
 
     count = covered = 0
     for songs in albums.values():
-        existing = {k: fetch(k, False, local_only=True) for k in songs}
+        existing = {k: local_media.picture(dest, k, tracks[k]) for k in songs}
         source = next(filter(None, existing.values()), None)
         if not source:
-            source = next(filter(None, (fetch(k, False) for k in songs)), None)
+            source = next(filter(None, (download(k, audio=False) for k in songs)), None)
         if not source:
             for k in songs:
                 print("Missing", k, "cover")

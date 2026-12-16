@@ -44,3 +44,4 @@
 !/test_calendar.py
 !/export_fixture.py
 !/browser_fixture.py
+!/spotify_fixture.py

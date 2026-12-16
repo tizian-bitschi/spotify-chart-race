@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import spotify_import
+from spotify_fixture import embed
 
 
 FIRST, SECOND, THIRD = ("1" * 16, "2" * 16, "3" * 16)
@@ -21,11 +22,9 @@ def song(track_id=None, artist="A", album="Album"):
 def response(url, timeout):
     if url == "https://i.scdn.co/image/test":
         return io.BytesIO(IMAGE)
-    entity = {}
     if url.endswith("/" + TRACK):
-        entity = {"visualIdentity": {"image": [{"url": "https://i.scdn.co/image/test"}]}}
-    data = {"props": {"pageProps": {"state": {"data": {"entity": entity}}}}}
-    return io.BytesIO(f'<script id="__NEXT_DATA__">{json.dumps(data)}</script>'.encode())
+        return embed(visualIdentity={"image": [{"url": "https://i.scdn.co/image/test"}]})
+    return embed()
 
 
 def run_import(folder, songs, request=response):
@@ -33,9 +32,9 @@ def run_import(folder, songs, request=response):
     rows = [{"k": key} for key in songs]
     charts.write_text(json.dumps({"tracks": songs, "weeks": [{"rows": rows}]}))
     # A local recording with a manual start keeps this test focused on covers.
-    winner = next(iter(songs))
-    (folder / f"{winner}.mp3").touch()
-    (folder / "offsets.json").write_text(json.dumps({winner: 2}))
+    leader = next(iter(songs))
+    (folder / f"{leader}.mp3").touch()
+    (folder / "offsets.json").write_text(json.dumps({leader: 2}))
     args = ["spotify_import.py", str(charts), "--media", str(folder)]
     with patch.object(sys, "argv", args), patch("time.sleep"), patch(
         "spotify_cover.urlopen", side_effect=request
