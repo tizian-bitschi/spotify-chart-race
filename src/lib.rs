@@ -1,5 +1,6 @@
 pub mod artists;
 pub mod audio;
+pub mod export;
 pub mod history;
 pub mod media;
 pub mod output;

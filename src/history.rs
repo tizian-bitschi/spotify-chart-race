@@ -180,12 +180,14 @@ fn play_date(record: &Value, zone: Tz) -> Result<NaiveDate> {
     Ok(synced.with_timezone(&zone).date_naive())
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, serde::Deserialize)]
 pub struct Song {
     pub title: String,
     pub artist: String,
+    #[serde(default)]
     pub album: String,
     pub ids: Vec<String>,
+    #[serde(default)]
     pub spotify_url: String,
 }
 
