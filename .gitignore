@@ -10,6 +10,7 @@
 !/spotify_import.py
 !/test_album_covers.py
 !/spotify_preview.py
+!/test_import_stop.py
 !/render.ps1
 !/scene.html
 !/index.html
