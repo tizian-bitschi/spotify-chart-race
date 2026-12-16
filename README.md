@@ -130,3 +130,17 @@ python race.py "D:\Daten\my_spotify_data.zip" --out mein-lauf --media mein-lauf/
 Das Diagramm interpoliert zwischen Tagesständen. Die Musik folgt der täglichen Nummer eins. Bei drei Sekunden pro Woche kann der Titel alle 0,429 Sekunden wechseln. Die genauen Tageswerte stehen in charts.json. Das Feld date in cues.csv bezeichnet den ersten gewerteten Tag des jeweiligen Abschnitts.
 
 Die Zeitachse läuft im 30-Tage-Modus mit 20 Pixeln pro Tag. Der feste Pfeil markiert den aktuellen Zeitpunkt. Die hervorgehobene Zahl zeigt den aktuellen Kalendertag. Der Streifen umfasst diesen Tag und die 29 Vortage. Die Monatsgrenzen und die Jahreszahl folgen dem Kalender, auch während Hörpausen.
+
+## Tests
+
+Die Tests verwenden künstliche Hörverläufe und lokale Medien in temporären Ordnern. Starte sie im Projektordner mit `python -m unittest discover -v`. Für die optionalen Browsertests brauchst du Google Chrome und das Python-Paket Playwright (`python -m pip install playwright`). Ohne Playwright überspringt die Testsuite diese Tests.
+
+Der separate MP4-Test nutzt die installierte HyperFrames-CLI und Tesseract OCR mit englischen Sprachdaten. Prüfe mit `tesseract --list-langs`, dass `eng` verfügbar ist. Führe für alle Tests inklusive Browser und echtem Export nach der Installation Folgendes in PowerShell aus.
+
+```powershell
+$env:PYTHONUTF8 = "1"
+python -m unittest discover -v
+python -m unittest -v mp4_check
+```
+
+Der MP4-Test erzeugt aus älteren Artist-Daten ohne Modusangabe einen zwölfsekündigen Gesamtfilm und zwei Jahresfilme mit je sechs Sekunden. Er prüft Auflösung, Bildrate und Dauer. Am Schnitt liest er den 31. Dezember 2023 und den 1. Januar 2024 aus den Bildern. In der Mitte beider Tage prüft er, dass Artist führt und BLUE und GREEN die Plätze tauschen. Ein ansteigender Testton läuft über Sekunde 6 hinweg und beginnt laut Musikeinsaetze.csv bei Sekunde 10 erneut. Der Test misst die Frequenzen in allen drei Filmen und löscht anschließend den temporären Ordner.

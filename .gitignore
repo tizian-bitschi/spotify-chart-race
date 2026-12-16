@@ -45,3 +45,4 @@
 !/export_fixture.py
 !/browser_fixture.py
 !/spotify_fixture.py
+!/mp4_check.py
