@@ -3,6 +3,10 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{fs, ops::Range, path::Path};
 
+pub(crate) fn duration(step: f64, days: usize) -> Result<f64> {
+    Ok(format!("{:.8}", step * days as f64).parse()?)
+}
+
 pub(crate) fn write(
     folder: &Path,
     title: &str,
@@ -73,7 +77,11 @@ pub fn race(
                 if let Some(name) = picture(media, key, &track)? {
                     let ext = Path::new(&name).extension().unwrap().to_str().unwrap();
                     let dst = format!("{key}.{ext}");
-                    fs::copy(media.join(name), assets.join(&dst))?;
+                    let source = media.join(name);
+                    let destination = assets.join(&dst);
+                    if source != destination {
+                        fs::copy(source, destination)?;
+                    }
                     track.insert("cover".into(), json!(format!("assets/{dst}")));
                 }
                 tracks.insert(key.to_owned(), Value::Object(track));

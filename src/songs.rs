@@ -185,7 +185,7 @@ impl Songs {
                 let range = first..first + len;
                 let folder = self.out.join(name);
                 let audio = mix.write(&folder, &days[range.clone()], prior)?;
-                let duration = format!("{:.8}", mix.step * len as f64).parse()?;
+                let duration = crate::project::duration(mix.step, len)?;
                 crate::project::race(&folder, &media, &data, range, duration, 0., audio)
             };
             if matches!(self.mode.as_str(), "preview" | "all") {

@@ -193,6 +193,9 @@ fn cumulative(history: &History, out: &Path, media: &Path, step: f64, lines: boo
         })
         .collect();
     let audio = mix.write(&out.join("film"), &clips, 0)?;
+    if !audio {
+        println!("No local audio. Rendering without sound.");
+    }
     let duration = clips.len() as f64 * step;
     let mut data = json!({"window":null,"names":names,"days":days,"date":start,"step":step,"cues":cues,"duration":format!("{duration:.6}").parse::<f64>()?});
     if lines {
@@ -468,6 +471,10 @@ fn rolling(
     let mut manifest = BTreeMap::new();
     let mut tracks = BTreeMap::new();
     let mut photos = BTreeMap::new();
+    let assets = out.join("film/assets");
+    if !prepare {
+        fs::create_dir_all(&assets)?;
+    }
     for (name, key) in visible {
         let ids: Vec<_> = profiles[name].iter().copied().collect();
         let mut extension = String::new();
@@ -484,6 +491,7 @@ fn rolling(
                 .and_then(|s| s.to_str())
                 .context("Missing portrait extension")?;
             extension = format!(".{ext}");
+            fs::write(assets.join(format!("{key}{extension}")), &bytes)?;
             let mime = if ext == "jpg" { "jpeg" } else { ext };
             photos.insert(
                 key.clone(),
@@ -509,18 +517,13 @@ fn rolling(
         half_seconds: None,
     }
     .write(&out.join("film"), &clips, 0)?;
-    let mut charts = json!({"window_days":30,"days_per_sample":1,"ranking":"minutes","weeks":weeks,"tracks":tracks,"step":step,"artist_mode":true});
+    let charts = json!({"window_days":30,"days_per_sample":1,"ranking":"minutes","weeks":weeks,"tracks":tracks,"step":step,"artist_mode":true});
     write_json(out.join("charts.json"), &charts)?;
     view::window(out, &charts, &changes, &photos)?;
-    // Source portraits can still be named after a Spotify ID. Only re-exports
-    // use the fixed artist-key filenames saved in film/assets.
-    for track in charts["tracks"].as_object_mut().unwrap().values_mut() {
-        track.as_object_mut().unwrap().remove("film_portrait_ext");
-    }
-    let duration = format!("{:.8}", step * clips.len() as f64).parse()?;
+    let duration = crate::project::duration(step, clips.len())?;
     crate::project::race(
         &out.join("film"),
-        portraits,
+        &assets,
         &charts,
         0..clips.len(),
         duration,

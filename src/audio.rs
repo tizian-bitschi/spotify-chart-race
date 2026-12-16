@@ -148,6 +148,8 @@ impl Mix<'_> {
         let frame = |seconds: f64| (seconds * RATE as f64).round_ties_even() as usize;
         let at = |i: usize| frame(i as f64 * self.step);
         let half = frame(self.half_seconds.unwrap_or((self.step * 0.41).min(0.27)));
+        let mut missing = std::collections::BTreeSet::new();
+        let mut clips = 0;
         let mut writer = None;
         let mut pending = Clip::default();
         let mut i = 0;
@@ -191,6 +193,12 @@ impl Mix<'_> {
             } else {
                 "ready"
             };
+            if matches!(status, "short" | "missing") {
+                missing.insert(key);
+            }
+            if !body.is_empty() {
+                clips += 1;
+            }
             if writer.is_none() && !body.is_empty() {
                 ensure!(
                     at(days.len()) <= (u32::MAX as usize - 44) / 4,
@@ -238,12 +246,15 @@ impl Mix<'_> {
             fade(&mut pending.body, false);
             pending.write(&mut wav)?;
             wav.finalize()?;
-            Ok(true)
-        } else {
-            if path.is_file() {
-                fs::remove_file(path)?;
-            }
-            Ok(false)
+        } else if path.is_file() {
+            fs::remove_file(path)?;
         }
+        println!(
+            "{} {} s | {} missing/short tracks | {clips} audio clips",
+            folder.display(),
+            crate::project::duration(self.step, days.len())?,
+            missing.len()
+        );
+        Ok(clips > 0)
     }
 }

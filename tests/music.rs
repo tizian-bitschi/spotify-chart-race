@@ -11,7 +11,7 @@ fn run(dir: &Path, history: Vec<Value>) -> String {
     fs::read_to_string(dir.join("race-build/full/cues.csv")).unwrap()
 }
 
-fn run_mode(dir: &Path, history: Vec<Value>, mode: &str) {
+fn run_mode(dir: &Path, history: Vec<Value>, mode: &str) -> String {
     common::write_history(dir.join("input.zip"), &Value::Array(history));
     let result = Command::new(env!("CARGO_BIN_EXE_chart-race"))
         .current_dir(dir)
@@ -34,6 +34,7 @@ fn run_mode(dir: &Path, history: Vec<Value>, mode: &str) {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
+    String::from_utf8(result.stdout).unwrap()
 }
 
 const WAV: &str = "race-build/full/assets/mix.wav";
@@ -417,4 +418,34 @@ fn overall_rotates_available_songs_starting_with_a_known_one() {
     pitch(&audio, 1, 300);
     pitch(&audio, 7, 760);
     pitch(&audio, 12, 320);
+}
+
+#[test]
+fn report_each_project_and_warn_about_silent_overall() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    tone(&dir.join(format!("{KEY}.wav")), 220, 1);
+    let summary = run_mode(
+        dir,
+        vec![wiedergabe(1, "Song"), wiedergabe(3, "Second")],
+        "all",
+    );
+    for name in ["full", "preview", "2024"] {
+        assert!(
+            summary.lines().any(|line| line.contains(name)
+                && line.contains("2 missing/short tracks | 1 audio clips")),
+            "{summary}"
+        );
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_chart-race"))
+        .current_dir(dir)
+        .args(["artists", "input.zip"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .contains("No local audio. Rendering without sound.")
+    );
 }
