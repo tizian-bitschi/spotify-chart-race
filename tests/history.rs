@@ -205,6 +205,17 @@ fn invalid_inputs_explain_failure_without_printing_history() {
         let mixed = archive(&[(AUDIO, json!([wiedergabe(60000), invalid]).to_string())]);
         fails(&mixed, &["--json"], "Invalid audio history record");
     }
+    for (field, value) in [
+        ("master_metadata_track_name", json!(42)),
+        ("master_metadata_album_artist_name", json!(42)),
+        ("master_metadata_album_album_name", json!(["album"])),
+        ("spotify_track_uri", json!(42)),
+    ] {
+        let mut invalid = wiedergabe(60000);
+        invalid[field] = value;
+        let mixed = archive(&[(AUDIO, json!([wiedergabe(60000), invalid]).to_string())]);
+        fails(&mixed, &["--json"], field);
+    }
     let mut bad = wiedergabe(60000);
     bad["ts"] = json!("bad");
     fails(

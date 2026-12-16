@@ -72,12 +72,8 @@ pub fn read_history(path: &Path, options: &Options) -> Result<History> {
                 record.is_object(),
                 "Invalid audio history record: expected an object"
             );
-            let artist = record["master_metadata_album_artist_name"]
-                .as_str()
-                .unwrap_or_default();
-            let title = record["master_metadata_track_name"]
-                .as_str()
-                .unwrap_or_default();
+            let artist = metadata_text(&record, "master_metadata_album_artist_name")?;
+            let title = metadata_text(&record, "master_metadata_track_name")?;
             if artist.is_empty() || title.is_empty() {
                 continue;
             }
@@ -94,7 +90,10 @@ pub fn read_history(path: &Path, options: &Options) -> Result<History> {
                     title: title.to_owned(),
                     ..Default::default()
                 })
-                .add(&record);
+                .add(
+                    metadata_text(&record, "master_metadata_album_album_name")?,
+                    metadata_text(&record, "spotify_track_uri")?,
+                );
             let score = history.days.entry(day).or_default().entry(key).or_default();
             score.plays += 1;
             score.ms = score
@@ -112,6 +111,14 @@ pub fn read_history(path: &Path, options: &Options) -> Result<History> {
         .map(|(key, counts)| (key, counts.finish()))
         .collect();
     Ok(history)
+}
+
+fn metadata_text<'a>(record: &'a Value, field: &str) -> Result<&'a str> {
+    match &record[field] {
+        Value::Null => Ok(""),
+        Value::String(value) => Ok(value),
+        _ => anyhow::bail!("Invalid audio history record: expected text in {field}"),
+    }
 }
 
 fn qualifying_duration(record: &Value, options: &Options) -> Result<Option<u64>> {
@@ -180,14 +187,9 @@ struct SongCounts {
 }
 
 impl SongCounts {
-    fn add(&mut self, record: &Value) {
-        let album = record["master_metadata_album_album_name"]
-            .as_str()
-            .unwrap_or_default();
+    fn add(&mut self, album: &str, uri: &str) {
         *self.albums.entry(album.to_owned()).or_default() += 1;
-        if let Some(id) = record["spotify_track_uri"]
-            .as_str()
-            .and_then(|uri| uri.strip_prefix("spotify:track:"))
+        if let Some(id) = uri.strip_prefix("spotify:track:")
             && id.len() == 22
             && id.bytes().all(|c| c.is_ascii_alphanumeric())
         {
