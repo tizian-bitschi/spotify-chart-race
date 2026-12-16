@@ -98,7 +98,7 @@ function show(){
 function stop(){playing=false;cancelAnimationFrame(frame);$('play').textContent='Abspielen'}
 function tick(now){
  if(!playing)return;
- t=Math.min(chartData.duration,t+(now-previous)/1000*Number($('speed').value));previous=now;show();
+ t=Math.min(chartData.duration,t+Math.max(0,now-previous)/1000*Number($('speed').value));previous=Math.max(previous,now);show();
  if(t>=chartData.duration)stop();else frame=requestAnimationFrame(tick);
 }
 $('play').onclick=()=>{if(playing)return stop();if(t>=chartData.duration)t=0;playing=true;previous=performance.now();$('play').textContent='Pause';frame=requestAnimationFrame(tick)};

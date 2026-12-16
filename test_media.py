@@ -12,7 +12,7 @@ import wave
 
 import artist_photos
 import artists
-import export
+from export_fixture import run_export
 import race
 import spotify_import
 
@@ -121,21 +121,7 @@ class MediaSelection(unittest.TestCase):
         )
         (film / f"{key}.webp").write_bytes((portraits / f"{key}.webp").read_bytes())
         out = self.folder / "export"
-        args = [
-            "export.py",
-            str(charts / "charts.json"),
-            "--media",
-            str(self.folder),
-            "--out",
-            str(out),
-        ]
-        with (
-            patch.object(sys, "argv", args),
-            patch("shutil.which", return_value="hyperframes"),
-            patch("subprocess.Popen", side_effect=InterruptedError),
-        ):
-            with self.assertRaises(InterruptedError):
-                export.main()
+        run_export(charts, out, 1)
         self.assertEqual(
             (out / "build/2024/assets" / f"{key}.png").read_bytes(), expected
         )

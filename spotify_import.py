@@ -64,7 +64,7 @@ def main():
     hits = sum(bool(x) for x in audio.values())
     offsets = dest / "offsets.json"
     starts = json.loads(offsets.read_text("utf-8-sig")) if offsets.exists() else {}
-    lengths = {}
+    lengths: dict[str, float] = {}
     for first, end, key in race.spans(data["weeks"]):
         lengths[key] = max(lengths.get(key, 0), (end - first) * args.step / factor)
     # Choose a steady passage in each excerpt using quarter-second signal energy.

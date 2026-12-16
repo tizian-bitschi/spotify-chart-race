@@ -42,3 +42,5 @@
 !/docs/adr/*.md
 !/race.js
 !/test_calendar.py
+!/export_fixture.py
+!/browser_fixture.py
