@@ -3,9 +3,7 @@ use anyhow::Result;
 use indexmap::IndexSet;
 use std::{fs, path::Path};
 
-fn script_data(value: impl serde::Serialize) -> Result<String> {
-    Ok(serde_json::to_string(&value)?.replace('<', "\\u003c"))
-}
+use crate::output::script_data;
 
 pub(super) fn write(
     out: &Path,

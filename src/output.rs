@@ -32,8 +32,12 @@ impl Csv {
 }
 
 // Escape opening tags so the same JSON can be embedded in a script element.
+pub(crate) fn script_data(value: impl serde::Serialize) -> Result<String> {
+    Ok(serde_json::to_string(&value)?.replace('<', "\\u003c"))
+}
+
 pub(crate) fn write_json(path: impl AsRef<Path>, data: &impl serde::Serialize) -> Result<()> {
-    let json = serde_json::to_string(data)?.replace('<', "\\u003c");
+    let json = script_data(data)?;
     std::fs::write(path, json)?;
     Ok(())
 }

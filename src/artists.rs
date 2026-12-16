@@ -1,3 +1,5 @@
+mod view;
+
 use crate::history::{History, Options, Ranking, read_history};
 use crate::output::write_json;
 use anyhow::{Context, Result, ensure};
@@ -167,6 +169,7 @@ fn cumulative(history: &History, out: &Path, step: f64, lines: bool) -> Result<(
     fs::create_dir_all(out)?;
     write_json(out.join("standings.json"), &standings)?;
     write_json(out.join("artists.json"), &data)?;
+    view::overall(out, &data, &standings)?;
     write_csv(
         &out.join("Top-30.csv"),
         &standings[..LIMIT.min(standings.len())],

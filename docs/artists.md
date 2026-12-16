@@ -1,6 +1,6 @@
 # Gesamtwertung der Artists
 
-Der Unterbefehl ersetzt den Datenexport von artists.py für die Gesamtwertung. Die beiden Aufrufe legen getrennte Ausgaben für Balken und Linien an.
+Die beiden Aufrufe legen getrennte Ausgaben für Balken und Linien an.
 
 ```powershell
 chart-race artists history.zip
@@ -18,7 +18,9 @@ Jede gewertete Wiedergabe zählt mit ihrer gesamten Hördauer für den Albuminte
 
 `--zone` legt die Zeitzone fest (Standard `Europe/Berlin`). Wiederhole `--exclude-platform` für jede auszuschließende Plattform. `--seconds-per-day` akzeptiert 1/30 bis 1 Sekunde als Dezimalzahl (Standard `0.06`). Die Dauer enthält rund vier Sekunden für den Endstand.
 
-Der Datenexport läuft lokal mit der EXE und dem ZIP-Archiv. Er akzeptiert `--media` für den Referenzaufruf und erzeugt die Zeitangaben ohne Ton. HTML und Film sind eigene Migrationsschritte.
+Öffne für die Balken `artist-build/All-Time-Artists.html` und für die Linien `artist-lines/All-Time-Artists-Lines.html` im Browser. Beide Dateien enthalten die Daten und Skripte und funktionieren offline. Die Ansichten sind stumm.
+
+Mit dem Schieberegler wählst du den Tagesstand. Die Tabelle zeigt die ersten 30 Plätze des Endstands. Die Suche erfasst alle Artists im Endstand. Wähle in der Linienansicht einen Artist in der Tabelle, um seine Hördauer ab der ersten Wiedergabe zu verfolgen. „Zurücksetzen“ hebt die Auswahl auf.
 
 ## Artist-Top-10 für 30 Tage
 
