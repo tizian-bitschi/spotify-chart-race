@@ -19,3 +19,17 @@ Jede gewertete Wiedergabe zählt mit ihrer gesamten Hördauer für den Albuminte
 `--zone` legt die Zeitzone fest (Standard `Europe/Berlin`). Wiederhole `--exclude-platform` für jede auszuschließende Plattform. `--seconds-per-day` akzeptiert 1/30 bis 1 Sekunde als Dezimalzahl (Standard `0.06`). Die Dauer enthält rund vier Sekunden für den Endstand.
 
 Der Datenexport läuft lokal mit der EXE und dem ZIP-Archiv. Er akzeptiert `--media` für den Referenzaufruf und erzeugt die Zeitangaben ohne Ton. HTML und Film sind eigene Migrationsschritte.
+
+## Artist-Top-10 für 30 Tage
+
+```powershell
+chart-race artists history.zip --window 30 --out artist-window
+chart-race artists history.zip --window 30 --prepare --out artist-window
+```
+
+Der erste Aufruf wertet für jeden Kalendertag diesen Tag und die 29 Vortage aus. Alle Songs eines Artists zählen, auch außerhalb der Song-Top-10. Die Regeln für Gleichstände entsprechen der Gesamtwertung. Ein leerer Tagesstand beendet die Führungsphase. Das Wertungsfenster nutzt standardmäßig 3/7 Sekunden pro Tag. `--lines` gilt nur für die Gesamtwertung.
+
+* `charts.json` enthält die täglichen Top 10 in `weeks`. Der Artist-Schlüssel in `k` verweist auf `tracks`. Leere Tage haben eine leere Liste in `rows`.
+* `changes.json` enthält je Tag eine Liste der Artists mit neuen oder abgelaufenen Wiedergaben. Jede Zeile enthält Name, Hördauer in Millisekunden, Anzahl der Wiedergaben, Anzahl verschiedener Songs und den Sortierindex des Namens ab null. Null Millisekunden entfernen den Artist aus der Tabelle.
+* `standings.json` enthält alle Artists im letzten Wertungsfenster. `Top-10.csv` enthält die ersten zehn Plätze.
+* `profiles.json` ordnet den Artist-Schlüsseln der sichtbaren Artists Namen und Spotify-IDs ihrer Songs für die Porträtsuche zu. Mit `--prepare` schreibt das Programm nur diese Datei.

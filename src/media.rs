@@ -64,7 +64,7 @@ pub fn inspect<'a>(history: &'a History, media: &Path, portraits: &Path) -> Resu
         );
     }
     for (name, ids) in artist_profiles(history) {
-        let artist_key = format!("{:x}", Sha256::digest(name))[..16].to_owned();
+        let artist_key = artist_key(name);
         let portrait = find(portraits, &artist_key, ids, IMAGE);
         report
             .artists
@@ -73,7 +73,11 @@ pub fn inspect<'a>(history: &'a History, media: &Path, portraits: &Path) -> Resu
     Ok(report)
 }
 
-fn artist_profiles(history: &History) -> BTreeMap<&str, indexmap::IndexSet<&String>> {
+pub(crate) fn artist_key(name: &str) -> String {
+    format!("{:x}", Sha256::digest(name))[..16].to_owned()
+}
+
+pub(crate) fn artist_profiles(history: &History) -> BTreeMap<&str, indexmap::IndexSet<&String>> {
     let mut totals = BTreeMap::new();
     for day in history.days.values() {
         for (key, score) in day {

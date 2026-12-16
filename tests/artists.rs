@@ -134,3 +134,101 @@ fn rejects_overflow_across_songs_of_one_artist() {
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("Listening time overflow"));
 }
+
+#[test]
+fn window_matches_film_data_without_audio() {
+    let spec: Value = serde_json::from_str(include_str!("../reference/film.json")).unwrap();
+    let dir = run(
+        spec["history"].clone(),
+        &["--window", "30", "--seconds-per-day", "1"],
+    );
+    let files = &spec["files"];
+    for file in ["profiles.json", "changes.json"] {
+        assert_eq!(read(&dir, file), files[file]);
+    }
+    let mut expected = files["charts.json"].clone();
+    for day in expected["weeks"].as_array_mut().unwrap() {
+        day["rows"][0]["sub"] = json!("No audio preview");
+    }
+    assert_eq!(read(&dir, "charts.json"), expected);
+    assert_eq!(
+        fs::read_to_string(dir.path().join("Top-10.csv")).unwrap(),
+        files["Top-10.csv"]
+    );
+}
+
+#[test]
+fn prepare_writes_only_profiles() {
+    let spec: Value = serde_json::from_str(include_str!("../reference/film.json")).unwrap();
+    let dir = run(spec["history"].clone(), &["--window", "30", "--prepare"]);
+    assert_eq!(read(&dir, "profiles.json"), spec["files"]["profiles.json"]);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+}
+
+#[test]
+fn expiry_resets_changes_and_leaves_empty_days() {
+    let mut last = wiedergabe(1, "A", "x", 90000);
+    last["ts"] = json!("2024-03-02T12:00:00Z");
+    let dir = run(
+        json!([
+            wiedergabe(1, "A", "x", 60000),
+            wiedergabe(1, "A", "y", 60000),
+            wiedergabe(30, "B", "z", 65000),
+            last
+        ]),
+        &["--window", "30"],
+    );
+    let charts = read(&dir, "charts.json");
+    let weeks = &charts["weeks"];
+    assert_eq!(weeks[29]["rows"][0]["ms"], 120000);
+    assert_eq!(weeks[29]["rows"][1]["ms"], 65000);
+    assert_eq!(weeks[30]["rows"].as_array().unwrap().len(), 1);
+    assert_eq!(read(&dir, "changes.json")[30], json!([["A", 0, 0, 0, 0]]));
+    assert_eq!(weeks[59]["rows"], json!([]));
+    assert_eq!(weeks[60]["rows"], json!([]));
+    assert_eq!(read(&dir, "standings.json"), json!([["A", 90000, 1, 1]]));
+}
+
+#[test]
+fn promotes_lower_ranks_with_all_songs_intact() {
+    let mut records: Vec<_> = (0..30)
+        .map(|i| wiedergabe(1, &format!("A{i:02}"), "hit", 200000))
+        .collect();
+    records.extend([
+        wiedergabe(2, "B", "one", 60000),
+        wiedergabe(2, "B", "two", 70000),
+        wiedergabe(31, "B", "one", 40000),
+    ]);
+    let dir = run(json!(records), &["--window", "30"]);
+    let charts = read(&dir, "charts.json");
+    let weeks = &charts["weeks"];
+    assert_eq!(weeks[29]["rows"].as_array().unwrap().len(), 10);
+    assert_eq!(weeks[29]["rows"][9]["ms"], 200000);
+    assert_eq!(weeks[30]["rows"][0]["ms"], 170000);
+    assert_eq!(
+        read(&dir, "changes.json")[1],
+        json!([["B", 130000, 2, 2, 30]])
+    );
+    assert_eq!(read(&dir, "standings.json"), json!([["B", 170000, 3, 2]]));
+    assert_eq!(read(&dir, "profiles.json").as_object().unwrap().len(), 11);
+}
+
+#[test]
+fn full_window_standings_follow_duration_count_casefold_and_spelling() {
+    let mut records: Vec<_> = ["Beta", "alpha", "Alpha"]
+        .iter()
+        .map(|name| wiedergabe(1, name, "hit", 120000))
+        .collect();
+    records.extend([
+        wiedergabe(1, "Zulu", "hit", 135000),
+        wiedergabe(1, "Delta", "hit", 60000),
+        wiedergabe(1, "Delta", "hit", 60000),
+    ]);
+    records.extend((0..6).map(|i| wiedergabe(1, &format!("Z{i}"), "hit", 60000)));
+    let dir = run(json!(records), &["--window", "30"]);
+    let standings = read(&dir, "standings.json");
+    assert_eq!(standings[10], json!(["Z5", 60000, 1, 1]));
+    let csv = fs::read_to_string(dir.path().join("Top-10.csv")).unwrap();
+    assert_eq!(csv.lines().count(), 11);
+    assert!(csv.contains("1;Zulu;2,25;1;1\r\n2;Delta;2,00;2;1\r\n3;Alpha;2,00;1;1\r\n4;alpha;2,00;1;1\r\n5;Beta;2,00;1;1"));
+}

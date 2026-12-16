@@ -27,13 +27,21 @@ pub struct Command {
     zone: Tz,
     #[arg(long = "exclude-platform")]
     excluded_platforms: Vec<String>,
-    #[arg(long, default_value_t = 0.06)]
-    seconds_per_day: f64,
+    #[arg(long)]
+    seconds_per_day: Option<f64>,
+    /// Rank the trailing 30 calendar days instead of the full history.
+    #[arg(long,value_parser=["30"],conflicts_with="lines")]
+    window: Option<String>,
+    /// Write only profiles.json for the portrait search.
+    #[arg(long, requires = "window")]
+    prepare: bool,
 }
 
 impl Command {
     pub fn run(self) -> Result<()> {
-        let step = self.seconds_per_day;
+        let step =
+            self.seconds_per_day
+                .unwrap_or(if self.window.is_some() { 3. / 7. } else { 0.06 });
         ensure!(
             (1. / 30. ..=1.).contains(&step),
             "Use between 1/30 and 1 second per day."
@@ -47,6 +55,9 @@ impl Command {
                 cap_minutes: None,
             },
         )?;
+        if self.window.is_some() {
+            return rolling(&history, &self.out, step, self.prepare);
+        }
         cumulative(&history, &self.out, step, self.lines)
     }
 }
@@ -180,4 +191,122 @@ fn write_csv(path: &Path, standings: &[Standing]) -> Result<()> {
         ])?;
     }
     csv.finish()
+}
+
+#[derive(Default)]
+struct WindowTotal<'a> {
+    ms: u64,
+    plays: u64,
+    songs: BTreeMap<&'a str, u64>,
+}
+
+fn rolling(history: &History, out: &Path, step: f64, prepare: bool) -> Result<()> {
+    use crate::media::{artist_key, artist_profiles};
+    use chrono::{Datelike, Days};
+    let profiles = artist_profiles(history);
+    let mut names: Vec<_> = profiles.keys().copied().collect();
+    names.sort_by_cached_key(|name| (caseless::default_case_fold_str(name), *name));
+    let order: BTreeMap<_, _> = names
+        .into_iter()
+        .enumerate()
+        .map(|(i, name)| (name, i))
+        .collect();
+    let mut active = BTreeMap::<&str, WindowTotal>::new();
+    let mut visible = BTreeMap::new();
+    let mut weeks = Vec::new();
+    let mut changes = Vec::new();
+    let mut standings = Vec::new();
+    let start = *history.days.keys().next().unwrap();
+    let end = *history.days.keys().next_back().unwrap();
+    for date in start.iter_days().take_while(|d| *d <= end) {
+        let mut touched = BTreeSet::new();
+        for day in [date - Days::new(30), date] {
+            let Some(scores) = history.days.get(&day) else {
+                continue;
+            };
+            for (key, score) in scores {
+                let name = history.tracks[key].artist.as_str();
+                touched.insert(name);
+                let total = active.entry(name).or_default();
+                let song = total.songs.entry(key).or_default();
+                if day == date {
+                    total.ms = total
+                        .ms
+                        .checked_add(score.ms)
+                        .context("Listening time overflow")?;
+                    total.plays += score.plays;
+                    *song += score.ms;
+                } else {
+                    total.ms -= score.ms;
+                    total.plays -= score.plays;
+                    *song -= score.ms;
+                    if *song == 0 {
+                        total.songs.remove(key.as_str());
+                    }
+                }
+            }
+        }
+        let mut delta = Vec::new();
+        for name in touched {
+            let t = &active[name];
+            delta.push((name, t.ms, t.plays, t.songs.len(), order[name]));
+            if t.ms == 0 {
+                active.remove(name);
+            }
+        }
+        changes.push(delta);
+        standings.clear();
+        standings.extend(
+            active
+                .iter()
+                .map(|(&name, t)| (name, t.ms, t.plays, t.songs.len())),
+        );
+        standings.sort_unstable_by_key(|&(name, ms, n, _)| (Reverse(ms), Reverse(n), order[name]));
+        let mut rows = Vec::new();
+        for &(name, ms, n, count) in standings.iter().take(10) {
+            let k = visible.entry(name).or_insert_with(|| artist_key(name));
+            let sub = match (rows.len(), count) {
+                (0, _) => "No audio preview".to_owned(),
+                (_, 1) => "1 track".to_owned(),
+                _ => format!("{count} tracks"),
+            };
+            rows.push(json!({ "k": k,"ms":ms,"n":n,"sub":sub }));
+        }
+        weeks.push(json!({"date":date,"year":date.year(),"rows":rows}));
+    }
+    let mut manifest = BTreeMap::new();
+    let mut tracks = BTreeMap::new();
+    for (name, key) in visible {
+        let ids: Vec<_> = profiles[name].iter().collect();
+        manifest.insert(key.clone(), json!({"name":name,"ids":ids}));
+        tracks.insert(
+            key,
+            json!({"title":name,"artist":name,"isArtist":true,"ids":ids,"film_portrait_ext":""}),
+        );
+    }
+    fs::create_dir_all(out)?;
+    fs::write(
+        out.join("profiles.json"),
+        serde_json::to_string(&manifest)?.replace('<', "\\u003c"),
+    )?;
+    if prepare {
+        return Ok(());
+    }
+    let charts = json!({"window_days":30,"days_per_sample":1,"ranking":"minutes","weeks":weeks,"tracks":tracks,"step":step,"artist_mode":true});
+    fs::write(
+        out.join("charts.json"),
+        charts.to_string().replace('<', "\\u003c"),
+    )?;
+    fs::write(
+        out.join("changes.json"),
+        serde_json::to_string(&changes)?.replace('<', "\\u003c"),
+    )?;
+    fs::write(
+        out.join("standings.json"),
+        serde_json::to_string(&standings)?.replace('<', "\\u003c"),
+    )?;
+    write_csv(
+        &out.join("Top-10.csv"),
+        &standings[..10.min(standings.len())],
+    )
 }
