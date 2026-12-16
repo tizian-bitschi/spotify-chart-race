@@ -35,6 +35,9 @@ pub struct Command {
     /// Rank the trailing 30 calendar days instead of the full history.
     #[arg(long,value_parser=["30"],conflicts_with="lines")]
     window: Option<String>,
+    /// Portrait folder for the 30-day view (default: <out>/portraits).
+    #[arg(long)]
+    portraits: Option<PathBuf>,
     /// Write only profiles.json for the portrait search.
     #[arg(long, requires = "window")]
     prepare: bool,
@@ -59,7 +62,8 @@ impl Command {
             },
         )?;
         if self.window.is_some() {
-            return rolling(&history, &self.out, step, self.prepare);
+            let portraits = self.portraits.unwrap_or_else(|| self.out.join("portraits"));
+            return rolling(&history, &self.out, step, self.prepare, &portraits);
         }
         cumulative(&history, &self.out, step, self.lines)
     }
@@ -198,7 +202,13 @@ struct WindowTotal<'a> {
     songs: BTreeMap<&'a str, u64>,
 }
 
-fn rolling(history: &History, out: &Path, step: f64, prepare: bool) -> Result<()> {
+fn rolling(
+    history: &History,
+    out: &Path,
+    step: f64,
+    prepare: bool,
+    portraits: &Path,
+) -> Result<()> {
     use crate::media::{artist_key, artist_profiles};
     use chrono::{Datelike, Days};
     let profiles = artist_profiles(history);
@@ -274,12 +284,33 @@ fn rolling(history: &History, out: &Path, step: f64, prepare: bool) -> Result<()
     }
     let mut manifest = BTreeMap::new();
     let mut tracks = BTreeMap::new();
+    let mut photos = BTreeMap::new();
     for (name, key) in visible {
-        let ids: Vec<_> = profiles[name].iter().collect();
+        let ids: Vec<_> = profiles[name].iter().copied().collect();
+        let mut extension = String::new();
+        if !prepare
+            && let Some(file) =
+                crate::media::find(portraits, &key, ids.iter().copied(), crate::media::IMAGE)
+        {
+            use base64::{Engine, engine::general_purpose::STANDARD};
+            let path = portraits.join(file);
+            let bytes =
+                fs::read(&path).with_context(|| format!("Cannot read {}", path.display()))?;
+            let ext = path
+                .extension()
+                .and_then(|s| s.to_str())
+                .context("Missing portrait extension")?;
+            extension = format!(".{ext}");
+            let mime = if ext == "jpg" { "jpeg" } else { ext };
+            photos.insert(
+                key.clone(),
+                format!("data:image/{mime};base64,{}", STANDARD.encode(bytes)),
+            );
+        }
         manifest.insert(key.clone(), json!({"name":name,"ids":ids}));
         tracks.insert(
             key,
-            json!({"title":name,"artist":name,"isArtist":true,"ids":ids,"film_portrait_ext":""}),
+            json!({"title":name,"artist":name,"isArtist":true,"ids":ids,"film_portrait_ext":extension}),
         );
     }
     fs::create_dir_all(out)?;
@@ -289,10 +320,36 @@ fn rolling(history: &History, out: &Path, step: f64, prepare: bool) -> Result<()
     }
     let charts = json!({"window_days":30,"days_per_sample":1,"ranking":"minutes","weeks":weeks,"tracks":tracks,"step":step,"artist_mode":true});
     write_json(out.join("charts.json"), &charts)?;
+    write_window_view(out, &charts, &changes, &photos)?;
     write_json(out.join("changes.json"), &changes)?;
     write_json(out.join("standings.json"), &standings)?;
     write_csv(
         &out.join("Top-10.csv"),
         &standings[..10.min(standings.len())],
     )
+}
+
+fn write_window_view(
+    out: &Path,
+    charts: &serde_json::Value,
+    changes: impl serde::Serialize,
+    photos: &BTreeMap<String, String>,
+) -> Result<()> {
+    let script = format!(
+        r#"{}
+function artistChart(canvas,data){{return raceChart(canvas,data,photos)}}
+const photos={};
+const chartData={};
+chartData.days=chartData.weeks;
+chartData.date=chartData.days[0].date;
+chartData.duration=chartData.days.length*chartData.step;
+chartData.window=chartData.window_days;
+const changes={};
+const standings=[];"#,
+        include_str!("../race.js"),
+        view::script_data(photos)?,
+        view::script_data(charts)?,
+        view::script_data(changes)?,
+    );
+    view::write(out, "30-Day Artists", 10, &script)
 }

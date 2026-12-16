@@ -35,3 +35,11 @@ Der erste Aufruf wertet für jeden Kalendertag diesen Tag und die 29 Vortage aus
 * `changes.json` enthält je Tag eine Liste der Artists mit neuen oder abgelaufenen Wiedergaben. Jede Zeile enthält Name, Hördauer in Millisekunden, Anzahl der Wiedergaben, Anzahl verschiedener Songs und den Sortierindex des Namens ab null. Null Millisekunden entfernen den Artist aus der Tabelle.
 * `standings.json` enthält alle Artists im letzten Wertungsfenster. `Top-10.csv` enthält die ersten zehn Plätze.
 * `profiles.json` ordnet den Artist-Schlüsseln der sichtbaren Artists Namen und Spotify-IDs ihrer Songs für die Porträtsuche zu. Mit `--prepare` schreibt das Programm nur diese Datei.
+
+### Tagesstand im Browser ansehen
+
+Öffne nach dem ersten Aufruf `artist-window/30-Day-Artists.html`. Die Ansicht startet beim Endstand. Ziehe den Regler auf einen früheren Tag oder starte die Wiedergabe mit „Abspielen“. Der Kalender markiert den gewählten Tag. Über der Tabelle steht das Wertungsfenster. Die Suche findet auch Artists ab Platz 11 und zeigt ihren Platz im Tagesstand. In einer Hörpause bleibt die Tabelle leer, sobald die letzte Wiedergabe aus dem Wertungsfenster fällt.
+
+Ohne Porträt zeigt das Diagramm die Initialen. Speichere ein Bild unter dem Artist-Schlüssel aus `profiles.json` oder einer dort aufgeführten Spotify-ID im Ordner `artist-window/portraits`. Das Programm erkennt JPG, JPEG, PNG und WebP. Mit `--portraits D:\Bilder` wählst du einen anderen Ordner.
+
+Führe den ersten Aufruf nach Änderungen erneut aus und öffne die HTML-Datei neu. Sie enthält die Porträts und Tagesstände und funktioniert allein offline. Bewahre die Datei privat auf.
