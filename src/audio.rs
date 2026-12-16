@@ -213,6 +213,12 @@ impl Mix<'_> {
                 pending.write(wav)?;
             }
             pending = Clip { body, tail, size };
+            // The first cue includes the previous year's duration, even when zero.
+            let source = if i == 0 {
+                format!("{start:?}")
+            } else {
+                start.to_string()
+            };
             csv.row([
                 seconds(i, self.step).as_str(),
                 &seconds(j, self.step),
@@ -222,7 +228,7 @@ impl Mix<'_> {
                 song.map_or("", |s| &s.title),
                 &song.map_or(String::new(), |s| s.ids.join(",")),
                 status,
-                &start.to_string(),
+                &source,
                 song.map_or("", |s| &s.spotify_url),
             ])?;
             i = j;
