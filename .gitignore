@@ -19,3 +19,15 @@
 !/test_artists.py
 !/artist_photos.py
 !/artist_lines.js
+!/AGENTS.md
+!/GLOSSARY.md
+!/docs/
+/docs/*
+!/docs/agents/
+/docs/agents/*
+!/docs/agents/issue-tracker.md
+!/docs/agents/triage-labels.md
+!/docs/agents/domain.md
+!/docs/adr/
+/docs/adr/*
+!/docs/adr/*.md
