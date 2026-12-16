@@ -127,16 +127,7 @@ winners.csv enthält den Schlüssel und mögliche Spotify-IDs. Lege in media je 
 
 Optional in media/offsets.json pro Schlüssel einen Startpunkt in Sekunden eintragen, z. B. `{"0123456789abcdef": 42.5}`. Sonst beginnt der Ausschnitt bei Sekunde null. Bei mehreren Siegen in Folge läuft er weiter. Der Ton wird normalisiert und zwischen zwei Aufnahmen mit Sinus- und Kosinuskurven überblendet, bei drei Sekunden pro Woche rund 0,35 Sekunden lang. An Pausen und äußeren Rändern wird separat ein- und ausgeblendet. Zu kurze Quellreserven führen zu getrennten Blenden. cues.csv enthält Zeiten in Sekunden sowie ready, short, missing oder silence. Nach jeder Medienänderung `chart-race songs` erneut ausführen. HyperFrames-Projekte erst danach manuell bearbeiten.
 
-## Freigegebene Downloads
-
-[Freigegebene Quellen](docs/sources.md) beschreibt unterstützte Formate und Einschränkungen. Trage nur selbst geprüfte, zum Download freigegebene HTTPS-Links in eine Kopie von winners.csv mit zusätzlicher Spalte url ein. Trennzeichen ist das Semikolon. Ohne --download prüft das Programm nur die Einträge. Keine Spotify-Links, Logins, Cookies oder automatische Suche. Der Download benötigt Internet, die Zuordnung erfolgt lokal.
-
-```powershell
-chart-race sources quellen.csv
-chart-race sources quellen.csv --download
-```
-
-Der Import legt FLAC-Dateien in media ab. Vor einer Veröffentlichung die Rechte für Musik und Cover prüfen. Die enthaltene GSAP-Laufzeit 3.15.0 stammt von https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js und unterliegt der [GSAP-Lizenz](https://gsap.com/standard-license/).
+Vor einer Veröffentlichung die Rechte für Musik und Cover prüfen. Die enthaltene GSAP-Laufzeit 3.15.0 stammt von https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js und unterliegt der [GSAP-Lizenz](https://gsap.com/standard-license/).
 
 ## Spotify-Import und Links
 

@@ -43,14 +43,14 @@ deine bisherigen Aufnahmen neben den früheren Programmen, gib ihren Ordner mit
 | `spotify_preview` | `chart-race preview LINK` | `-o` oder `--output` wählt das Ziel. Vorgabe ist `<ID>-preview.mp3`. |
 | `spotify_import` | `chart-race spotify-import race-build/charts.json` | `--media media --start 0 --weeks 20 --step 3`. Start und Länge in Wochen, `--weeks 0` bis zum Ende. Dieselbe positive Zahl von Sekunden pro Woche wie beim Film verwenden. |
 | `artist_photos` | `chart-race artist-photos artist-build/profiles.json --out artist-build/portraits` | `--out` ist Pflicht. Vorhandene Bilder bleiben erhalten. |
-| `quellen` | `chart-race sources freigabe.csv` | Standard ist der lokale Prüflauf. `--download` lädt nach `--media media`. Optional vertraut `--ca-cert DATEI` einem zusätzlichen PEM-Zertifikat. |
 | `render` mit `-Folder` | `chart-race render race-build` | Der Ordner ist ein Pflichtargument. `--allow-missing` ersetzt `-AllowMissing`. Ohne Freigabe stoppen fehlende oder kurze Aufnahmen den Lauf. |
 | `export` | `chart-race export race-build/charts.json --media media --out filme` | Beide Ordner sind Pflicht. Das Ziel muss neu sein. Bei Songs gilt `--step 3` (1 bis 30), bei Artists das gespeicherte Tempo. `--allow-missing` erlaubt Lücken, eine Tonspur bleibt erforderlich. |
 
 [Spotify-Abrufe](spotify.md) brauchen Internet, für automatische Startpositionen
-auch FFmpeg. [Freigegebene Downloads](sources.md) benötigen HTTPS und FFmpeg.
-Für dynamische Player und anbieterspezifische Seiten ist die vollständige
-Kompatibilität noch offen. [MP4-Ausgabe](export.md) benötigt Node.js,
+auch FFmpeg. Der frühere CSV-Import über `quellen` entfällt. Vorhandene FLAC-Dateien
+bleiben über `--media` nutzbar.
+
+Für die [MP4-Ausgabe](export.md) brauchst du Node.js,
 HyperFrames, Chrome, FFmpeg und FFprobe. Die manuellen HyperFrames-Befehle
 für Einzelprojekte bleiben erhalten.
 

@@ -150,7 +150,7 @@ Erzeuge die Auswertung nach Änderungen an den Wertungsregeln erneut aus der ZIP
 ## Bilder und Musik ergänzen
 
 Die Auswertung braucht keinen Spotify-Zugang. ZIP-Datei, Zeitstempel und Abspielzahlen bleiben lokal.
-Die optionalen Abrufe senden Kennungen an Spotify oder öffnen die angegebenen Quellen.
+Die optionalen Abrufe senden Kennungen an Spotify.
 Auch ein Klick auf einen Spotify-Link stellt eine Verbindung her.
 Projekte, Tabellen, HTML-Dateien und Filme enthalten persönliche Daten.
 
@@ -177,7 +177,6 @@ Erstelle das Filmprojekt nach einer Änderung der Medien erneut.
 | [`chart-race cover`](spotify.md) | Speichert das größte verfügbare Bild eines Songs oder Albums. Es prüft das Bildformat und die Dateiendung. |
 | [`chart-race spotify-import`](spotify.md) | Sucht Hörproben für die Spitzenreiter und Cover für alle Songs der Top 10 im gewählten Zeitraum. |
 | [`chart-race artist-photos`](spotify.md) | Sucht die passenden Spotify-Profile und speichert Porträts für die Artist-Top-10. |
-| [`chart-race sources`](sources.md) | Prüft eine eigene Quellenliste und lädt auf Wunsch einzelne Aufnahmen als FLAC. |
 
 Die beiden Einzelabrufe akzeptieren Spotify-Links, Spotify-URIs und reine Track-IDs.
 Mit `-o` wählst du die Zieldatei. Bestehende Dateien bleiben erhalten.
@@ -197,12 +196,6 @@ Die Datei enthält die Artists, die mindestens einmal in den Top 10 stehen.
 Der Fotoabruf prüft je Artist bis zu drei Track-IDs und vergleicht die Namen ohne Beachtung der Großschreibung.
 Verwende beim späteren Filmaufbau dieselbe Zeitzone und dieselben Filter.
 Beide Sammelabrufe stoppen bei HTTP 403 oder 429.
-
-Ergänze für eigene Quellen eine Kopie von `winners.csv` um die Spalte `url`.
-Trage nur freigegebene HTTPS-Links ein. Ohne `--download` prüft das Programm Schlüssel und Adressformat.
-Es überspringt leere Links. Die Prüfung umfasst weder die Erreichbarkeit noch die Nutzungsrechte.
-Mit `--download` lädt das Programm einzelne Quellen. FFmpeg speichert die erste Tonspur unter dem Songschlüssel.
-Vorhandene FLAC-Dateien bleiben erhalten.
 
 ### Musikeinsätze nachvollziehen
 

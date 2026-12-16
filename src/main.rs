@@ -9,8 +9,6 @@ enum Cli {
     Render(chart_race::export::Render),
     /// Export annual films and one continuous film from charts.json.
     Export(chart_race::export::Export),
-    /// Check selected HTTPS sources and optionally import one recording per song.
-    Sources(chart_race::sources::Options),
     /// Import public previews and covers for selected chart weeks.
     SpotifyImport(chart_race::spotify::Import),
     /// Fetch artist portraits using profiles.json.
@@ -49,7 +47,6 @@ fn main() -> anyhow::Result<()> {
     match Cli::parse() {
         Cli::Render(args) => args.run(),
         Cli::Export(args) => args.run(),
-        Cli::Sources(options) => chart_race::sources::run(options),
         Cli::SpotifyImport(args) => args.run(),
         Cli::ArtistPhotos(args) => args.run(),
         Cli::Preview(args) => args.preview(),
