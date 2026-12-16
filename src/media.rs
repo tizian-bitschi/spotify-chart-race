@@ -43,16 +43,18 @@ pub struct ArtistMedia<'a> {
     pub portrait: Option<String>,
 }
 
-pub fn inspect<'a>(history: &'a History, media: &Path, portraits: &Path) -> Result<Report<'a>> {
-    let offsets: BTreeMap<String, f64> = match std::fs::read_to_string(media.join("offsets.json")) {
+pub(crate) fn offsets(media: &Path) -> Result<BTreeMap<String, serde_json::Number>> {
+    Ok(match std::fs::read_to_string(media.join("offsets.json")) {
         Ok(text) => serde_json::from_str(text.trim_start_matches('\u{feff}'))
             .context("Invalid offsets.json")?,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
         Err(error) => return Err(error).context("Cannot read offsets.json"),
-    };
-    let mut report = artist_recordings(history, media);
+    })
+}
+
+pub fn inspect<'a>(history: &'a History, media: &Path, portraits: &Path) -> Result<Report<'a>> {
+    let mut report = song_recordings(history, media)?;
     for (&key, song) in &mut report.songs {
-        song.start_s = offsets.get(key).copied().unwrap_or_default();
         song.cover = find(media, key, &history.tracks[key].ids, IMAGE);
     }
     for (name, ids) in artist_profiles(history) {
@@ -61,6 +63,18 @@ pub fn inspect<'a>(history: &'a History, media: &Path, portraits: &Path) -> Resu
         report
             .artists
             .insert(artist_key, ArtistMedia { name, portrait });
+    }
+    Ok(report)
+}
+
+pub(crate) fn song_recordings<'a>(history: &'a History, media: &Path) -> Result<Report<'a>> {
+    let offsets = offsets(media)?;
+    let mut report = artist_recordings(history, media);
+    for (&key, song) in &mut report.songs {
+        song.start_s = offsets
+            .get(key)
+            .and_then(serde_json::Number::as_f64)
+            .unwrap_or_default();
     }
     Ok(report)
 }

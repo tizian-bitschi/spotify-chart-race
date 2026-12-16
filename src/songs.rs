@@ -14,7 +14,7 @@ use std::{
     collections::BTreeMap,
     fs,
     io::{BufWriter, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 #[derive(Args)]
@@ -162,31 +162,13 @@ impl Songs {
         );
         if self.mode != "data" {
             let media = self.media.unwrap_or_else(|| PathBuf::from("media"));
-            let report = crate::media::inspect(&history, &media, &media)?;
-            let mix = crate::audio::Mix {
-                history: &history,
-                media: &media,
-                report: &report,
-                step: f64::from(self.step) / 7.,
-                half_seconds: None,
-            };
-            let days: Vec<_> = charts
-                .weeks
-                .iter()
-                .map(|day| crate::audio::AudioDay {
-                    date: day.date,
-                    key: day.rows.first().map_or("", |r| r.k),
-                    source_s: None,
-                })
-                .collect();
+
             let mut data = serde_json::to_value(&charts)?;
-            data["step"] = mix.step.into();
-            let emit = |name: &str, first: usize, len: usize, prior: usize| -> Result<()> {
-                let range = first..first + len;
-                let folder = self.out.join(name);
-                let audio = mix.write(&folder, &days[range.clone()], prior)?;
-                let duration = crate::project::duration(mix.step, len)?;
-                crate::project::race(&folder, &media, &data, range, duration, 0., audio)
+            data["step"] = (f64::from(self.step) / 7.).into();
+            let project = SongProject::new(&history, &media, &data)?;
+            let days = &project.days;
+            let emit = |name: &str, first: usize, len: usize, prior: usize| {
+                project.write(&self.out.join(name), first..first + len, prior)
             };
             if matches!(self.mode.as_str(), "preview" | "all") {
                 emit(
@@ -213,5 +195,62 @@ impl Songs {
             }
         }
         Ok(())
+    }
+}
+
+pub(crate) struct SongProject<'a> {
+    history: &'a History,
+    media: &'a Path,
+    data: &'a serde_json::Value,
+    report: crate::media::Report<'a>,
+    pub days: Vec<crate::audio::AudioDay<'a>>,
+}
+
+impl<'a> SongProject<'a> {
+    pub fn new(history: &'a History, media: &'a Path, data: &'a serde_json::Value) -> Result<Self> {
+        let report = crate::media::song_recordings(history, media)?;
+        let mut days = Vec::new();
+        let mut previous = None;
+        for day in data["weeks"].as_array().context("Missing weeks")? {
+            let key = day["rows"][0]["k"].as_str().unwrap_or_default();
+            let source_s = if day["cue_start"] == true {
+                Some(
+                    day["source_s"]
+                        .as_f64()
+                        .unwrap_or_else(|| report.songs.get(key).map_or(0., |m| m.start_s)),
+                )
+            } else if previous != Some(key) {
+                day["source_s"].as_f64()
+            } else {
+                None
+            };
+            days.push(crate::audio::AudioDay {
+                date: serde_json::from_value(day["date"].clone())?,
+                key,
+                source_s,
+            });
+            previous = Some(key);
+        }
+        Ok(Self {
+            history,
+            media,
+            data,
+            report,
+            days,
+        })
+    }
+
+    pub fn write(&self, folder: &Path, range: std::ops::Range<usize>, prior: usize) -> Result<()> {
+        let step = self.data["step"].as_f64().context("Missing step")?;
+        let mix = crate::audio::Mix {
+            history: self.history,
+            media: self.media,
+            report: &self.report,
+            step,
+            half_seconds: None,
+        };
+        let audio = mix.write(folder, &self.days[range.clone()], prior)?;
+        let duration = crate::project::duration(step, range.len())?;
+        crate::project::race(folder, self.media, self.data, range, duration, 0., audio)
     }
 }

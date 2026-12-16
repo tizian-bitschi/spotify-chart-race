@@ -1,8 +1,4 @@
-use crate::{
-    audio::{AudioDay, Mix},
-    history::History,
-    media, project,
-};
+use crate::{history::History, media, project};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{
@@ -27,57 +23,85 @@ pub struct Export {
     allow_missing: bool,
 }
 
-fn gaps(path: &Path) -> Result<usize> {
+fn scene_data(folder: &Path) -> Result<Value> {
+    let scene = fs::read_to_string(folder.join("compositions/race.html"))?;
+    let (_, json) = scene
+        .split_once("getElementById('board'),")
+        .context("Tagesstände fehlen im Filmprojekt")?;
+    Ok(serde_json::Deserializer::from_str(json.trim_start())
+        .into_iter()
+        .next()
+        .context("Leere Projektdaten")??)
+}
+
+fn gaps(path: &Path, data: Option<&Value>) -> Result<usize> {
     let mut cues = csv::ReaderBuilder::new()
         .delimiter(b';')
         .from_path(path)
         .with_context(|| format!("Fehler beim Lesen von {}", path.display()))?;
-    let status = cues
-        .headers()?
-        .iter()
-        .position(|v| v == "status")
-        .context("Status fehlt in cues.csv")?;
+    let headers = cues.headers()?.clone();
+    let column = |name| {
+        headers
+            .iter()
+            .position(|v| v == name)
+            .with_context(|| format!("{name} fehlt in cues.csv"))
+    };
+    let status = column("status")?;
     let mut gaps = 0;
+    let mut silent = Vec::new();
     for cue in cues.records() {
-        if matches!(&cue?[status], "missing" | "short") {
-            gaps += 1;
+        let cue = cue?;
+        match &cue[status] {
+            "missing" | "short" => gaps += 1,
+            "silence" => silent.push((
+                cue[column("start_s")?].parse::<f64>()?,
+                cue[column("end_s")?].parse::<f64>()?,
+            )),
+            _ => {}
+        }
+    }
+    // A single silent cue may span both empty days and leaders without recordings.
+    if !silent.is_empty() {
+        let scene;
+        let data = match data {
+            Some(data) => data,
+            None => {
+                scene = scene_data(path.parent().unwrap())?;
+                &scene
+            }
+        };
+        let step = data["step"]
+            .as_f64()
+            .filter(|s| *s > 0.)
+            .context("Ungültige Tagesdauer")?;
+        let days = data["weeks"]
+            .as_array()
+            .or_else(|| data["days"].as_array())
+            .context("Tagesstände fehlen")?;
+        let index = |s: f64| (s / step).round() as usize;
+        for (start, end) in silent {
+            let span = days
+                .get(index(start)..index(end))
+                .context("Ungültiger Zeitraum in cues.csv")?;
+            if span.iter().any(|d| {
+                d.as_array()
+                    .or_else(|| d["rows"].as_array())
+                    .is_some_and(|rows| !rows.is_empty())
+            }) {
+                gaps += 1;
+            }
         }
     }
     Ok(gaps)
 }
 
-fn master(folder: &Path, media: &Path, data: &Value, step: f64) -> Result<()> {
+fn master(folder: &Path, media: &Path, data: &Value) -> Result<()> {
     let history = History {
         tracks: serde_json::from_value(data["tracks"].clone())?,
         ..Default::default()
     };
-    let report = media::inspect(&history, media, media)?;
-    let mix = Mix {
-        history: &history,
-        media,
-        report: &report,
-        step,
-        half_seconds: None,
-    };
-    let mut days = Vec::new();
-    for day in data["weeks"].as_array().unwrap() {
-        let key = day["rows"][0]["k"].as_str().unwrap_or_default();
-        days.push(AudioDay {
-            date: serde_json::from_value(day["date"].clone())?,
-            key,
-            source_s: None,
-        });
-    }
-    let audio = mix.write(folder, &days, 0)?;
-    project::race(
-        folder,
-        media,
-        data,
-        0..days.len(),
-        project::duration(step, days.len())?,
-        0.,
-        audio,
-    )
+    let project = crate::songs::SongProject::new(&history, media, data)?;
+    project.write(folder, 0..project.days.len(), 0)
 }
 
 impl Export {
@@ -145,12 +169,12 @@ impl Export {
         } else {
             update("Tonspur wird gemischt.")?;
             let film = base.join("master");
-            master(&film, &self.media, &data, step)?;
+            master(&film, &self.media, &data)?;
             (film, self.media)
         };
         let cues = out.join("Musikeinsaetze.csv");
         fs::copy(film.join("cues.csv"), &cues)?;
-        let bad = gaps(&cues)?;
+        let bad = gaps(&cues, Some(&data))?;
         update(&format!(
             "Tonspur fertig. {bad} fehlende oder zu kurze Ausschnitte. Details in Musikeinsaetze.csv."
         ))?;
@@ -449,7 +473,7 @@ impl Render {
             let job = entry.path();
             let target = root.join(format!("{name}.mp4"));
             ensure!(
-                gaps(&job.join("cues.csv"))? == 0 || self.allow_missing,
+                gaps(&job.join("cues.csv"), None)? == 0 || self.allow_missing,
                 "Fehlende oder zu kurze Audiodateien in {name}. Siehe cues.csv."
             );
             ensure!(

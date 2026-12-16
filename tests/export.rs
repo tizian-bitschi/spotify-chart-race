@@ -410,3 +410,57 @@ fn concat_in_directory_with_spaces_and_hash() {
         audio(&root.join(folder).join(name), "adts");
     }
 }
+
+#[test]
+fn legacy_song_restarts_at_explicit_position_or_offset() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let mut data = charts("2024-01-01", 3);
+    data["weeks"][1]["cue_start"] = json!(true);
+    data["weeks"][1]["source_s"] = json!(3.0);
+    data["weeks"][2]["cue_start"] = json!(true);
+    fs::write(root.join("offsets.json"), json!({(KEY):1.5}).to_string()).unwrap();
+    error(
+        export(root, &data, "out", &["--step", "7"]),
+        "Tonspur fehlt",
+    );
+    let mut reader = csv::ReaderBuilder::new()
+        .delimiter(b';')
+        .from_path(root.join("out/Musikeinsaetze.csv"))
+        .unwrap();
+    let starts: Vec<f64> = reader
+        .records()
+        .map(|r| r.unwrap()[8].parse().unwrap())
+        .collect();
+    assert_eq!(starts, [1.5, 3., 1.5]);
+}
+
+#[test]
+fn silent_artist_cue_needs_permission_only_when_a_day_has_a_leader() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let mut data = artist(root, "2024-01-01", 3, 0.2);
+    data["weeks"][0]["rows"] = json!([]);
+    fs::write(
+        root.join("film/cues.csv"),
+        "start_s;end_s;date;status\n0;0.4;2024-01-01;silence\n0.4;0.6;2024-01-03;ready\n",
+    )
+    .unwrap();
+    error(
+        export(root, &data, "blocked", &[]),
+        "Fehlende oder kurze Aufnahmen",
+    );
+    ok(export(root, &data, "allowed", &["--allow-missing"]));
+    let full = root.join("full");
+    fs::create_dir_all(full.join("compositions")).unwrap();
+    fs::copy(root.join("film/cues.csv"), full.join("cues.csv")).unwrap();
+    for file in ["index.html", "compositions/race.html"] {
+        fs::copy(root.join("allowed/build/2024").join(file), full.join(file)).unwrap();
+    }
+    error(
+        cli(root).args(["render", "."]).output().unwrap(),
+        "cues.csv",
+    );
+    data["weeks"][1]["rows"] = json!([]);
+    ok(export(root, &data, "empty", &[]));
+}

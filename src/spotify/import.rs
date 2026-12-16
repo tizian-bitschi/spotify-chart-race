@@ -172,12 +172,7 @@ impl Import {
         recordings: &IndexMap<&str, PathBuf>,
     ) -> Result<()> {
         let path = self.media.join("offsets.json");
-        let mut starts: BTreeMap<String, Value> = match fs::read_to_string(&path) {
-            Ok(text) => serde_json::from_str(text.trim_start_matches('\u{feff}'))
-                .context("Invalid offsets.json")?,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
-            Err(e) => return Err(e.into()),
-        };
+        let mut starts = media::offsets(&self.media)?;
         let original_count = starts.len();
         let mut lengths = BTreeMap::new();
         let mut run = 0usize;
@@ -201,7 +196,10 @@ impl Import {
             }
             let seconds = lengths[k] as f64 * f64::from(self.step) / factor as f64;
             if let Some(start) = steady_start(file, seconds)? {
-                starts.insert(k.into(), start.into());
+                starts.insert(
+                    k.into(),
+                    serde_json::Number::from_f64(start).context("Invalid start position")?,
+                );
             }
         }
         if original_count != starts.len() || !path.exists() {

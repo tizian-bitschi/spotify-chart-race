@@ -143,3 +143,33 @@ fn invalid_offsets_report_the_file_and_fail_without_partial_output() {
     assert!(output.stdout.is_empty());
     assert!(String::from_utf8_lossy(&output.stderr).contains("offsets.json"));
 }
+
+#[test]
+fn string_offsets_fail_consistently_in_media_and_spotify_import() {
+    let dir = tempfile::tempdir().unwrap();
+    archive(dir.path(), &[("Echo", A, 60000)]);
+    fs::write(
+        dir.path().join("charts.json"),
+        r#"{"tracks":{},"weeks":[]}"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("offsets.json"),
+        json!({(SONG):"1.2"}).to_string(),
+    )
+    .unwrap();
+    let check = |command, input| {
+        let out = Command::new(env!("CARGO_BIN_EXE_chart-race"))
+            .current_dir(dir.path())
+            .args([command, input, "--media", "."])
+            .output()
+            .unwrap();
+        assert!(!out.status.success(), "{command}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("Invalid offsets.json"));
+        out.stderr
+    };
+    assert_eq!(
+        check("media", "history.zip"),
+        check("spotify-import", "charts.json")
+    );
+}
