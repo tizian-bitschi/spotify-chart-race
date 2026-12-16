@@ -23,7 +23,33 @@ Die erste Abtastrate und den FLAC-Codec mit FFprobe kontrollieren.
 | Eingebetteter Player | iframe mit eigener HTML-Medienseite |
 | Seitenmetadaten | Open Graph mit Medienadresse |
 | Segmentierter Stream | HLS-Manifest mit mehreren Segmenten |
-| Anbieterspezifische Seite | erfordert pro Anbieter eine freigegebene Testantwort |
+| Bandcamp | Songseite mit einer Aufnahme in data-tralbum |
+
+## Vergleich mit dem früheren Downloader
+
+[Der Aufruf in 8b6cee3](https://github.com/tizian-bitschi/spotify-chart-race/blob/8b6cee3/src/chart_race/media/quellen.py)
+wählte mit `--no-playlist --max-downloads 1 -f bestaudio/best` eine Aufnahme aus.
+Die folgenden Quelltextverweise beziehen sich auf die Vergleichsversion
+2026.12.12. Die damals installierte Version ist unbekannt.
+
+- [Bandcamp](https://github.com/yt-dlp/yt-dlp/blob/2026.12.12/yt_dlp/extractor/bandcamp.py)
+  liest auf Songseiten `trackinfo[0].file` aus `data-tralbum`. Rust erkennt diese
+  Struktur unter `/track/` bei genau einem Eintrag und nimmt die erste gültige
+  HTTPS-Adresse in alphabetischer Reihenfolge der Formatschlüssel.
+  Separate Downloadseiten und Alben fehlen.
+- Die [allgemeine Seitenerkennung](https://github.com/yt-dlp/yt-dlp/blob/2026.12.12/yt_dlp/extractor/generic.py)
+  verwendet [JSON-LD und JW Player](https://github.com/yt-dlp/yt-dlp/blob/2026.12.12/yt_dlp/extractor/common.py).
+  Rust liest `contentUrl` aus dem ersten passenden `AudioObject` oder
+  `VideoObject`, auch in Arrays und `@graph`. Bei JW Player muss das Skript
+  allein aus `jwplayer("id").setup({"sources":[{"file":"/aufnahme"}]});`
+  mit gültigem JSON bestehen. Eine Quelle mit MIME-Typ `audio/*` hat Vorrang.
+  Der Import überspringt DRM-Quellen und führt kein JavaScript aus.
+
+Nach HTML-Audio und Open Graph Audio prüft Rust die eingebetteten Daten
+vor Videoelementen und iframes. Die Tests in `tests/sources.rs` mit dem
+Namensbestandteil `embedded` prüfen lokale Nachbildungen, die abgerufenen
+Pfade und FLAC mit 32 kHz. Sie belegen die unterstützten Datenstrukturen.
+Echte Anbieter und der frühere Downloader wurden dafür nicht aufgerufen.
 
 ## Blocker für #33
 
@@ -85,5 +111,5 @@ Der Import lehnt Live-Manifeste und Manifeste mit ContentProtection ab.
 Für Segmentlisten und Vorlagen gilt eine Obergrenze von 10.001 Dateien
 einschließlich Initialisierung. Bytebereiche in SegmentList, Vorlagen ohne
 explizite Zeitleiste und offene Wiederholungen unterstützt er nicht.
-Weitere DASH-Profile, JavaScript-Player und anbieterspezifische Seiten sind
+Weitere DASH-Profile, dynamische Player und weitere Anbieter sind
 nicht durch die lokalen Tests abgedeckt. #33 bleibt offen.

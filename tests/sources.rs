@@ -428,3 +428,50 @@ fn empty_hls_initialization_stops_before_media_download() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("Empty HLS segment"));
     assert_eq!(fs::read_dir(f.dir.path().join("songs")).unwrap().count(), 0);
 }
+
+#[test]
+fn imports_embedded_recording() {
+    for markup in [
+        r#"<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"ImageObject","contentUrl":"/ads"},{"@type":"AudioObject","contentUrl":"/file"}]}</script>"#,
+        r#"<script type="application/ld+json">[{"@context":"https://schema.org","@type":"VideoObject","contentUrl":"../file"}]</script>"#,
+        r#"<script>jwplayer('player').setup({"sources":[{"file":"/ads","type":"video/mp4"},{"file":"/file","type":"audio/wav"}]});</script>"#,
+        r#"<audio src="/file"></audio><script type="application/ld+json">{"@type":"VideoObject","contentUrl":"/ads"}</script>"#,
+        r#"<script data-tralbum='{&quot;trackinfo&quot;:[{&quot;file&quot;:{&quot;mp3-128&quot;:&quot;/file&quot;}}]}'></script><iframe src="/ads"></iframe>"#,
+    ] {
+        let f = Fixture::new(vec![
+            ("/track/song", "text/html", markup.as_bytes().to_vec()),
+            ("/file", "audio/wav", tone("wav")),
+            ("/ads", "text/plain", vec![]),
+        ]);
+        f.verify("/track/song");
+        assert_eq!(
+            f.requests.try_iter().collect::<Vec<_>>(),
+            ["/track/song", "/file"]
+        );
+    }
+}
+
+#[test]
+fn rejects_unsupported_embedded_recordings_before_fetch() {
+    for markup in [
+        r#"<audio src="/file"></audio><script type="application/ld+json">{"@type":"VideoObject","contentUrl":"/ads"}</script>"#,
+        r#"<script data-tralbum='{"trackinfo":[{"file":{"mp3-128":"/a"}},{"file":{"mp3-128":"/b"}}]}'></script>"#,
+        r#"<script type="application/ld+json">{"@type":"AudioObject","contentUrl":"http://127.0.0.1:1/file"}</script>"#,
+        r#"<script>jwplayer("p").setup({"playlist":[{"file":"/a"},{"file":"/b"}]});</script>"#,
+        r#"<script>jwplayer("p").setup({"sources":[{"file":"/a","drm":{}}]});</script>"#,
+        r#"<script>jwplayer("p").setup({"sources":[{"file":getUrl()}]});</script>"#,
+    ] {
+        let f = Fixture::new(vec![(
+            "/track/song",
+            "text/html",
+            markup.as_bytes().to_vec(),
+        )]);
+        let out = f.import("/track/song");
+        assert!(!out.status.success());
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("No supported HTTPS recording found")
+        );
+        assert_eq!(f.requests.try_iter().collect::<Vec<_>>(), ["/track/song"]);
+        assert_eq!(fs::read_dir(f.dir.path().join("songs")).unwrap().count(), 0);
+    }
+}

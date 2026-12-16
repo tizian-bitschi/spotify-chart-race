@@ -11,6 +11,7 @@ use std::{
 use url::Url;
 
 mod dash;
+mod embedded;
 
 #[derive(clap::Args)]
 pub struct Options {
@@ -153,17 +154,20 @@ fn document(response: Response) -> Result<String> {
 }
 fn page_source(base: &Url, body: &str) -> Result<Url> {
     let html = Html::parse_document(body);
+    let track_page = base.path().starts_with("/track/");
     let base = html
         .select(&Selector::parse("base[href]").unwrap())
         .next()
         .and_then(|e| base.join(e.attr("href")?).ok())
         .unwrap_or_else(|| base.clone());
-    for (selector, attr) in [
+    let audio = [
         ("audio[src], audio source[src]", "src"),
         (
             "meta[property='og:audio'], meta[property='og:audio:url'], meta[property='og:audio:secure_url']",
             "content",
         ),
+    ];
+    let players = [
         ("video[src], video source[src]", "src"),
         (
             "meta[property='og:video'], meta[property='og:video:url'], meta[property='og:video:secure_url'], meta[name='twitter:player:stream'], meta[name='twitter:player']",
@@ -171,18 +175,26 @@ fn page_source(base: &Url, body: &str) -> Result<Url> {
         ),
         ("iframe[src],embed[src]", "src"),
         ("object[data]", "data"),
-    ] {
+    ];
+    first_link(&html, &base, &audio)
+        .or_else(|| embedded::recording(&html, &base, track_page))
+        .or_else(|| first_link(&html, &base, &players))
+        .context("No supported HTTPS recording found")
+}
+
+fn first_link(html: &Html, base: &Url, selectors: &[(&str, &str)]) -> Option<Url> {
+    for &(selector, attr) in selectors {
         for element in html.select(&Selector::parse(selector).unwrap()) {
             let src = element.attr(attr).unwrap_or_default().trim();
             if !src.is_empty()
                 && let Ok(url) = base.join(src)
                 && approved(&url)
             {
-                return Ok(url);
+                return Some(url);
             }
         }
     }
-    anyhow::bail!("No supported HTTPS recording found")
+    None
 }
 
 fn append_segment(client: &Client, url: Url, file: &mut fs::File, protocol: &str) -> Result<()> {
