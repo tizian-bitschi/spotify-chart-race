@@ -25,9 +25,9 @@ pub struct Songs {
     /// Local media directory (unused in data mode).
     #[arg(long)]
     media: Option<PathBuf>,
-    #[arg(long,default_value="data",value_parser=["data"])]
+    #[arg(long,default_value="data",value_parser=["data","full","preview","years","all"])]
     mode: String,
-    /// Seconds per day for playback (unused in data mode).
+    /// Seconds per seven days for playback (unused in data mode).
     #[arg(long,default_value_t=3,value_parser=clap::value_parser!(u8).range(1..=30))]
     step: u8,
     /// Trailing calendar days, including the current day.
@@ -157,6 +157,48 @@ impl Songs {
             charts.weeks.len(),
             winners.len()
         );
+        if self.mode != "data" {
+            let media = self.media.unwrap_or_else(|| PathBuf::from("media"));
+            let report = crate::media::inspect(&history, &media, &media)?;
+            let mix = crate::audio::Mix {
+                history: &history,
+                media: &media,
+                report: &report,
+                step: f64::from(self.step) / 7.,
+                half_seconds: None,
+            };
+            let days: Vec<_> = charts
+                .weeks
+                .iter()
+                .map(|day| crate::audio::AudioDay {
+                    date: day.date,
+                    key: day.rows.first().map_or("", |r| r.k),
+                    source_s: None,
+                })
+                .collect();
+            if matches!(self.mode.as_str(), "preview" | "all") {
+                mix.write(
+                    &self.out.join("preview"),
+                    &days[..days.len().min(420 / usize::from(self.step))],
+                    0,
+                )?;
+            }
+            if matches!(self.mode.as_str(), "full" | "all") {
+                mix.write(&self.out.join("full"), &days, 0)?;
+            }
+            if matches!(self.mode.as_str(), "years" | "all") {
+                let mut first = 0;
+                for year in days.chunk_by(|a, b| a.date.year() == b.date.year()) {
+                    let prior = days[..first]
+                        .iter()
+                        .rev()
+                        .take_while(|d| d.key == year[0].key)
+                        .count();
+                    mix.write(&self.out.join(year[0].date.year().to_string()), year, prior)?;
+                    first += year.len();
+                }
+            }
+        }
         Ok(())
     }
 }
