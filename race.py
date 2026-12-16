@@ -316,6 +316,29 @@ def mix_audio(weeks, tracks, folder, media, step, offsets, prior=0, half_seconds
     return ok, missing
 
 
+def write_scene(folder, duration, weeks, tracks, step, window, ranking, offset_seconds=0):
+    data = json.dumps(
+        dict(
+            ranking=ranking,
+            window_days=window,
+            days_per_sample=1,
+            weeks=weeks,
+            tracks=tracks,
+            step=step,
+            offset_seconds=offset_seconds,
+        ),
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).replace("<", r"\u003c")
+    (folder / "compositions/race.html").write_text(
+        (BASE / "scene.html").read_text("utf-8-sig")
+        .replace("DURATION", str(duration))
+        .replace("RACE_RENDERER", (BASE / "race.js").read_text("utf8"))
+        .replace("RACE_JSON", data),
+        "utf8",
+    )
+
+
 def build(
     weeks, meta, folder, media, step, offsets, window, prior=0, ranking="minutes", soundtrack=None
 ):
@@ -338,35 +361,17 @@ def build(
         ok,missing=mix_audio(audio_days,audio_meta,folder,audio_media,step,audio_offsets)
     else:
         ok, missing = mix_audio(weeks, tracks, folder, media, step, offsets, prior)
-    data = json.dumps(
-        dict(
-            ranking=ranking,
-            window_days=window,
-            days_per_sample=1,
-            weeks=weeks,
-            tracks=tracks,
-            step=step,
-        ),
-        ensure_ascii=False,
-        separators=(",", ":"),
-    ).replace("<", r"\u003c")
-    for src, dst in [
-        ("index.html", folder / "index.html"),
-        ("scene.html", folder / "compositions/race.html"),
-    ]:
-        html = (
-            (BASE / src)
-            .read_text("utf-8-sig")
-            .replace("DURATION", str(duration))
-            .replace(
-                "AUDIO_TAG",
-                f'<audio id="music" class="clip" data-start="0" data-duration="{duration}" data-track-index="1" src="assets/mix.wav"></audio>'
-                if ok
-                else "",
-            )
-            .replace("RACE_JSON", data)
-        )
-        dst.write_text(html, "utf8")
+    write_scene(folder, duration, weeks, tracks, step, window, ranking)
+    audio = (
+        f'<audio id="music" class="clip" data-start="0" data-duration="{duration}" data-track-index="1" src="assets/mix.wav"></audio>'
+        if ok else ""
+    )
+    (folder / "index.html").write_text(
+        (BASE / "index.html").read_text("utf-8-sig")
+        .replace("DURATION", str(duration))
+        .replace("AUDIO_TAG", audio),
+        "utf8",
+    )
     (folder / "hyperframes.json").write_text('{"authoringSkill":"hyperframes"}')
     print(
         folder,

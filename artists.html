@@ -75,8 +75,9 @@ $('seek').max=chartData.duration;
 function highlight(id){chartData.focus=id;search();show()}
 $('clear').onclick=()=>highlight(null);
 function show(){
- const day=Math.min(last,Math.floor(t/chartData.step+1e-8));
- follow(day);draw(t);$('seek').value=t;$('date').textContent=stamp(day);
+ const renderedDay=draw(t);
+ const day=chartData.window?renderedDay:Math.min(last,Math.floor(t/chartData.step+1e-8));
+ follow(day);$('seek').value=t;$('date').textContent=stamp(day);
  if(!chartData.series)return;
  const id=chartData.focus;
  $('focusbox').hidden=id==null;

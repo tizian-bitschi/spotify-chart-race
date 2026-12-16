@@ -286,39 +286,14 @@ def artist_viewer(folder, portraits):
                 + ";base64,"
                 + base64.b64encode(pic.read_bytes()).decode()
             )
-    source = (BASE / "scene.html").read_text("utf-8-sig")
-    renderer = (
-        source.split("(()=>{", 1)[1]
-        .split("// HyperFrames timeline", 1)[0]
-        .replace("RACE_JSON", "data")
-    )
-    renderer = renderer.replace("loadPictures();", "")
-    engine = (
-        """function artistChart(canvas,data){
-    """
-        + renderer
-        + """
-    return t=>{
-      clock.v=t;
-      const i=Math.min(weeks.length-1,Math.floor(t/step));
-      for(let j=Math.max(0,i-1);j<=Math.min(i+3,weeks.length-1);j++){
-        for(const row of weeks[j].rows){
-          if(!pics[row.k] && photos[row.k]){
-            tracks[row.k].cover=photos[row.k];loadPictures({[row.k]:tracks[row.k]});
-          }
-        }
-      }
-      draw(t);
-    };
-    }"""
-    )
     script = (
-        engine
+        (BASE / "race.js").read_text("utf8")
+        + "\nfunction artistChart(canvas,data){return raceChart(canvas,data,photos)}"
         + "\nconst photos="
         + safe(photos)
         + ";\nconst chartData="
         + safe(data)
-        + ";chartData.days=chartData.weeks;chartData.date=chartData.days[0].date;chartData.duration=chartData.days.length*chartData.step;chartData.window=30;\nconst changes="
+        + ";chartData.days=chartData.weeks;chartData.date=chartData.days[0].date;chartData.duration=chartData.days.length*chartData.step;chartData.window=chartData.window_days;\nconst changes="
         + changes
         + ";\nconst standings=[];"
     )

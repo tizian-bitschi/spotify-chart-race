@@ -114,22 +114,9 @@ def main():
         # Keep the neighboring dates so the ranking and the moving calendar continue across cuts.
         start = max(0, first - 4)
         series = days[start : end + 4]
-        obj = dict(
-            ranking=ranking, window_days=window, step=step, weeks=series, tracks=subset
-        )
-        raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).replace(
-            "<", r"\u003c"
-        )
-        scene = (
-            (src / "scene.html")
-            .read_text("utf-8-sig")
-            .replace(
-                "function draw(time){",
-                "function draw(time){time+=" + str(f0 / 30 - start * step) + ";",
-            )
-        )
-        (job / "compositions/race.html").write_text(
-            scene.replace("DURATION", str(duration)).replace("RACE_JSON", raw), "utf8"
+        race.write_scene(
+            job, duration, series, subset, step, window, ranking,
+            offset_seconds=f0 / 30 - start * step,
         )
         (job / "index.html").write_text(
             (src / "index.html")

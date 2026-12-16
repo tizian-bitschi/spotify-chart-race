@@ -32,3 +32,5 @@
 !/docs/adr/
 /docs/adr/*
 !/docs/adr/*.md
+!/race.js
+!/test_calendar.py
