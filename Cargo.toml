@@ -12,6 +12,8 @@ clap = { version = "4.5", features = ["derive"] }
 csv = "1"
 hound = "3.5.1"
 indexmap = "2"
+image = { version = "0.25", default-features = false, features = ["png","jpeg","webp"] }
+symphonia = { version = "0.5", default-features = false, features = ["mp3"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

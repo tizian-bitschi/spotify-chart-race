@@ -121,6 +121,14 @@ impl Spotify {
         } else {
             bail!("Invalid image")
         };
+        let mut reader =
+            image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format()?;
+        let mut limits = image::Limits::default();
+        limits.max_image_width = Some(8192);
+        limits.max_image_height = Some(8192);
+        limits.max_alloc = Some(128 * 1024 * 1024);
+        reader.limits(limits);
+        reader.decode().context("Invalid image")?;
         Ok((bytes, ext))
     }
 }
@@ -205,6 +213,7 @@ impl Spotify {
                 || (bytes.len() > 2 && bytes[0] == 255 && bytes[1] & 224 == 224),
             "Invalid MP3"
         );
+        validate_mp3(&bytes).context("Invalid MP3")?;
         Ok((bytes, "mp3"))
     }
 }
@@ -224,3 +233,36 @@ impl Single {
 }
 mod import;
 pub use import::Import;
+fn validate_mp3(bytes: &[u8]) -> Result<()> {
+    use symphonia::core::{codecs::CODEC_TYPE_MP3, errors::Error, io::MediaSourceStream};
+    let input = MediaSourceStream::new(
+        Box::new(std::io::Cursor::new(bytes.to_vec())),
+        Default::default(),
+    );
+    let mut reader = symphonia::default::get_probe()
+        .format(
+            &Default::default(),
+            input,
+            &Default::default(),
+            &Default::default(),
+        )?
+        .format;
+    let params = &reader
+        .default_track()
+        .context("Missing audio track")?
+        .codec_params;
+    ensure!(params.codec == CODEC_TYPE_MP3, "Expected MP3");
+    let mut decoder = symphonia::default::get_codecs().make(params, &Default::default())?;
+    let mut decoded = false;
+    loop {
+        match reader.next_packet() {
+            Ok(packet) => decoded |= decoder.decode(&packet)?.frames() > 0,
+            Err(Error::IoError(err))
+                if decoded && err.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                return Ok(());
+            }
+            Err(err) => return Err(err.into()),
+        }
+    }
+}

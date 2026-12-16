@@ -201,8 +201,7 @@ impl SongCounts {
     fn add(&mut self, album: &str, uri: &str) {
         *self.albums.entry(album.to_owned()).or_default() += 1;
         if let Some(id) = uri.strip_prefix("spotify:track:")
-            && id.len() == 22
-            && id.bytes().all(|c| c.is_ascii_alphanumeric())
+            && crate::spotify::valid_id(id)
         {
             *self.ids.entry(id.to_owned()).or_default() += 1;
         }
