@@ -144,11 +144,14 @@ class MediaSelection(unittest.TestCase):
             profiles[key] = dict(name="A", ids=["A" * 22])
             (self.folder / f"{key}.{ext}").write_bytes(b"jpeg")
         manifest.write_text(json.dumps(profiles))
+        self.assert_no_photo_request(manifest, self.folder)
+
+    def assert_no_photo_request(self, manifest, portraits):
         with (
             patch.object(
                 sys,
                 "argv",
-                ["artist_photos.py", str(manifest), "--out", str(self.folder)],
+                ["artist_photos.py", str(manifest), "--out", str(portraits)],
             ),
             patch("spotify_cover.urlopen") as request,
         ):
@@ -167,12 +170,4 @@ class MediaSelection(unittest.TestCase):
         artists.build_window(history, self.meta, charts, self.folder, 1, portraits)
         image = charts / "film/assets" / (artists.artist_key("A") + ".png")
         self.assertEqual(image.read_bytes(), b"fallback")
-        with (
-            patch.object(sys, "argv", [
-                "artist_photos.py", str(charts / "profiles.json"), "--out", str(portraits)
-            ]),
-            patch("spotify_cover.urlopen") as request,
-        ):
-            request.return_value.__enter__.return_value.read.return_value = b""
-            artist_photos.main()
-            request.assert_not_called()
+        self.assert_no_photo_request(charts / "profiles.json", portraits)

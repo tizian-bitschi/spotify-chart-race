@@ -2,6 +2,8 @@
 
 import re
 
+PICTURE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")
+
 
 def track_ids(info):
     return [
@@ -14,16 +16,16 @@ def track_ids(info):
 def _find(folder, key, info, formats):
     for name in [key, *track_ids(info)]:
         for ext in formats:
-            path = folder / f"{name}.{ext}"
+            path = folder / f"{name}{ext}"
             if path.is_file():
                 return path
 
 
 def recording(folder, key, info):
     return _find(
-        folder, key, info, ("mp3", "m4a", "wav", "flac", "ogg", "opus", "aac", "mp4")
+        folder, key, info, (".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus", ".aac", ".mp4")
     )
 
 
 def picture(folder, key, info):
-    return _find(folder, key, info, ("jpg", "jpeg", "png", "webp"))
+    return _find(folder, key, info, PICTURE_SUFFIXES)

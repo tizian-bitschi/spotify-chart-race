@@ -342,7 +342,7 @@ def project_tracks(weeks, meta, media, assets):
             ext = m["film_portrait_ext"]
             if not ext:
                 continue
-            if not re.fullmatch("[a-f0-9]{16}", k) or ext not in (".jpg", ".jpeg", ".png", ".webp"):
+            if not re.fullmatch("[a-f0-9]{16}", k) or ext not in local_media.PICTURE_SUFFIXES:
                 raise ValueError("Invalid film portrait")
             art = media / (k + ext)
         else:
