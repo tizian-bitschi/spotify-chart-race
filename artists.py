@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import datetime as dt
-import itertools
 import json
 import math
 import shutil
@@ -90,44 +89,43 @@ def rolling(history, meta, window=30):
     return rows, standings, choices, changes
 
 
+def artist_phases(rows, hold):
+    def leader(day):
+        return day[0][0] if day else None
+
+    for start, end, artist in race.leadership_phases(rows, leader):
+        yield start, end + hold if end == len(rows) else end, artist
+
+
+def add_cue(clips, key, days, source_s):
+    for day in range(days):
+        clip = dict(rows=[dict(k=key)] if key else [])
+        if day == 0 and key:
+            clip.update(cue_start=True, source_s=source_s)
+        clips.append(clip)
+
+
 def rolling_music(rows, choices, meta, media, step, hold):
     """Use the highest-minute available track of the leader at each cue start."""
-    schedule, offsets = [], {}
+    schedule = []
     limit = max(1, int(10.8 / step))
-    for artist, group in itertools.groupby(
-        rows, key=lambda day: day[0][0] if day else None
-    ):
-        i = len(schedule)
-        end = i + sum(1 for _ in group)
-        if end == len(rows):
-            end += hold
+    for i, end, _ in artist_phases(rows, hold):
         while i < end:
             options = choices[min(i, len(rows) - 1)]
             k = next(
                 (x for x in options if local_media.recording(media, x, meta[x])), ""
             )
             n = min(limit, end - i)
-            if k:
-                if schedule and schedule[-1] == k:
-                    alias = "repeat-" + k
-                    meta[alias] = dict(meta[k], ids=[k] + meta[k]["ids"])
-                    k = alias
-                offsets[k] = 1.25
-            schedule.extend([k] * n)
+            add_cue(schedule, k, n, 1.25)
             i += n
-    return schedule, offsets
+    return schedule
 
 
 def audio_schedule(rows, songs, first, meta, media, step, hold):
     """Rotate locally available excerpts while the artist remains on top."""
     lengths = {}
     schedule = []
-    offsets = {}
-    for artist, group in itertools.groupby(rows, key=lambda day: day[0][0]):
-        i = len(schedule)
-        end = i + sum(1 for _ in group)
-        if end == len(rows):
-            end += hold
+    for i, end, artist in artist_phases(rows, hold):
         tracks = []
         for k, _ in songs[artist].most_common():
             f = local_media.recording(media, k, meta[k])
@@ -159,7 +157,7 @@ def audio_schedule(rows, songs, first, meta, media, step, hold):
         recent = []
         while i < end:
             if not tracks:
-                schedule.extend([""] * (end - i))
+                add_cue(schedule, "", end - i, 0)
                 break
             eligible = [k for k in tracks if first[k] <= i] or tracks
             k = next((k for k in eligible if k not in recent), None)
@@ -170,21 +168,13 @@ def audio_schedule(rows, songs, first, meta, media, step, hold):
             take = math.ceil(size / math.ceil(size / limit))
             if len(tracks) == 1 and size * step < lengths[k] - 1:
                 take = size
-            if len(tracks) == 1 and recent and recent[-1] == k:
-                # Prevent adjacent uses of a short recording from merging into one long cue.
-                alias = "repeat-" + k
-                meta[alias] = dict(meta[k], ids=[k] + meta[k]["ids"])
-                k = alias
             recent.append(k)
             if len(recent) >= len(tracks) and len(tracks) > 1:
                 recent = recent[-(len(tracks) - 1) :]
-            offsets[k] = min(
-                offsets.get(k, 4),
-                max(0.3, (lengths[k.removeprefix("repeat-")] - take * step) / 2),
-            )
-            schedule.extend([k] * take)
+            source_s = min(4, max(0.3, (lengths[k] - take * step) / 2))
+            add_cue(schedule, k, take, source_s)
             i += take
-    return schedule, offsets
+    return schedule
 
 
 def safe(data):
@@ -217,12 +207,12 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
     (folder / "profiles.json").write_text(safe(manifest), "utf8")
     if prepare:
         return
-    plan, offsets = rolling_music(rows, choices, meta, media, step, 0)
+    clips = rolling_music(rows, choices, meta, media, step, 0)
     # A track key refers to audio. The independent artist key drives rank, colour and portrait.
-    clips = []
     timeline = []
     active = {}
-    for i, (r, k) in enumerate(zip(rows, plan)):
+    for i, (r, clip) in enumerate(zip(rows, clips)):
+        k = race.leader(clip)
         day = start + dt.timedelta(days=i)
         for a, _, plays, count, _ in changes[i]:
             active[a] = (plays, count)
@@ -236,7 +226,7 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
             )
             entries.append(dict(k=keys[a], n=plays, ms=ms, sub=sub))
         timeline.append(dict(date=day.isoformat(), year=day.year, rows=entries))
-        clips.append(dict(date=day.isoformat(), rows=[dict(k=k)] if k else []))
+        clip["date"] = day.isoformat()
     tracks = {
         key: dict(title=a, artist=a, ids=manifest[key]["ids"], isArtist=True)
         for a, key in keys.items()
@@ -268,7 +258,7 @@ def build_window(history, meta, folder, media, step, portraits, prepare=False):
         step,
         {},
         30,
-        soundtrack=(clips, meta, media, offsets),
+        soundtrack=(clips, meta, media, {}),
     )
     (folder / "changes.json").write_text(safe(changes), "utf8")
     artist_viewer(folder, portraits)
@@ -360,14 +350,9 @@ def build(history, meta, folder, media, step=0.06, window=None, lines=False):
         top_names = [a for a, *_ in standings]
     ids = {a: i for i, a in enumerate(top_names)}
     days = [[[ids[a], ms] for a, ms in row] for row in rows]
-    schedule, offsets = audio_schedule(rows, songs, first, meta, media, step, hold)
-    clips = [
-        dict(
-            date=(start + dt.timedelta(days=min(i, len(rows) - 1))).isoformat(),
-            rows=[dict(k=k)] if k else [],
-        )
-        for i, k in enumerate(schedule)
-    ]
+    clips = audio_schedule(rows, songs, first, meta, media, step, hold)
+    for i, clip in enumerate(clips):
+        clip["date"] = (start + dt.timedelta(days=min(i, len(rows) - 1))).isoformat()
     cues = [[i, meta[k]["title"] if k else ""] for i, _, k in race.spans(clips)]
     audio, missing = race.mix_audio(
         clips,
@@ -375,8 +360,8 @@ def build(history, meta, folder, media, step=0.06, window=None, lines=False):
         project,
         media,
         step,
-        offsets,
-        half_seconds=0.14 if window else 0.26,
+        {},
+        half_seconds=0.26,
     )
     duration = round(len(clips) * step, 6)
     payload = dict(

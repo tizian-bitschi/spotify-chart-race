@@ -122,15 +122,19 @@ def leader(w):
     return w["rows"][0]["k"] if w["rows"] else ""
 
 
-def spans(weeks):
+def leadership_phases(days, leader_key, starts_cue=lambda day: False):
     i = 0
-    while i < len(weeks):
-        k = leader(weeks[i])
+    while i < len(days):
+        k = leader_key(days[i])
         j = i + 1
-        while j < len(weeks) and leader(weeks[j]) == k:
+        while j < len(days) and not starts_cue(days[j]) and leader_key(days[j]) == k:
             j += 1
         yield i, j, k
         i = j
+
+
+def spans(weeks):
+    return leadership_phases(weeks, leader, lambda day: day.get("cue_start"))
 
 
 def write_csv(path, rows):
@@ -206,8 +210,10 @@ def mix_audio(weeks, tracks, folder, media, step, offsets, prior=0, half_seconds
         for i, j, k in spans(weeks):
             m = tracks.get(k, {})
             sec = (j - i) * step
-            f = local_media.recording(media, k.removeprefix("repeat-"), m) if k else None
-            start = offsets.get(k, 0) + (prior * step if i == 0 else 0)
+            f = local_media.recording(media, k, m) if k else None
+            start = weeks[i].get("source_s", offsets.get(k, 0))
+            if i == 0:
+                start += prior * step
             before = min(half, max(0, round(start * rate))) if f else 0
             samples = array("h")
             if f:

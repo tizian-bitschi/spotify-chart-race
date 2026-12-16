@@ -18,6 +18,7 @@
 !/artists.js
 !/artists.html
 !/test_artists.py
+!/test_music.py
 !/artist_photos.py
 !/local_media.py
 !/test_media.py
