@@ -9,7 +9,7 @@ pub(super) fn write(
     out: &Path,
     charts: &Charts<'_>,
     winners: &IndexSet<&str>,
-    step: u8,
+    seconds_per_day: f64,
 ) -> Result<()> {
     let songs: Vec<_> = winners.iter().map(|k| charts.tracks[k]).collect();
     fs::write(
@@ -19,7 +19,7 @@ pub(super) fn write(
     let view = include_str!("songs.html")
         .replace("GSAP_SCRIPT", include_str!("../../gsap.min.js"))
         .replace("RACE_RENDERER", include_str!("../../race.js"))
-        .replace("STEP_SECONDS", &(f64::from(step) / 7.0).to_string())
+        .replace("STEP_SECONDS", &seconds_per_day.to_string())
         .replace("CHARTS_JSON", &script_data(charts)?);
     fs::write(out.join("Songs.html"), view)?;
     Ok(())

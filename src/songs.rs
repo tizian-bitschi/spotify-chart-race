@@ -18,6 +18,23 @@ use std::{
 };
 
 #[derive(Args)]
+pub(crate) struct SongTiming {
+    /// Seconds per week for songs. Artists retain the original timing.
+    #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u8).range(1..=30))]
+    step: u8,
+}
+
+impl SongTiming {
+    pub(crate) fn seconds_per_day(&self) -> f64 {
+        f64::from(self.step) / 7.0
+    }
+
+    fn preview_days(&self) -> usize {
+        60 * 7 / usize::from(self.step)
+    }
+}
+
+#[derive(Args)]
 pub struct Songs {
     zip: PathBuf,
     #[command(flatten)]
@@ -29,9 +46,8 @@ pub struct Songs {
     media: Option<PathBuf>,
     #[arg(long,default_value="preview",value_parser=["data","full","preview","years","all"])]
     mode: String,
-    /// Seconds per week for playback.
-    #[arg(long,default_value_t=3,value_parser=clap::value_parser!(u8).range(1..=30))]
-    step: u8,
+    #[command(flatten)]
+    timing: SongTiming,
     /// Trailing calendar days, including the current day.
     #[arg(long,default_value_t=30,value_parser=parse_window)]
     window: u64,
@@ -148,7 +164,8 @@ impl Songs {
                 &song.spotify_url,
             ])?;
         }
-        song_view::write(&self.out, &charts, &winners, self.step)?;
+        let seconds_per_day = self.timing.seconds_per_day();
+        song_view::write(&self.out, &charts, &winners, seconds_per_day)?;
         csv.finish()?;
         let empty = charts
             .weeks
@@ -164,19 +181,14 @@ impl Songs {
             let media = self.media.unwrap_or_else(|| PathBuf::from("media"));
 
             let mut data = serde_json::to_value(&charts)?;
-            data["step"] = (f64::from(self.step) / 7.).into();
+            data["step"] = seconds_per_day.into();
             let project = SongProject::new(&history, &media, &data)?;
             let days = &project.days;
             let emit = |name: &str, first: usize, len: usize, prior: usize| {
                 project.write(&self.out.join(name), first..first + len, prior)
             };
             if matches!(self.mode.as_str(), "preview" | "all") {
-                emit(
-                    "preview",
-                    0,
-                    days.len().min(420 / usize::from(self.step)),
-                    0,
-                )?;
+                emit("preview", 0, days.len().min(self.timing.preview_days()), 0)?;
             }
             if matches!(self.mode.as_str(), "full" | "all") {
                 emit("full", 0, days.len(), 0)?;

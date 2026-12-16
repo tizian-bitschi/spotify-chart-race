@@ -15,9 +15,8 @@ pub struct Export {
     media: PathBuf,
     #[arg(long)]
     out: PathBuf,
-    /// Seconds per week for songs. Artists retain the original timing.
-    #[arg(long,default_value_t=3,value_parser=clap::value_parser!(u8).range(1..=30))]
-    step: u8,
+    #[command(flatten)]
+    timing: crate::songs::SongTiming,
     /// Allow silence where recordings are missing or short.
     #[arg(long)]
     allow_missing: bool,
@@ -123,7 +122,7 @@ impl Export {
             if data["ranking"].is_null() {
                 data["ranking"] = json!("plays");
             }
-            data["step"] = json!(f64::from(self.step) / 7.);
+            data["step"] = self.timing.seconds_per_day().into();
         }
         let step = data["step"]
             .as_f64()
