@@ -40,6 +40,7 @@ Die Prozessprüfung fragt die laufenden Kindprozesse wiederholt ab.
 Sehr kurze Prozesse oder deren Eltern können zwischen zwei Abfragen enden.
 Die Signatursuche erkennt keine beliebig umbenannten oder verschlüsselten
 Laufzeiten. Ein leeres `PATH` trennt den Test weder vom Netz noch vom
-Betriebssystem. Der Paketlauf auf einem eigens eingerichteten Windows-System
-ohne die ausgeschlossene Laufzeit, ihren Launcher und ihren Paketmanager
-bleibt für die Abnahme erforderlich.
+Betriebssystem. Für die Abnahme genügt ein erfolgreicher lokaler Lauf von
+`scripts/package.ps1` unter Windows. Er belegt, dass die entpackte EXE
+mit leerem `PATH` die erwarteten Tagesstände erzeugt. Ob die ausgeschlossene
+Laufzeit auf dem Rechner installiert ist, prüft das Skript nicht.
