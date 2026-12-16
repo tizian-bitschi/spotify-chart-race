@@ -4,6 +4,7 @@
 !/README.md
 !/export.py
 !/test_export.py
+!/test_export_missing.py
 !/race.py
 !/quellen.py
 !/spotify_cover.py
@@ -16,13 +17,18 @@
 !/index.html
 !/gsap.min.js
 !/test_race.py
+!/test_history.py
 !/artists.py
 !/artists.js
 !/artist_time.js
 !/artists.html
 !/test_rankings.py
+!/test_song_rankings.py
+!/test_song_links.py
 !/test_artists.py
+!/test_artist_standings.py
 !/test_music.py
+!/test_music_selection.py
 !/artist_photos.py
 !/local_media.py
 !/test_media.py
