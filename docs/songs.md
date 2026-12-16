@@ -12,7 +12,7 @@ Der erste Aufruf wertet pro Tagesstand den jeweiligen Tag und die 29 Vortage in 
 
 Die Anzahlwertung im zweiten Aufruf zählt Wiedergaben ab 30 Sekunden ohne Sprung (`skipped` oder `fwdbtn`). Bei Gleichstand entscheidet die Hördauer in Millisekunden. In der Zeitwertung entscheidet bei gleicher Hördauer die Anzahl. Bei vollständigem Gleichstand steht der kleinere Song-Schlüssel vorn.
 
-Mit `--zone` änderst du die Zeitzone. Wiederhole `--exclude-platform` für jeden weiteren exakten Plattformnamen. Mit `--step` legst du die Sekunden pro Tag in der Songansicht fest (1 bis 30, Standard 3). `--media` bleibt im Datenmodus ohne Wirkung.
+Mit `--zone` änderst du die Zeitzone. Wiederhole `--exclude-platform` für jeden weiteren exakten Plattformnamen. Mit `--step` legst du die Sekunden pro Woche in der Songansicht fest (1 bis 30, Standard 3). Bei `--step 7` dauert jeder Tag eine Sekunde. `--media` bleibt im Datenmodus ohne Wirkung.
 
 Im Ausgabeordner (`--out`, Standard `race-build`) ersetzt der Aufruf vier Dateien.
 

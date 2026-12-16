@@ -42,7 +42,10 @@ const playback = gsap.to(clock, {
   onComplete: () => button.textContent = 'Start'
 });
 slider.oninput = () => {
-  playback.pause().seek((slider.valueAsNumber + 0.5) * step);
+  const index = slider.valueAsNumber;
+  // On the first empty day the previous leader fades out past mid-day.
+  const position = charts.weeks[index].rows.length ? 0.5 : 0.95;
+  playback.pause().seek((index + position) * step);
   button.textContent = 'Start';
   show(clock.seconds);
 };

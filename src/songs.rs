@@ -29,7 +29,7 @@ pub struct Songs {
     media: Option<PathBuf>,
     #[arg(long,default_value="data",value_parser=["data","full","preview","years","all"])]
     mode: String,
-    /// Seconds per day for playback.
+    /// Seconds per week for playback.
     #[arg(long,default_value_t=3,value_parser=clap::value_parser!(u8).range(1..=30))]
     step: u8,
     /// Trailing calendar days, including the current day.

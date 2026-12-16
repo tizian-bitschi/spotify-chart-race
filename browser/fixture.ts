@@ -8,7 +8,7 @@ import { zipSync, strToU8 } from 'fflate';
 
 export { expect };
 
-export function play(date: string, artist: string, title: string, ms = 60000, id = '') {
+export function wiedergabe(date: string, artist: string, title: string, ms = 60000, id = '') {
   return {
     ts: date + 'T12:00:00Z',
     ms_played: ms,

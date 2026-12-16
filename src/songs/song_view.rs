@@ -21,7 +21,7 @@ pub(super) fn write(
     let view = include_str!("songs.html")
         .replace("GSAP_SCRIPT", include_str!("../../gsap.min.js"))
         .replace("RACE_RENDERER", include_str!("../../race.js"))
-        .replace("STEP_SECONDS", &step.to_string())
+        .replace("STEP_SECONDS", &(f64::from(step) / 7.0).to_string())
         .replace("CHARTS_JSON", &script_data(charts)?);
     fs::write(out.join("Songs.html"), view)?;
     Ok(())
