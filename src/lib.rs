@@ -3,6 +3,7 @@ pub mod audio;
 pub mod history;
 pub mod media;
 pub mod output;
+pub mod project;
 pub mod songs;
 pub mod sources;
 pub mod spotify;

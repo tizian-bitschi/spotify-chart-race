@@ -27,7 +27,7 @@ pub struct Songs {
     /// Local media directory (unused in data mode).
     #[arg(long)]
     media: Option<PathBuf>,
-    #[arg(long,default_value="data",value_parser=["data","full","preview","years","all"])]
+    #[arg(long,default_value="preview",value_parser=["data","full","preview","years","all"])]
     mode: String,
     /// Seconds per week for playback.
     #[arg(long,default_value_t=3,value_parser=clap::value_parser!(u8).range(1..=30))]
@@ -179,15 +179,25 @@ impl Songs {
                     source_s: None,
                 })
                 .collect();
+            let mut data = serde_json::to_value(&charts)?;
+            data["step"] = mix.step.into();
+            let emit = |name: &str, first: usize, len: usize, prior: usize| -> Result<()> {
+                let range = first..first + len;
+                let folder = self.out.join(name);
+                let audio = mix.write(&folder, &days[range.clone()], prior)?;
+                let duration = format!("{:.8}", mix.step * len as f64).parse()?;
+                crate::project::race(&folder, &media, &data, range, duration, 0., audio)
+            };
             if matches!(self.mode.as_str(), "preview" | "all") {
-                mix.write(
-                    &self.out.join("preview"),
-                    &days[..days.len().min(420 / usize::from(self.step))],
+                emit(
+                    "preview",
+                    0,
+                    days.len().min(420 / usize::from(self.step)),
                     0,
                 )?;
             }
             if matches!(self.mode.as_str(), "full" | "all") {
-                mix.write(&self.out.join("full"), &days, 0)?;
+                emit("full", 0, days.len(), 0)?;
             }
             if matches!(self.mode.as_str(), "years" | "all") {
                 let mut first = 0;
@@ -197,7 +207,7 @@ impl Songs {
                         .rev()
                         .take_while(|d| d.key == year[0].key)
                         .count();
-                    mix.write(&self.out.join(year[0].date.year().to_string()), year, prior)?;
+                    emit(&year[0].date.year().to_string(), first, year.len(), prior)?;
                     first += year.len();
                 }
             }

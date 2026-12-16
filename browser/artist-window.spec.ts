@@ -1,4 +1,4 @@
-import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, wiedergabe } from './fixture';
 
@@ -61,7 +61,7 @@ test('Die Suche findet auch Platz 11 und folgt dem Wertungsfenster', async ({ ge
 
 test('Ein später ergänztes Porträt bleibt ohne Bilddatei sichtbar', async ({ folder, generate, openView, page }) => {
   const id = 'A'.repeat(22);
-  const history = [wiedergabe('2024-01-01', 'Nord', 'Wind', 120000, id)];
+  const history = ['invalid','B'.repeat(22),id].map((key,i) => wiedergabe('2024-01-01', 'Nord', 'Wind'+i, 120000, key));
   await page.addInitScript(() => {
     const ctx = CanvasRenderingContext2D.prototype;
     const paint = ctx.drawImage;
@@ -78,9 +78,20 @@ test('Ein später ergänztes Porträt bleibt ohne Bilddatei sichtbar', async ({ 
   const png = await page.evaluate(() => document.createElement('canvas').toDataURL());
   const path = join(folder, 'out', 'portraits', id + '.png');
   mkdirSync(join(folder, 'out', 'portraits'), { recursive: true });
+  const old = path.replace('.png', '.jpg');
+  writeFileSync(old, 'old');
+  generate(history, ...options);
+  unlinkSync(old);
+  writeFileSync(path.replace('.png', '.webp'), 'alternate');
   writeFileSync(path, Buffer.from(png.split(',')[1], 'base64'));
   generate(history, ...options);
   unlinkSync(path);
+  const charts = JSON.parse(readFileSync(join(folder, 'out', 'charts.json'), 'utf8'));
+  const key = Object.keys(charts.tracks)[0];
+  const asset = join(folder, 'out', 'film', 'assets', key + '.png');
+  expect(readFileSync(asset.replace('.png', '.jpg'), 'utf8')).toBe('old');
+  expect(charts.tracks[key].film_portrait_ext).toBe('.png');
+  expect(readFileSync(asset).toString('base64')).toBe(png.split(',')[1]);
   await openView(file);
   await expect(canvas).toHaveAttribute('data-portrait', png);
 });

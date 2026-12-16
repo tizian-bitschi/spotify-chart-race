@@ -15,6 +15,7 @@ pub(super) fn overall(
     out: &Path,
     data: &serde_json::Value,
     standings: &[super::Standing<'_>],
+    audio: bool,
 ) -> Result<()> {
     let (title, renderer) = if data.get("series").is_some() {
         (
@@ -24,10 +25,17 @@ pub(super) fn overall(
     } else {
         ("All-Time Artists", include_str!("../../artists.js"))
     };
+    let engine = format!("{}\n{renderer}", include_str!("../../artist_time.js"));
+    crate::project::write(
+        &out.join("film"),
+        title,
+        data["duration"].as_f64().unwrap(),
+        audio,
+        &format!("{engine}\nconst raceChart=artistChart;"),
+        data,
+    )?;
     let script = format!(
-        "{}\n{}\nconst chartData={};\nconst standings={};\nconst changes=[];",
-        include_str!("../../artist_time.js"),
-        renderer,
+        "{engine}\nconst chartData={};\nconst standings={};\nconst changes=[];",
         script_data(data)?,
         script_data(standings)?,
     );

@@ -184,6 +184,8 @@ fn january_mix(december_day: u8) -> (String, Vec<i16>) {
         "years",
     );
     let january = dir.join("race-build/2024");
+    let index = fs::read_to_string(january.join("index.html")).unwrap();
+    assert!(index.contains(r#"<audio id="music" class="clip" data-start="0" data-duration="4" data-track-index="1" src="assets/mix.wav""#));
     (
         fs::read_to_string(january.join("cues.csv")).unwrap(),
         read_mix(&january.join("assets/mix.wav"), 4),

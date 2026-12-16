@@ -178,3 +178,24 @@ fn eleventh_song_moves_up_during_break_after_leader_expires() {
         }
     }
 }
+
+#[test]
+fn default_preview_is_portable_and_data_skips_the_project() {
+    let history = json!([{"ts":"2023-12-31T12:00:00Z", "ms_played":120000, "master_metadata_album_artist_name":"A","master_metadata_track_name":"One"}]);
+    let (dir, result) = songs(&history, &[]);
+    assert!(result.status.success());
+    let preview = dir.path().join("race-build/preview");
+    let index = fs::read_to_string(preview.join("index.html")).unwrap();
+    assert!(index.contains("data-duration=\"0.42857143\""));
+    assert!(!index.contains("<audio"));
+    assert!(preview.join("compositions/race.html").is_file());
+    assert!(preview.join("hyperframes.json").is_file());
+    assert!(
+        fs::read_to_string(preview.join("assets/gsap.min.js"))
+            .unwrap()
+            .contains("@license Copyright 2026, GreenSock")
+    );
+    let (dir, result) = songs(&history, &["--mode", "data"]);
+    assert!(result.status.success());
+    assert!(!dir.path().join("race-build/preview").exists());
+}
