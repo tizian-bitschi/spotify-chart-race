@@ -53,3 +53,5 @@ Fortschritt.txt
 *.opus
 *.aac
 *.mp4
+
+/target/

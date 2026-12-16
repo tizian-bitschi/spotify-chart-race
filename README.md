@@ -4,6 +4,24 @@
 
 Das Tool erstellt aus einer ZIP mit dem erweiterten Spotify-Hörverlauf lokale HyperFrames-Projekte. Kein API-Schlüssel, keine KI, keine automatische Übermittlung der Hörhistorie. Die erzeugten Projekte und CSV-Dateien enthalten persönliche Charts. Teile nur das Tool, wenn die Daten privat bleiben sollen.
 
+## Hörverlauf mit Rust prüfen
+
+Mit Rust und Cargo baust und testest du die Windows-EXE im Projektordner.
+
+```powershell
+cargo test --locked
+cargo build --release --locked
+.\target\release\chart-race.exe history --help
+.\target\release\chart-race.exe history .\Verlauf.zip
+.\target\release\chart-race.exe history .\Verlauf.zip --ranking plays --zone UTC --exclude-platform web
+```
+
+Für den Aufruf reichen die EXE und das ZIP mit dem erweiterten Hörverlauf. Die EXE liest die Audio-JSON-Dateien direkt im Archiv und zeigt den ersten und letzten gewerteten Kalendertag sowie die Zahl der gewerteten Wiedergaben. Sie arbeitet offline und braucht kein Python.
+
+Standardmäßig gilt die Zeitwertung (`minutes`) mit mehr als 30 Sekunden in der Zeitzone `Europe/Berlin`. Ohne `--cap-minutes` zählt die volle Hördauer. Eine positive ganze Zahl begrenzt die Minuten pro Wiedergabe. Die Anzahlwertung (`plays`) zählt ab genau 30 Sekunden, schließt übersprungene Songs aus und erlaubt keine Begrenzung. Standardmäßig zählen alle Plattformen. Wiederhole `--exclude-platform` für jeden exakt auszuschließenden Namen.
+
+`--json` gibt die Tageswerte je Song (`days` mit `plays` und `ms`) und die Songdaten einschließlich Spotify-IDs (`tracks`) aus. Diese Ausgabe enthält persönliche Daten. Bewahre sie außerhalb des Projekts auf.
+
 ## Installation
 
 Installiere Python ab 3.9, Node.js, FFmpeg und FFprobe. Unter Windows führt PowerShell die folgenden Befehle im Projektordner aus.
