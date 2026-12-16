@@ -398,3 +398,15 @@ fn concurrent_output_survives_render_and_mux() {
         error(result, "existiert bereits");
     }
 }
+
+#[test]
+fn concat_in_directory_with_spaces_and_hash() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let data = artist(root, "2023-12-31", 2, 1.);
+    let folder = "Film #1";
+    ok(export(root, &data, folder, &[]));
+    for name in ["2023.mp4", "2024.mp4", "Chart-Race-2023-2024.mp4"] {
+        audio(&root.join(folder).join(name), "adts");
+    }
+}

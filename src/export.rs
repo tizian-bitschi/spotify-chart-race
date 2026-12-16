@@ -391,14 +391,16 @@ fn mux(
 ) -> Result<()> {
     let mut cmd = Command::new("ffmpeg");
     cmd.args(["-nostdin", "-v", "error"]);
-    if start.is_none() {
-        cmd.args(["-f", "concat", "-safe", "1"]);
-    }
-    cmd.arg("-i").arg(video);
     if let Some(offset) = start {
-        cmd.arg("-ss").arg(offset.to_string());
+        cmd.arg("-i").arg(video).arg("-ss").arg(offset.to_string());
+    } else {
+        // FFmpeg resolves concat entries as URLs. A # in the list path
+        // truncates the base directory when resolving the relative clips.
+        cmd.current_dir(video.parent().context("Ordner der Videoliste fehlt")?)
+            .args(["-f", "concat", "-safe", "1", "-i"])
+            .arg(video.file_name().context("Name der Videoliste fehlt")?);
     }
-    cmd.arg("-i").arg(wav);
+    cmd.arg("-i").arg(std::path::absolute(wav)?);
     if start.is_some() {
         cmd.arg("-t").arg(duration.to_string());
     }
