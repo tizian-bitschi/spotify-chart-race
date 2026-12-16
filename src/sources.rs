@@ -172,7 +172,6 @@ impl PageLinks<'_> {
 
 fn page_source(page: &Url, body: &str) -> Result<Url> {
     let html = Html::parse_document(body);
-    let track_page = page.path().starts_with("/track/");
     let base = html
         .select(&Selector::parse("base[href]").unwrap())
         .next()
@@ -196,7 +195,7 @@ fn page_source(page: &Url, body: &str) -> Result<Url> {
         ("object[data]", "data"),
     ];
     first_link(&html, &links, &audio)
-        .or_else(|| embedded::recording(&html, &links, track_page))
+        .or_else(|| embedded::recording(&html, &links))
         .or_else(|| first_link(&html, &links, &players))
         .context("No supported HTTPS recording found")
 }

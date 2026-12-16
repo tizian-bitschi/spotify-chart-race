@@ -3,8 +3,8 @@ use scraper::{Html, Selector};
 use serde_json::Value;
 use url::Url;
 
-pub(super) fn recording(html: &Html, links: &PageLinks, track_page: bool) -> Option<Url> {
-    if track_page
+pub(super) fn recording(html: &Html, links: &PageLinks) -> Option<Url> {
+    if links.page.path().starts_with("/track/")
         && let Some(script) = html
             .select(&Selector::parse("script[data-tralbum]").unwrap())
             .next()
