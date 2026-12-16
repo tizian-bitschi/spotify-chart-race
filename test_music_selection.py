@@ -15,8 +15,8 @@ class MusicSelectionTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
-    def recording(self, track_id, hz):
-        rising_tone(self.root / f"{track_id}.wav", hz, 20)
+    def recording(self, file_stem, hz):
+        rising_tone(self.root / f"{file_stem}.wav", hz, 20)
 
     def assert_cues(self, project, expected):
         path = self.root / project / "cues.csv"
