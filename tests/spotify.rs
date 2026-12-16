@@ -48,6 +48,24 @@ fn run(
     args: &[&str],
     respond: impl Fn(&str) -> (u16, Vec<u8>),
 ) -> (Output, Vec<String>) {
+    run_server(dir, args, |path, stream| send(stream, respond(path)))
+}
+
+fn send(mut stream: std::net::TcpStream, (status, body): (u16, Vec<u8>)) {
+    write!(
+        stream,
+        "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    )
+    .unwrap();
+    stream.write_all(&body).unwrap();
+}
+
+fn run_server(
+    dir: &Path,
+    args: &[&str],
+    mut serve: impl FnMut(&str, std::net::TcpStream),
+) -> (Output, Vec<String>) {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     server.set_nonblocking(true).unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_chart-race"))
@@ -70,14 +88,7 @@ fn run(
             let request = std::str::from_utf8(&buf[..size]).unwrap();
             let path = request.split_whitespace().nth(1).unwrap();
             paths.push(path.to_owned());
-            let (status, body) = respond(path);
-            write!(
-                stream,
-                "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                body.len()
-            )
-            .unwrap();
-            stream.write_all(&body).unwrap();
+            serve(path, stream);
         } else {
             thread::sleep(std::time::Duration::from_millis(5))
         }
@@ -408,4 +419,166 @@ fn partial_http_response_retries_even_if_audio_decodes() {
         fs::read(dir.join(format!("{OTHER}.mp3"))).unwrap(),
         mp3(OTHER)
     );
+}
+
+const PHOTOS: &[&str] = &["artist-photos", "profiles.json", "--out", "photos"];
+
+#[test]
+fn portrait_matches_artist_by_name_after_missing_track() {
+    let tmp = tempfile::tempdir().unwrap();
+    let next = "bbbbbbbbbbbbbbbbbbbbbb";
+    fs::write(
+        tmp.path().join("profiles.json"),
+        format!(
+            "\u{feff}{}",
+            json!({"1234567890abcdef":{"name":"Straße","ids":[null,"bad",ID,next]}})
+        ),
+    )
+    .unwrap();
+    let (out, paths) = run(tmp.path(), PHOTOS, |path| {
+        if path == format!("/embed/track/{ID}") {
+            return (404, vec![]);
+        }
+        if path.starts_with("/embed/track/") {
+            return (
+                200,
+                embed(
+                    json!({"artists":[{"name":"Guest","uri":format!("spotify:artist:{next}")},{"name":"STRASSE","uri":format!("spotify:artist:{ID}")}]}),
+                ),
+            );
+        }
+        success(path)
+    });
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        paths,
+        [
+            format!("/embed/track/{ID}"),
+            format!("/embed/track/{next}"),
+            format!("/embed/artist/{ID}"),
+            format!("/{ID}")
+        ]
+    );
+    assert_eq!(
+        fs::read(tmp.path().join("photos/1234567890abcdef.jpg")).unwrap(),
+        jpeg()
+    );
+}
+
+fn profiles(folder: &Path, count: usize) {
+    let mut list = json!({});
+    for i in 0..count {
+        list[format!("{i:016x}")] = json!({"name":i.to_string(),"ids":[format!("{i:022}")]});
+    }
+    fs::write(folder.join("profiles.json"), list.to_string()).unwrap();
+}
+
+fn artist_response(path: &str) -> (u16, Vec<u8>) {
+    if let Some(id) = path.strip_prefix("/embed/track/") {
+        (
+            200,
+            embed(
+                json!({"artists":[{"name":id.parse::<usize>().unwrap().to_string(),"uri":format!("spotify:artist:{id}")}]}),
+            ),
+        )
+    } else {
+        success(path)
+    }
+}
+
+#[test]
+fn portrait_block_stops_queued_jobs_and_delayed_responses() {
+    for status in [403, 429] {
+        for stage in ["/embed/track/", "/embed/artist/", "/000"] {
+            let tmp = tempfile::tempdir().unwrap();
+            profiles(tmp.path(), 10);
+            let mut pending = Vec::new();
+            let (out, paths) = run_server(tmp.path(), PHOTOS, |path, stream| {
+                if !path.starts_with(stage) {
+                    return send(stream, artist_response(path));
+                }
+                pending.push((stream, artist_response(path)));
+                if pending.len() == 4 {
+                    let (blocked, _) = pending.pop().unwrap();
+                    send(blocked, (status, vec![]));
+                    thread::sleep(std::time::Duration::from_millis(150));
+                    for (stream, response) in pending.drain(..) {
+                        send(stream, response)
+                    }
+                }
+            });
+            assert!(!out.status.success());
+            assert!(
+                String::from_utf8_lossy(&out.stderr).contains(&format!("HTTP {status}")),
+                "{out:?}"
+            );
+            assert_eq!(
+                paths
+                    .iter()
+                    .filter(|p| p.starts_with("/embed/track/"))
+                    .count(),
+                4,
+                "{paths:?}"
+            );
+            assert_eq!(
+                paths
+                    .iter()
+                    .filter(|p| p.starts_with("/embed/artist/"))
+                    .count(),
+                if stage == "/embed/track/" { 0 } else { 4 }
+            );
+            assert_eq!(
+                paths.iter().filter(|p| p.starts_with("/000")).count(),
+                if stage == "/000" { 4 } else { 0 }
+            );
+            assert_eq!(tmp.path().join("photos").read_dir().unwrap().count(), 0);
+        }
+    }
+}
+
+#[test]
+fn portraits_complete_eleven_downloads() {
+    let tmp = tempfile::tempdir().unwrap();
+    profiles(tmp.path(), 11);
+    let (out, _) = run(tmp.path(), PHOTOS, artist_response);
+    assert!(out.status.success(), "{out:?}");
+    assert!(String::from_utf8_lossy(&out.stdout).contains("11/11 · 11 images"));
+    for i in 0..11 {
+        assert_eq!(
+            fs::read(tmp.path().join(format!("photos/{i:016x}.jpg"))).unwrap(),
+            jpeg()
+        );
+    }
+}
+
+#[test]
+fn portraits_reuse_existing_files_and_report_misses() {
+    let tmp = tempfile::tempdir().unwrap();
+    profiles(tmp.path(), 4);
+    let folder = tmp.path().join("photos");
+    fs::create_dir(&folder).unwrap();
+    for file in ["0000000000000000.jpg", "0000000000000000000001.webp"] {
+        fs::write(folder.join(file), b"original").unwrap();
+    }
+    let (out, paths) = run(tmp.path(), PHOTOS, |path| {
+        if path.ends_with('2') {
+            return (200, embed(json!({"artists":[]})));
+        }
+        if path.starts_with("/000") {
+            return (200, b"\xff\xd8\xffbad\xff\xd9".to_vec());
+        }
+        artist_response(path)
+    });
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(paths.len(), 4);
+    let summary = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        summary.contains("Missing 0000000000000002 2")
+            && summary.contains("Missing 0000000000000003 3")
+            && summary.contains("4/4 · 2 images")
+    );
+    assert_eq!(folder.read_dir().unwrap().count(), 2);
+    for f in folder.read_dir().unwrap() {
+        assert_eq!(fs::read(f.unwrap().path()).unwrap(), b"original")
+    }
 }

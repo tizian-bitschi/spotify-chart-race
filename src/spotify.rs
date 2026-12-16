@@ -57,6 +57,7 @@ impl Spotify {
             self.blocked.store(status.as_u16(), Ordering::SeqCst);
         }
         self.check()?;
+        response.error_for_status_ref()?;
         ensure!(status == reqwest::StatusCode::OK, "Spotify HTTP {status}");
         let mut bytes = Vec::new();
         const LIMIT: u64 = 16 * 1024 * 1024;
@@ -231,6 +232,8 @@ impl Single {
         Ok(())
     }
 }
+mod photos;
+pub use photos::Photos;
 mod import;
 pub use import::Import;
 fn validate_mp3(bytes: &[u8]) -> Result<()> {

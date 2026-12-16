@@ -1,4 +1,4 @@
-# Cover und Hörproben von Spotify
+# Cover, Hörproben und Porträts von Spotify
 
 Ersetze die Beispiel-ID durch die Spotify-ID des Songs.
 
@@ -40,6 +40,28 @@ ruft das Programm die angebotene Mediendatei ab. Hörverlauf, Tagesstände und
 Abspielzahlen bleiben lokal. Fehlende Medien meldet der Sammelimport mit
 `Missing` und dem Songschlüssel. HTTP 403 oder 429 beendet den Import sofort
 mit Fehlerstatus. Bisher gespeicherte Dateien bleiben erhalten.
+
+## Artist-Porträts
+
+```powershell
+chart-race artists Verlauf.zip --window 30 --prepare --out artists30
+chart-race artist-photos artists30/profiles.json --out artists30/portraits
+```
+
+Hast du bereits eine Profilliste, reicht der zweite Aufruf. Er ersetzt
+`artist_photos.py`. Der Zielordner ist Pflicht. Der Import verwendet vorhandene
+JPG-, JPEG-, PNG- und WebP-Dateien mit dem Artist-Schlüssel oder einer
+zugehörigen Song-ID als Dateinamen.
+
+Für fehlende Bilder prüft der Import pro Artist die ersten drei gültigen
+Song-IDs. Er vergleicht den Namen lokal ohne Beachtung der Groß- und
+Kleinschreibung. Bei einem Treffer lädt er das größte Profilbild, prüft
+die Bilddaten und speichert es unter dem Artist-Schlüssel.
+
+Bis zu vier Abrufe laufen gleichzeitig. Bei HTTP 403 oder 429 starten keine
+weiteren Abrufe und der Befehl endet mit Fehlerstatus. `Missing` nennt den
+Schlüssel und den Namen jedes Artists ohne Bild. Die Zusammenfassung zählt
+auch vorhandene Bilder mit.
 
 ## Test
 

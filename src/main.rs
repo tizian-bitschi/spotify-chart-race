@@ -9,6 +9,9 @@ enum Cli {
     Sources(chart_race::sources::Options),
     /// Import public previews and covers for selected chart weeks.
     SpotifyImport(chart_race::spotify::Import),
+    /// Fetch artist portraits using profiles.json.
+    #[command(visible_alias = "portraits")]
+    ArtistPhotos(chart_race::spotify::Photos),
     /// Download a public track preview.
     Preview(chart_race::spotify::Single),
     /// Download a public album or track cover.
@@ -42,6 +45,7 @@ fn main() -> anyhow::Result<()> {
     match Cli::parse() {
         Cli::Sources(options) => chart_race::sources::run(options),
         Cli::SpotifyImport(args) => args.run(),
+        Cli::ArtistPhotos(args) => args.run(),
         Cli::Preview(args) => args.preview(),
         Cli::Cover(args) => args.run(),
         Cli::Media {
