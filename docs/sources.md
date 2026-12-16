@@ -27,26 +27,27 @@ Die erste Abtastrate und den FLAC-Codec mit FFprobe kontrollieren.
 
 ## Vergleich mit dem früheren Downloader
 
-[Der Aufruf in 8b6cee3](https://github.com/tizian-bitschi/spotify-chart-race/blob/8b6cee3/src/chart_race/media/quellen.py)
-wählte mit `--no-playlist --max-downloads 1 -f bestaudio/best` eine Aufnahme aus.
-Die folgenden Quelltextverweise beziehen sich auf die Vergleichsversion
-2026.12.12. Die damals installierte Version ist unbekannt.
+Der Aufruf in 8b6cee3 wählte mit `--no-playlist --max-downloads 1 -f bestaudio/best`
+eine Aufnahme aus. [Issue #33](https://github.com/tizian-bitschi/spotify-chart-race/issues/33)
+dokumentiert den Vergleich mit Version 2026.12.12. Die damals installierte
+Version ist unbekannt.
 
-- [Bandcamp](https://github.com/yt-dlp/yt-dlp/blob/2026.12.12/yt_dlp/extractor/bandcamp.py)
-  liest auf Songseiten `trackinfo[0].file` aus `data-tralbum`. Rust erkennt diese
-  Struktur unter `/track/` bei genau einem Eintrag und nimmt die erste gültige
-  HTTPS-Adresse in alphabetischer Reihenfolge der Formatschlüssel.
-  Separate Downloadseiten und Alben fehlen.
-- Die [allgemeine Seitenerkennung](https://github.com/yt-dlp/yt-dlp/blob/2026.12.12/yt_dlp/extractor/generic.py)
-  verwendet [JSON-LD und JW Player](https://github.com/yt-dlp/yt-dlp/blob/2026.12.12/yt_dlp/extractor/common.py).
+- Bandcamp liest auf Songseiten `trackinfo[0].file` aus `data-tralbum`.
+  Rust erkennt diese Struktur unter `/track/` bei genau einem Eintrag.
+  FLAC, ALAC, WAV und AIFF haben Vorrang. Innerhalb der verlustfreien
+  und der übrigen Formate zählt die höchste Bitrate aus dem Formatschlüssel,
+  etwa `mp3-320` vor `mp3-128`. Separate Downloadseiten und Alben fehlen.
+- Die allgemeine Seitenerkennung verwendet JSON-LD und JW Player.
   Rust liest `contentUrl` aus dem ersten passenden `AudioObject` oder
   `VideoObject`, auch in Arrays und `@graph`. Bei JW Player muss das Skript
   allein aus `jwplayer("id").setup({"sources":[{"file":"/aufnahme"}]});`
   mit gültigem JSON bestehen. Eine Quelle mit MIME-Typ `audio/*` hat Vorrang.
-  Der Import überspringt DRM-Quellen und führt kein JavaScript aus.
+  Innerhalb der beiden Gruppen zählt die höchste numerische Angabe in
+  `bitrate`. Der Import überspringt DRM-Quellen und führt kein JavaScript aus.
 
 Nach HTML-Audio und Open Graph Audio prüft Rust die eingebetteten Daten
-vor Videoelementen und iframes. Die Tests in `tests/sources.rs` mit dem
+vor Videoelementen und iframes. Links auf dieselbe Seite überspringt er
+auch bei abweichendem Fragment. Die Tests in `tests/sources.rs` mit dem
 Namensbestandteil `embedded` prüfen lokale Nachbildungen, die abgerufenen
 Pfade und FLAC mit 32 kHz. Sie belegen die unterstützten Datenstrukturen.
 Echte Anbieter und der frühere Downloader wurden dafür nicht aufgerufen.

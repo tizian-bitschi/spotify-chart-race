@@ -1,16 +1,9 @@
+use super::PageLinks;
 use scraper::{Html, Selector};
 use serde_json::Value;
 use url::Url;
 
-fn media_url(base: &Url, value: &Value) -> Option<Url> {
-    let path = value.as_str()?.trim();
-    if path.is_empty() {
-        return None;
-    }
-    base.join(path).ok().filter(super::approved)
-}
-
-pub(super) fn recording(html: &Html, base: &Url, track_page: bool) -> Option<Url> {
+pub(super) fn recording(html: &Html, links: &PageLinks, track_page: bool) -> Option<Url> {
     if track_page
         && let Some(script) = html
             .select(&Selector::parse("script[data-tralbum]").unwrap())
@@ -22,17 +15,24 @@ pub(super) fn recording(html: &Html, base: &Url, track_page: bool) -> Option<Url
         };
         return track["file"]
             .as_object()?
-            .values()
-            .find_map(|file| media_url(base, file));
+            .iter()
+            .filter_map(|(format, file)| {
+                let url = links.resolve(file.as_str()?)?;
+                let (codec, rate) = format.split_once('-').unwrap_or((format, ""));
+                let lossless = matches!(codec, "flac" | "alac" | "wav" | "aiff");
+                Some(((lossless, rate.parse::<u32>().unwrap_or_default()), url))
+            })
+            .max_by_key(|(quality, _)| *quality)
+            .map(|(_, url)| url);
     }
     for script in html.select(&Selector::parse("script").unwrap()) {
         let text = script.text().collect::<String>();
-        if let Some(url) = jw_player(base, &text) {
+        if let Some(url) = jw_player(links, &text) {
             return Some(url);
         }
         if script.attr("type") == Some("application/ld+json")
             && let Ok(data) = serde_json::from_str::<Value>(&text)
-            && let Some(url) = linked_media(base, &data)
+            && let Some(url) = linked_media(links, &data)
         {
             return Some(url);
         }
@@ -40,18 +40,18 @@ pub(super) fn recording(html: &Html, base: &Url, track_page: bool) -> Option<Url
     None
 }
 
-fn linked_media(base: &Url, data: &Value) -> Option<Url> {
+fn linked_media(links: &PageLinks, data: &Value) -> Option<Url> {
     if let Some(items) = data.as_array() {
-        return items.iter().find_map(|item| linked_media(base, item));
+        return items.iter().find_map(|item| linked_media(links, item));
     }
     if matches!(data["@type"].as_str(), Some("AudioObject" | "VideoObject")) {
-        return media_url(base, &data["contentUrl"]);
+        return links.resolve(data["contentUrl"].as_str()?);
     }
     data.get("@graph")
-        .and_then(|graph| linked_media(base, graph))
+        .and_then(|graph| linked_media(links, graph))
 }
 
-fn jw_player(base: &Url, script: &str) -> Option<Url> {
+fn jw_player(links: &PageLinks, script: &str) -> Option<Url> {
     let (id, args) = script
         .trim()
         .trim_end_matches(';')
@@ -69,21 +69,19 @@ fn jw_player(base: &Url, script: &str) -> Option<Url> {
     if data.get("playlist").is_some() || data.get("drm").is_some() {
         return None;
     }
-    let sources = data["sources"].as_array()?;
-    let mut fallback = None;
-    for source in sources {
-        if source.get("drm").is_some() {
-            continue;
-        }
-        if let Some(url) = media_url(base, &source["file"]) {
-            if source["type"]
+    data["sources"]
+        .as_array()?
+        .iter()
+        .rev()
+        .filter(|source| source.get("drm").is_none())
+        .filter_map(|source| {
+            let url = links.resolve(source["file"].as_str()?)?;
+            let audio = source["type"]
                 .as_str()
-                .is_some_and(|kind| kind.starts_with("audio/"))
-            {
-                return Some(url);
-            }
-            fallback.get_or_insert(url);
-        }
-    }
-    fallback
+                .is_some_and(|kind| kind.starts_with("audio/"));
+            let bitrate = source["bitrate"].as_u64().unwrap_or_default();
+            Some(((audio, bitrate), url))
+        })
+        .max_by_key(|(quality, _)| *quality)
+        .map(|(_, url)| url)
 }

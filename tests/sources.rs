@@ -435,6 +435,11 @@ fn imports_embedded_recording() {
         r#"<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"ImageObject","contentUrl":"/ads"},{"@type":"AudioObject","contentUrl":"/file"}]}</script>"#,
         r#"<script type="application/ld+json">[{"@context":"https://schema.org","@type":"VideoObject","contentUrl":"../file"}]</script>"#,
         r#"<script>jwplayer('player').setup({"sources":[{"file":"/ads","type":"video/mp4"},{"file":"/file","type":"audio/wav"}]});</script>"#,
+        r##"<script type="application/ld+json">{"@type":"VideoObject","contentUrl":"#video"}</script><video src="/file"></video>"##,
+        r#"<base href="/other/"><audio src="/track/song#self"></audio><video src="../file"></video>"#,
+        r#"<script data-tralbum='{"trackinfo":[{"file":{"mp3-128":"/ads","mp3-320":"/file"}}]}'></script>"#,
+        r#"<script data-tralbum='{"trackinfo":[{"file":{"mp3-320":"/ads","wav":"/file"}}]}'></script>"#,
+        r#"<script>jwplayer("id").setup({"sources":[{"file":"/ads","type":"audio/mpeg","bitrate":128},{"file":"/file","type":"audio/mpeg","bitrate":320}]});</script>"#,
         r#"<audio src="/file"></audio><script type="application/ld+json">{"@type":"VideoObject","contentUrl":"/ads"}</script>"#,
         r#"<script data-tralbum='{&quot;trackinfo&quot;:[{&quot;file&quot;:{&quot;mp3-128&quot;:&quot;/file&quot;}}]}'></script><iframe src="/ads"></iframe>"#,
     ] {

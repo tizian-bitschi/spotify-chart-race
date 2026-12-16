@@ -152,14 +152,33 @@ fn document(response: Response) -> Result<String> {
     ensure!(body.len() <= LIMIT as usize, "Source page too large");
     Ok(body)
 }
-fn page_source(base: &Url, body: &str) -> Result<Url> {
+struct PageLinks<'a> {
+    page: &'a Url,
+    base: Url,
+}
+
+impl PageLinks<'_> {
+    fn resolve(&self, path: &str) -> Option<Url> {
+        let path = path.trim();
+        if path.is_empty() {
+            return None;
+        }
+        let url = self.base.join(path).ok()?;
+        (approved(&url)
+            && url[..url::Position::AfterQuery] != self.page[..url::Position::AfterQuery])
+            .then_some(url)
+    }
+}
+
+fn page_source(page: &Url, body: &str) -> Result<Url> {
     let html = Html::parse_document(body);
-    let track_page = base.path().starts_with("/track/");
+    let track_page = page.path().starts_with("/track/");
     let base = html
         .select(&Selector::parse("base[href]").unwrap())
         .next()
-        .and_then(|e| base.join(e.attr("href")?).ok())
-        .unwrap_or_else(|| base.clone());
+        .and_then(|e| page.join(e.attr("href")?).ok())
+        .unwrap_or_else(|| page.clone());
+    let links = PageLinks { page, base };
     let audio = [
         ("audio[src], audio source[src]", "src"),
         (
@@ -176,20 +195,16 @@ fn page_source(base: &Url, body: &str) -> Result<Url> {
         ("iframe[src],embed[src]", "src"),
         ("object[data]", "data"),
     ];
-    first_link(&html, &base, &audio)
-        .or_else(|| embedded::recording(&html, &base, track_page))
-        .or_else(|| first_link(&html, &base, &players))
+    first_link(&html, &links, &audio)
+        .or_else(|| embedded::recording(&html, &links, track_page))
+        .or_else(|| first_link(&html, &links, &players))
         .context("No supported HTTPS recording found")
 }
 
-fn first_link(html: &Html, base: &Url, selectors: &[(&str, &str)]) -> Option<Url> {
+fn first_link(html: &Html, links: &PageLinks, selectors: &[(&str, &str)]) -> Option<Url> {
     for &(selector, attr) in selectors {
         for element in html.select(&Selector::parse(selector).unwrap()) {
-            let src = element.attr(attr).unwrap_or_default().trim();
-            if !src.is_empty()
-                && let Ok(url) = base.join(src)
-                && approved(&url)
-            {
+            if let Some(url) = element.attr(attr).and_then(|src| links.resolve(src)) {
                 return Some(url);
             }
         }
