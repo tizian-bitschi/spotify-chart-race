@@ -1,4 +1,8 @@
+use serde_json::{Value, json};
+use std::io::Write;
 use std::process::Command;
+use tempfile::NamedTempFile;
+use zip::{ZipWriter, write::SimpleFileOptions};
 
 fn cli() -> Command {
     Command::new(env!("CARGO_BIN_EXE_chart-race"))
@@ -13,11 +17,6 @@ fn help_shows_defaults() {
     assert!(help.contains("default: minutes"));
 }
 
-use serde_json::{Value, json};
-use std::io::Write;
-use tempfile::NamedTempFile;
-use zip::{ZipWriter, write::SimpleFileOptions};
-
 fn archive(files: &[(&str, String)]) -> NamedTempFile {
     let mut file = NamedTempFile::new().unwrap();
     let mut zip = ZipWriter::new(&mut file);
@@ -29,7 +28,7 @@ fn archive(files: &[(&str, String)]) -> NamedTempFile {
     file
 }
 
-fn play(ms: u64) -> Value {
+fn wiedergabe(ms: u64) -> Value {
     json!({"ts":"2024-01-31T23:15:00Z","master_metadata_album_artist_name":"Band",
         "master_metadata_track_name":"Echo","ms_played":ms})
 }
@@ -38,13 +37,13 @@ const AUDIO: &str = "folder/Streaming_History_Audio_1.json";
 
 #[test]
 fn summary_counts_duplicates_across_files_in_local_time() {
-    let mut earlier = play(50000);
+    let mut earlier = wiedergabe(50000);
     earlier["ts"] = json!("2024-01-30T12:00:00Z");
     let file = archive(&[
-        (AUDIO, json!([play(50000), earlier]).to_string()),
+        (AUDIO, json!([wiedergabe(50000), earlier]).to_string()),
         (
             "streaming_history_audio_0.JSON",
-            format!("\u{feff}{}", json!([play(50000)])),
+            format!("\u{feff}{}", json!([wiedergabe(50000)])),
         ),
         ("Streaming_History_Video.json", "ignored".into()),
     ]);
@@ -77,22 +76,22 @@ fn details(records: Value, args: &[&str]) -> Value {
 
 #[test]
 fn rankings_apply_different_skip_and_duration_rules_before_capping() {
-    let mut skipped = play(120000);
+    let mut skipped = wiedergabe(120000);
     skipped["skipped"] = json!(true);
-    let mut forward = play(31000);
+    let mut forward = wiedergabe(31000);
     forward["reason_end"] = json!("fwdbtn");
-    let mut missing = play(60000);
+    let mut missing = wiedergabe(60000);
     missing["master_metadata_track_name"] = Value::Null;
-    let mut empty = play(60000);
+    let mut empty = wiedergabe(60000);
     empty["master_metadata_album_artist_name"] = json!("");
-    let mut phone = play(60000);
+    let mut phone = wiedergabe(60000);
     phone["platform"] = json!("phone");
-    let mut web = play(60000);
+    let mut web = wiedergabe(60000);
     web["platform"] = json!("web");
     let records = json!([
-        play(29999),
-        play(30000),
-        play(30001),
+        wiedergabe(29999),
+        wiedergabe(30000),
+        wiedergabe(30001),
         skipped,
         forward,
         missing,
@@ -132,7 +131,7 @@ fn offline_time_applies_only_within_thirty_days_before_sync() {
     ]
     .into_iter()
     .map(|stamp| {
-        let mut record = play(60000);
+        let mut record = wiedergabe(60000);
         record["ts"] = json!("2024-01-31T12:00:00Z");
         record["offline"] = json!(true);
         record["offline_timestamp"] = json!(stamp);
@@ -150,10 +149,10 @@ fn offline_time_applies_only_within_thirty_days_before_sync() {
 
 #[test]
 fn same_song_keeps_one_key_and_all_valid_ids_in_frequency_order() {
-    let mut first = play(120000);
+    let mut first = wiedergabe(120000);
     first["master_metadata_album_album_name"] = json!("Original");
     first["spotify_track_uri"] = json!("spotify:track:aaaaaaaaaaaaaaaaaaaaaa");
-    let mut second = play(120000);
+    let mut second = wiedergabe(120000);
     second["master_metadata_album_album_name"] = json!("Neu");
     second["spotify_track_uri"] = json!("spotify:track:bbbbbbbbbbbbbbbbbbbbbb");
     let mut invalid = second.clone();
@@ -196,18 +195,24 @@ fn invalid_inputs_explain_failure_without_printing_history() {
         "Invalid audio history JSON",
     );
     fails(
-        &archive(&[(AUDIO, json!([play(30000)]).to_string())]),
+        &archive(&[(AUDIO, json!([wiedergabe(30000)]).to_string())]),
         &[],
         "No qualifying tracks",
     );
-    let mut bad = play(60000);
+    let mut invalid_duration = wiedergabe(60000);
+    invalid_duration["ms_played"] = json!("60000");
+    for invalid in [Value::Null, invalid_duration] {
+        let mixed = archive(&[(AUDIO, json!([wiedergabe(60000), invalid]).to_string())]);
+        fails(&mixed, &["--json"], "Invalid audio history record");
+    }
+    let mut bad = wiedergabe(60000);
     bad["ts"] = json!("bad");
     fails(
         &archive(&[(AUDIO, json!([bad]).to_string())]),
         &[],
         "Invalid timestamp",
     );
-    let file = archive(&[(AUDIO, json!([play(60000)]).to_string())]);
+    let file = archive(&[(AUDIO, json!([wiedergabe(60000)]).to_string())]);
     fails(&file, &["--zone", "unknown"], "--zone");
     fails(&file, &["--ranking", "count"], "--ranking");
     fails(&file, &["--cap-minutes", "0"], "--cap-minutes");
@@ -225,7 +230,10 @@ fn copied_binary_runs_alone_with_an_archive() {
         .path()
         .join(format!("chart-race{}", std::env::consts::EXE_SUFFIX));
     std::fs::copy(env!("CARGO_BIN_EXE_chart-race"), &exe).unwrap();
-    let file = archive(&[(AUDIO, json!([play(60000), play(60000)]).to_string())]);
+    let file = archive(&[(
+        AUDIO,
+        json!([wiedergabe(60000), wiedergabe(60000)]).to_string(),
+    )]);
     std::fs::copy(file.path(), dir.path().join("history.zip")).unwrap();
     let output = Command::new(exe)
         .current_dir(dir.path())

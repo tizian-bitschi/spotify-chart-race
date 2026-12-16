@@ -1,6 +1,13 @@
+use anyhow::{Context, Result, ensure};
+use chrono::{DateTime, NaiveDate};
 use chrono_tz::Tz;
 use clap::{Args, ValueEnum};
 use indexmap::IndexMap;
+use serde::Serialize;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::{collections::BTreeMap, fs::File, io::Read, path::Path};
+use zip::ZipArchive;
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Ranking {
@@ -22,13 +29,6 @@ pub struct Options {
     #[arg(long)]
     pub cap_minutes: Option<u32>,
 }
-use anyhow::{Context, Result, ensure};
-use chrono::{DateTime, NaiveDate};
-use serde::Serialize;
-use serde_json::Value;
-use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, fs::File, io::Read, path::Path};
-use zip::ZipArchive;
 
 #[derive(Default, Serialize)]
 pub struct Score {
@@ -68,29 +68,22 @@ pub fn read_history(path: &Path, options: &Options) -> Result<History> {
         let records: Vec<Value> = serde_json::from_str(data.trim_start_matches('\u{feff}'))
             .context("Invalid audio history JSON")?;
         for record in records {
+            ensure!(
+                record.is_object(),
+                "Invalid audio history record: expected an object"
+            );
             let artist = record["master_metadata_album_artist_name"]
                 .as_str()
                 .unwrap_or_default();
             let title = record["master_metadata_track_name"]
                 .as_str()
                 .unwrap_or_default();
-            let ms = record["ms_played"].as_u64().unwrap_or_default();
-            let qualifies = match options.ranking {
-                Ranking::Minutes => ms > 30000,
-                Ranking::Plays => {
-                    ms >= 30000 && record["skipped"] != true && record["reason_end"] != "fwdbtn"
-                }
-            };
-            if artist.is_empty()
-                || title.is_empty()
-                || !qualifies
-                || options
-                    .excluded_platforms
-                    .iter()
-                    .any(|name| record["platform"] == name.as_str())
-            {
+            if artist.is_empty() || title.is_empty() {
                 continue;
             }
+            let Some(duration) = qualifying_duration(&record, options)? else {
+                continue;
+            };
             let day = play_date(&record, options.zone)?;
             let hash = Sha256::digest(format!("{artist}\0{title}"));
             let key = format!("{hash:x}")[..16].to_owned();
@@ -104,9 +97,6 @@ pub fn read_history(path: &Path, options: &Options) -> Result<History> {
                 .add(&record);
             let score = history.days.entry(day).or_default().entry(key).or_default();
             score.plays += 1;
-            let duration = options
-                .cap_minutes
-                .map_or(ms, |cap| ms.min(u64::from(cap) * 60000));
             score.ms = score
                 .ms
                 .checked_add(duration)
@@ -123,6 +113,36 @@ pub fn read_history(path: &Path, options: &Options) -> Result<History> {
         .collect();
     Ok(history)
 }
+
+fn qualifying_duration(record: &Value, options: &Options) -> Result<Option<u64>> {
+    let ms = match &record["ms_played"] {
+        Value::Null => return Ok(None),
+        value if value.as_i64().is_some_and(|n| n < 0) => return Ok(None),
+        value => value
+            .as_u64()
+            .context("Invalid audio history record: expected integer ms_played")?,
+    };
+    let qualifies = match options.ranking {
+        Ranking::Minutes => ms > 30000,
+        Ranking::Plays => {
+            ms >= 30000 && record["skipped"] != true && record["reason_end"] != "fwdbtn"
+        }
+    };
+    if !qualifies
+        || options
+            .excluded_platforms
+            .iter()
+            .any(|name| record["platform"] == name.as_str())
+    {
+        return Ok(None);
+    }
+    Ok(Some(
+        options
+            .cap_minutes
+            .map_or(ms, |cap| ms.min(u64::from(cap) * 60000)),
+    ))
+}
+
 fn play_date(record: &Value, zone: Tz) -> Result<NaiveDate> {
     let synced = DateTime::parse_from_rfc3339(record["ts"].as_str().context("Missing timestamp")?)
         .context("Invalid timestamp")?
