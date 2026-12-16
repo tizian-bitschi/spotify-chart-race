@@ -1,7 +1,7 @@
 mod view;
 
 use crate::audio::{AudioDay, Mix};
-use crate::history::{History, Options, Ranking, read_history};
+use crate::history::{History, Options, Ranking, Score, read_history};
 use crate::output::write_json;
 use anyhow::{Context, Result, ensure};
 use chrono_tz::Tz;
@@ -64,7 +64,14 @@ impl Command {
         )?;
         if self.window.is_some() {
             let portraits = self.portraits.unwrap_or_else(|| self.out.join("portraits"));
-            return rolling(&history, &self.out, &self.media, step, self.prepare, &portraits);
+            return rolling(
+                &history,
+                &self.out,
+                &self.media,
+                step,
+                self.prepare,
+                &portraits,
+            );
         }
         cumulative(&history, &self.out, &self.media, step, self.lines)
     }
@@ -109,11 +116,7 @@ fn cumulative(history: &History, out: &Path, media: &Path, step: f64, lines: boo
                 total
                     .songs
                     .entry(key)
-                    .or_insert(SongTotal {
-                        ms: 0,
-                        first_day: index,
-                        order: score.first_seen.1,
-                    })
+                    .or_insert_with(|| SongTotal::new(index, score))
                     .ms += score.ms;
                 top.insert(name);
                 if lines {
@@ -318,7 +321,6 @@ fn write_csv(path: &Path, standings: &[Standing]) -> Result<()> {
     csv.finish()
 }
 
-#[derive(Default)]
 struct SongTotal {
     ms: u64,
     first_day: usize,
@@ -326,6 +328,14 @@ struct SongTotal {
 }
 
 impl SongTotal {
+    fn new(first_day: usize, score: &Score) -> Self {
+        Self {
+            ms: 0,
+            first_day,
+            order: score.first_seen.1,
+        }
+    }
+
     fn rank(&self) -> (Reverse<u64>, usize, usize) {
         (Reverse(self.ms), self.first_day, self.order)
     }
@@ -382,11 +392,10 @@ fn rolling(
                 let name = history.tracks[key].artist.as_str();
                 touched.insert(name);
                 let total = active.entry(name).or_default();
-                let song = total.songs.entry(key).or_insert(SongTotal {
-                    ms: 0,
-                    first_day: index,
-                    order: score.first_seen.1,
-                });
+                let song = total
+                    .songs
+                    .entry(key)
+                    .or_insert_with(|| SongTotal::new(index, score));
                 if day == date {
                     total.ms = total
                         .ms
