@@ -4,10 +4,10 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, path::Path};
 
-const AUDIO: &[&str] = &["mp3", "m4a", "wav", "flac", "ogg", "opus", "aac", "mp4"];
-const IMAGE: &[&str] = &["jpg", "jpeg", "png", "webp"];
+pub(crate) const AUDIO: &[&str] = &["mp3", "m4a", "wav", "flac", "ogg", "opus", "aac", "mp4"];
+pub(crate) const IMAGE: &[&str] = &["jpg", "jpeg", "png", "webp"];
 
-fn find<'a>(
+pub(crate) fn find<'a>(
     folder: &Path,
     key: &'a str,
     ids: impl IntoIterator<Item = &'a String>,

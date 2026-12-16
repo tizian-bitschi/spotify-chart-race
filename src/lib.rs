@@ -4,3 +4,4 @@ pub mod history;
 pub mod media;
 pub mod output;
 pub mod songs;
+pub mod spotify;
