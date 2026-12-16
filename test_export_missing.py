@@ -36,17 +36,22 @@ class ExportWithGaps(unittest.TestCase):
 
     def check_gap(self, status):
         self.record("A", 3)
-        out = self.root / "blocked"
-        with self.assertRaisesRegex(SystemExit, r"Fehlende oder kurze Aufnahmen.*Musikeinsaetze\.csv"):
-            run_export(self.root, out, "--step", "14", forbid_render=True)
-        self.check_cues(out, "ready", status)
+        with self.subTest(ranking="minutes", cue="Second 2-4 s", allow_missing=False):
+            out = self.root / "blocked"
+            with self.assertRaisesRegex(SystemExit, r"Fehlende oder kurze Aufnahmen.*Musikeinsaetze\.csv"):
+                run_export(self.root, out, "--step", "14", forbid_render=True)
+            self.check_cues(out, "ready", status)
 
-        out = self.root / "allowed"
-        run_export(self.root, out, "--step", "14", "--allow-missing")
-        self.check_cues(out, "ready", status)
+        with self.subTest(ranking="minutes", cue="Second 2-4 s", allow_missing=True):
+            out = self.root / "allowed"
+            run_export(self.root, out, "--step", "14", "--allow-missing")
+            self.check_cues(out, "ready", status)
+            self.check_mix(out, status)
+
+    def check_mix(self, out, status):
         with wave.open(str(out / "build/master/assets/mix.wav")) as audio:
             rate = audio.getframerate()
-            self.assertEqual(audio.getnframes(), 4 * rate)
+            self.assertEqual(audio.getnframes(), 4 * rate, "Full mix 0-4 s")
             audio.setpos(rate // 2)
             peak = max(map(abs, memoryview(audio.readframes(rate)).cast("h")))
             self.assertGreater(peak, 1000, "First at 0.5-1.5 s (16-bit PCM)")
@@ -64,7 +69,8 @@ class ExportWithGaps(unittest.TestCase):
         self.check_gap("short")
 
     def test_allow_missing_still_requires_audio(self):
-        out = self.root / "no-audio"
-        with self.assertRaisesRegex(RuntimeError, "Tonspur fehlt"):
-            run_export(self.root, out, "--step", "14", "--allow-missing", forbid_render=True)
-        self.check_cues(out, "missing", "missing")
+        with self.subTest(ranking="minutes", cue="First 0-2 s, Second 2-4 s", allow_missing=True):
+            out = self.root / "no-audio"
+            with self.assertRaisesRegex(RuntimeError, "Tonspur fehlt"):
+                run_export(self.root, out, "--step", "14", "--allow-missing", forbid_render=True)
+            self.check_cues(out, "missing", "missing")

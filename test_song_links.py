@@ -79,7 +79,8 @@ class SongDataTests(unittest.TestCase):
             self.assertEqual(standings, [
                 ("Nord", "Wind", 3), ("Süd", "Wind", 1), ("Nord", "Wind Live", 1),
             ])
-            self.assertEqual(self.tracks[self.days[day][0]["k"]]["album"], "Studio")
+            leader = self.days[day][0]
+            self.assertEqual(self.tracks[leader["k"]]["album"], "Studio")
             self.assertEqual([row["album"] for row in self.winners], ["Studio"])
 
     def test_returning_leader_appears_once_and_invalid_id_keeps_song_without_link(self):
@@ -112,7 +113,7 @@ class SongLinksTests(BrowserTestCase):
                     link = self.entries.get_by_role("link", name=label, exact=True)
                     self.assertEqual(link.get_attribute("href"), SPOTIFY + track)
 
-    def test_search_finds_returning_leader_without_link_and_other_winner(self):
+    def test_search_finds_returning_leader_without_link_and_other_leader(self):
         self.open_links(returning_leader())
 
         def visible_songs():
