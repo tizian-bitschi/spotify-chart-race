@@ -43,7 +43,7 @@ class SongRankingTests(unittest.TestCase):
                 self.assertEqual([title for title, _, _ in rows],
                                  ["11", "10", "9", "8", "7", "6", "5", "4", "3", "2"])
 
-    def test_more_plays_break_equal_listening_time(self):
+    def test_higher_playback_count_breaks_listening_time_tie(self):
         records = [song("B", 90), song("A", 40), song("A", 50)]
         with self.subTest(ranking="minutes", day=DAY):
             self.assertEqual(standings(records, "minutes")[DAY],

@@ -48,13 +48,15 @@ class MusicSelectionTests(unittest.TestCase):
         self.assert_pitch("film", 9, 630)
         self.assert_pitch("film", 11, 750)
 
-    def test_artist_top_10_uses_next_longest_available_song(self):
+    def test_artist_top_10_uses_next_longest_available_song_by_same_artist(self):
         self.recording("B" * 22, 440)
         self.recording("C" * 22, 660)
+        self.recording("D" * 22, 880)
         build_charts(self.root, [
             wiedergabe("2024-01-01", "Artist", 1, "Shortest", "C" * 22),
             wiedergabe("2024-01-01", "Artist", 5, "Missing", "A" * 22),
             wiedergabe("2024-01-01", "Artist", 3, "Fallback", "B" * 22),
+            wiedergabe("2024-01-01", "Other", 4, "Rival", "D" * 22),
             wiedergabe("2024-01-03", "Artist", 1, "Missing", "A" * 22),
         ], "--seconds-per-day", "1", "--window", "30")
         self.assert_cues("film", [(0, 3, "Fallback", 1.25, "ready")])
@@ -71,7 +73,8 @@ class MusicSelectionTests(unittest.TestCase):
         ], "--mode", "full", "--window", "7", "--step", "7", script="race.py")
         days = json.loads((self.root / "charts.json").read_text("utf8"))["weeks"]
         self.assertEqual([d["date"] for d in days if not d["rows"]],
-                         ["2024-01-08", "2024-01-09", "2024-01-10"])
+                         ["2024-01-08", "2024-01-09", "2024-01-10"],
+                         "Song Top 10 by listening time, silent cue at 7-10s")
         self.assert_cues("full", [
             (0, 7, "Song", 2, "ready"),
             (7, 10, "", 0, "silence"),
@@ -82,6 +85,7 @@ class MusicSelectionTests(unittest.TestCase):
             rate = audio.getframerate()
             audio.setpos(8 * rate)
             gap = audio.readframes(rate)
-            self.assertEqual(len(gap), rate * audio.getnchannels() * audio.getsampwidth())
+            self.assertEqual(len(gap), rate * audio.getnchannels() * audio.getsampwidth(),
+                             "Song Top 10 at 8-9s")
             self.assertFalse(any(gap), "Song Top 10 expected silence at 8-9s")
         self.assert_pitch("full", 11, 340)

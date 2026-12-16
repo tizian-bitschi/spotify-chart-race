@@ -51,7 +51,7 @@ class ArtistCsvTests(unittest.TestCase):
             overall=[("1", "Early", "20,00", "3", "2"), ("2", "Late", "5,00", "1", "1")],
         )
 
-    def test_exact_duration_then_plays_then_case_insensitive_name_then_spelling(self):
+    def test_exact_duration_then_playback_count_then_case_insensitive_name_then_spelling(self):
         expected = [
             ("1", "Zulu", "2,25", "1", "1"),
             ("2", "Delta", "2,00", "2", "1"),
