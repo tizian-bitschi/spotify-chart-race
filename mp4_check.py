@@ -62,9 +62,13 @@ def image(path, seconds):
     ])
 
 
+def read_day(frame):
+    return read_label(frame, "56:40:692:251", digits=True)
+
+
 def labels(frame):
     return (
-        read_label(frame, "56:40:692:251", digits=True),
+        read_day(frame),
         read_label(frame, "390:100:495:478"),
         read_label(frame, "300:40:262:795"),
         read_label(frame, "300:40:262:889"),
@@ -93,7 +97,8 @@ class YearBoundary(unittest.TestCase):
     def check_export(self, out):
         full = out / "Chart-Race-2023-2024.mp4"
         december, january = out / "2023.mp4", out / "2024.mp4"
-        for path, duration in [(full, 12), (december, 6), (january, 6)]:
+        cut = 6
+        for path, duration in [(full, 12), (december, cut), (january, 12 - cut)]:
             streams = json.loads(subprocess.check_output([
                 "ffprobe", "-v", "error", "-show_streams", "-of", "json", path,
             ]))["streams"]
@@ -107,11 +112,11 @@ class YearBoundary(unittest.TestCase):
         # The full film copies the annual video streams without re-encoding.
         for path, offset, boundary, middle, day, month, crop, ranks in [
             (december, 0, 179 / 30, 5.5, "31", "DEC 2023", "270:60:410:168", ("BLUE", "GREEN")),
-            (january, 6, 0, 0.5, "01", "JAN 2024", "270:60:740:168", ("GREEN", "BLUE")),
+            (january, cut, 0, 0.5, "01", "JAN 2024", "270:60:740:168", ("GREEN", "BLUE")),
         ]:
             frame = image(path, boundary)
             self.assertTrue(frame == image(full, offset + boundary), path.name)
-            self.assertEqual(read_label(frame, "56:40:692:251", digits=True), day)
+            self.assertEqual(read_day(frame), day)
             self.assertEqual(read_label(frame, crop), month)
             # At the boundary the two lower ranks cross. Read at rest.
             frame = image(path, middle)
@@ -125,7 +130,8 @@ class YearBoundary(unittest.TestCase):
         ], [(0, 10, 1.25), (10, 12, 1.25)])
         # Sample either side of the cut and either side of the scheduled crossfade.
         centers = [5.9, 6.1, 9.5, 10.5]
-        annual = frequencies(december, [5.9]) + frequencies(january, [0.1, 3.5, 4.5])
+        annual = frequencies(december, [t for t in centers if t < cut])
+        annual += frequencies(january, [t - cut for t in centers if t >= cut])
         for t, hz, part in zip(centers, frequencies(full, centers), annual):
             cue = next(c for c in cues if float(c["start_s"]) <= t < float(c["end_s"]))
             source = float(cue["source_s"]) + t - float(cue["start_s"])
