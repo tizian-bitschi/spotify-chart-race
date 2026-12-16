@@ -1,15 +1,16 @@
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
-use zip::{ZipWriter, write::SimpleFileOptions};
+mod common;
+
+fn archive(history: Value) -> TempDir {
+    let dir = tempdir().unwrap();
+    common::write_history(dir.path().join("history.zip"), &history);
+    dir
+}
 
 fn run(history: Value, args: &[&str]) -> TempDir {
-    let dir = tempdir().unwrap();
-    let mut zip = ZipWriter::new(fs::File::create(dir.path().join("history.zip")).unwrap());
-    zip.start_file("Streaming_History_Audio.json", SimpleFileOptions::default())
-        .unwrap();
-    serde_json::to_writer(&mut zip, &history).unwrap();
-    zip.finish().unwrap();
+    let dir = archive(history);
     let result = Command::new(env!("CARGO_BIN_EXE_chart-race"))
         .current_dir(dir.path())
         .args(["artists", "history.zip", "--out", ".", "--media", "."])
@@ -38,23 +39,23 @@ fn overall_matches_reference() {
         spec["files"]["Top-30.csv"]
     );
 }
-fn play(day: u32, name: &str, title: &str, ms: u64) -> Value {
+fn wiedergabe(day: u32, name: &str, title: &str, ms: u64) -> Value {
     json!({"ts":format!("2024-01-{day:02}T12:00:00Z"),"master_metadata_album_artist_name":name,"master_metadata_track_name":title,"ms_played":ms})
 }
 
 #[test]
 fn lines_keep_every_artist_before_entry_and_through_reentry() {
     let mut records: Vec<_> = (0..30)
-        .map(|i| play(1, &format!("A{i:02}"), "hit", 120000))
+        .map(|i| wiedergabe(1, &format!("A{i:02}"), "hit", 120000))
         .collect();
     records.extend([
-        play(1, "C", "one", 60000),
-        play(3, "C", "two", 60000),
-        play(3, "C", "one", 31000),
-        play(5, "C", "one", 60000),
-        play(1, "D", "lost", 40000),
+        wiedergabe(1, "C", "one", 60000),
+        wiedergabe(3, "C", "two", 60000),
+        wiedergabe(3, "C", "one", 31000),
+        wiedergabe(5, "C", "one", 60000),
+        wiedergabe(1, "D", "lost", 40000),
     ]);
-    records.extend((0..30).map(|i| play(4, &format!("A{i:02}"), "hit", 60000)));
+    records.extend((0..30).map(|i| wiedergabe(4, &format!("A{i:02}"), "hit", 60000)));
     let dir = run(json!(records), &["--lines", "--seconds-per-day", "1"]);
     let data = read(&dir, "artists.json");
     assert_eq!(data["names"][0], "C");
@@ -84,16 +85,16 @@ fn lines_keep_every_artist_before_entry_and_through_reentry() {
 }
 
 #[test]
-fn milliseconds_before_plays_then_unicode_casefold_then_spelling() {
+fn milliseconds_before_wiedergaben_then_unicode_casefold_then_spelling() {
     let dir = run(
         json!([
-            play(1, "Straße", "a", 120000),
-            play(1, "STRASSE", "b", 120000),
-            play(1, "Strauß", "c", 120000),
-            play(1, "Z", "d", 120001),
-            play(1, "Ω", "e", 60000),
-            play(1, "Ω", "e", 60000),
-            play(1, "=x;y", "f", 59999)
+            wiedergabe(1, "Straße", "a", 120000),
+            wiedergabe(1, "STRASSE", "b", 120000),
+            wiedergabe(1, "Strauß", "c", 120000),
+            wiedergabe(1, "Z", "d", 120001),
+            wiedergabe(1, "Ω", "e", 60000),
+            wiedergabe(1, "Ω", "e", 60000),
+            wiedergabe(1, "=x;y", "f", 59999)
         ]),
         &[],
     );
@@ -117,4 +118,19 @@ fn invalid_speed_fails_before_reading_archive() {
         assert!(!output.status.success());
         assert!(String::from_utf8_lossy(&output.stderr).contains("1/30"));
     }
+}
+
+#[test]
+fn rejects_overflow_across_songs_of_one_artist() {
+    let dir = archive(json!([
+        wiedergabe(1, "A", "One", u64::MAX),
+        wiedergabe(2, "A", "Two", 60000)
+    ]));
+    let result = Command::new(env!("CARGO_BIN_EXE_chart-race"))
+        .current_dir(dir.path())
+        .args(["artists", "history.zip"])
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("Listening time overflow"));
 }

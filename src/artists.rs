@@ -1,5 +1,5 @@
 use crate::history::{History, Options, Ranking, read_history};
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use chrono_tz::Tz;
 use clap::Args;
 use serde_json::json;
@@ -60,6 +60,12 @@ struct Total<'a> {
     series: Vec<(usize, u64)>,
 }
 
+impl Total<'_> {
+    fn sort_key<'a>(&'a self, name: &'a str) -> (Reverse<u64>, Reverse<u64>, &'a str, &'a str) {
+        (Reverse(self.ms), Reverse(self.plays), &self.folded, name)
+    }
+}
+
 type Standing<'a> = (&'a str, u64, u64, usize);
 
 fn cumulative(history: &History, out: &Path, step: f64, lines: bool) -> Result<()> {
@@ -76,7 +82,10 @@ fn cumulative(history: &History, out: &Path, step: f64, lines: bool) -> Result<(
                     folded: caseless::default_case_fold_str(name),
                     ..Default::default()
                 });
-                total.ms += score.ms;
+                total.ms = total
+                    .ms
+                    .checked_add(score.ms)
+                    .context("Listening time overflow")?;
                 total.plays += score.plays;
                 total.songs.insert(key);
                 top.insert(name);
@@ -90,10 +99,7 @@ fn cumulative(history: &History, out: &Path, step: f64, lines: bool) -> Result<(
         }
         // Only artists heard today can displace yesterday's top 30.
         let mut ranked: Vec<_> = top.iter().copied().collect();
-        ranked.sort_unstable_by_key(|name| {
-            let t = &totals[name];
-            (Reverse(t.ms), Reverse(t.plays), &t.folded, *name)
-        });
+        ranked.sort_unstable_by_key(|name| totals[name].sort_key(name));
         ranked.truncate(LIMIT);
         top = ranked.iter().copied().collect();
         rows.push(
@@ -104,10 +110,7 @@ fn cumulative(history: &History, out: &Path, step: f64, lines: bool) -> Result<(
         );
     }
     let mut ranked: Vec<_> = totals.keys().copied().collect();
-    ranked.sort_unstable_by_key(|name| {
-        let t = &totals[name];
-        (Reverse(t.ms), Reverse(t.plays), &t.folded, *name)
-    });
+    ranked.sort_unstable_by_key(|name| totals[name].sort_key(name));
     let standings: Vec<_> = ranked
         .iter()
         .map(|&name| {
