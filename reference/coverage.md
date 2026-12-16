@@ -77,7 +77,7 @@ gleichbleibende Teil des Testnamens in der Tabelle.
 | 59 | `test_artists.ArtistTests.test_ties_and_safe_embedding` | [artists.rs](../tests/artists.rs) `milliseconds_before_wiedergaben_then_unicode_casefold_then_spelling`<br>[artists.rs](../tests/artists.rs) `json_escapes_script_tags_and_preserves_artist_names`<br>[overall.spec.ts](../browser/overall.spec.ts) `findet auch Platz 31 und behandelt Namen als Text` |
 | 60 | `test_artists.ArtistTests.test_expiry_and_gaps` | [artists.rs](../tests/artists.rs) `expiry_resets_changes_and_leaves_empty_days` |
 | 61 | `test_artists.ArtistTests.test_rolling_counts_every_track_and_promotes_lower_ranks` | [artists.rs](../tests/artists.rs) `promotes_lower_ranks_with_all_songs_intact` |
-| 62 | `test_race.ChartTests.test_skip_flags_are_independent` | [songs.rs](../tests/songs.rs) `skip_indicators_each_exclude_a_play` |
+| 62 | `test_race.ChartTests.test_skip_flags_are_independent` | [songs.rs](../tests/songs.rs) `jedes_sprungmerkmal_schliesst_die_wiedergabe_einzeln_aus` |
 | 63 | `test_race.ChartTests.test_minutes_include_skips_above_30_seconds` | [songs.rs](../tests/songs.rs) `minutes_count_skips_above_thirty_seconds_in_full` |
 | 64 | `test_race.ChartTests.test_cap_applies_to_individual_plays_and_ties_use_count` | [songs.rs](../tests/songs.rs) `grenze_pro_wiedergabe_aendert_spitzenreiter_bei_gleicher_hoerdauer` |
 | 65 | `test_race.ChartTests.test_offline_seconds_and_milliseconds_use_local_day` | [history.rs](../tests/history.rs) `offline_seconds_and_milliseconds_use_local_new_year` |

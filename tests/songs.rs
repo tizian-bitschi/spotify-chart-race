@@ -201,7 +201,7 @@ fn continuous_leader_over_leap_day() {
 }
 
 #[test]
-fn skip_indicators_each_exclude_a_play() {
+fn jedes_sprungmerkmal_schliesst_die_wiedergabe_einzeln_aus() {
     let song = |title| wiedergabe("2024-01-03", title, 31000);
     let mut skipped = song("A");
     skipped["skipped"] = json!(true);

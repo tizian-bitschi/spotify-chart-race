@@ -17,7 +17,11 @@ verwenden.
 Die Prüfung kontrolliert die Dateinamen und Inhalte der von Git erfassten
 und der neuen, nicht ignorierten Dateien. Sie wertet die Lockdateien, den
 Cargo-Baum einschließlich Build- und Testabhängigkeiten für alle Zielsysteme,
-den installierten npm-Baum und die Konsolenausgaben aus. Die Programme laufen
+den installierten npm-Baum und die Konsolenausgaben aus. Für HyperFrames
+prüft das Skript die erste Installation im Suchpfad, die der Export findet.
+Es prüft deren Laufzeitabhängigkeiten und die Befehle für die Installation
+einschließlich der vor- und nachgelagerten Schritte. Entwicklungsabhängigkeiten
+fremder Pakete und andere globale Pakete bleiben außerhalb der Prüfung. Die Programme laufen
 in den Rust-, Referenz- und Browsertests. Unter `target/audit-…` liegen das
 lokale `build.log` mit Pfaden, `processes.log` mit Programmnamen und die
 Testdaten. Die Protokolle bleiben lokal. Das Skript setzt `BROWSER_CHANNEL` auf `chrome` und führt den [echten Filmtest](export.md#abnahme) zusätzlich zur normalen Testsuite aus.

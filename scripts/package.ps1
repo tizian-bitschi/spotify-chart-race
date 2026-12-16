@@ -19,6 +19,35 @@ function Invoke-Checked([string]$Tool, [string[]]$Options) {
     if ($LASTEXITCODE -ne 0) { throw "$Tool fehlgeschlagen, siehe $log" }
 }
 
+# Dieselbe Suche wie beim Export unter Windows, einschließlich der PATH-Reihenfolge.
+function Test-HyperFrames {
+    $hf = foreach ($dir in $env:PATH.Split(';')) {
+      $dir = $dir.Trim('"')
+      if (![IO.Path]::IsPathFullyQualified($dir)) { continue }
+      $candidate = Join-Path $dir 'node_modules/hyperframes'
+      if (Test-Path -LiteralPath "$candidate/bin/hyperframes.mjs" -PathType Leaf) { $candidate; break }
+    }
+    if (!$hf) {throw 'HyperFrames fehlt'}
+    $options = @('--prefix', $hf, 'ls', '--all', '--omit=dev')
+    Invoke-Checked npm.cmd $options
+    $paths = npm.cmd @options --parseable
+    if ($LASTEXITCODE -ne 0 -or !$paths) { throw 'HyperFrames-Abhängigkeiten fehlen' }
+    foreach ($path in $paths) {
+        $manifest = Get-Content -LiteralPath "$path/package.json" -Raw | ConvertFrom-Json -AsHashtable
+        foreach ($hook in 'preinstall', 'install', 'postinstall') {
+            $command = $manifest.scripts.$hook
+            if ($command) {
+                Assert-CleanText "$($manifest.name) $hook" $command
+                "$($manifest.name) $hook $command" | Add-Content -LiteralPath $log
+            }
+        }
+        if (!$manifest.scripts.install -and !$manifest.scripts.preinstall -and
+            (Test-Path -LiteralPath "$path/binding.gyp")) {
+            throw "Impliziter nativer Build in $($manifest.name)"
+        }
+    }
+}
+
 function Test-Portable([string]$Archive, [string]$Folder) {
     $spec = Get-Content reference/songs7.json -Raw | ConvertFrom-Json
     $data = Join-Path $Folder 'Streaming_History_Audio.json'
@@ -84,6 +113,7 @@ try {
     Invoke-Checked cargo @('tree', '--locked', '--target', 'all', '--edges', 'all')
     Invoke-Checked npm.cmd @('ci', '--ignore-scripts', '--no-fund', '--no-audit')
     Invoke-Checked npm.cmd @('ls', '--all')
+    Test-HyperFrames
     Invoke-Checked cargo @('build', '--locked', '--release', '-v', '--target-dir', "$work/build")
     Invoke-Checked cargo @('test', '--locked')
     Invoke-Checked node @('--test', 'reference/compare.test.mjs')
