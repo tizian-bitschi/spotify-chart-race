@@ -5,6 +5,8 @@ use std::path::PathBuf;
 /// Evaluate Spotify Extended Streaming History locally.
 #[derive(Parser)]
 enum Cli {
+    /// Rank album artists by cumulative listening time.
+    Artists(chart_race::artists::Command),
     /// Write daily song charts and winners.
     Songs(chart_race::songs::Songs),
     /// Show the date range and number of qualifying plays.
@@ -20,6 +22,7 @@ enum Cli {
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse() {
+        Cli::Artists(command) => command.run(),
         Cli::Songs(args) => args.run(),
         Cli::History { zip, options, json } => history(zip, options, json),
     }

@@ -1,0 +1,21 @@
+# Gesamtwertung der Artists
+
+Der Unterbefehl ersetzt den Datenexport von artists.py für die Gesamtwertung. Die beiden Aufrufe legen getrennte Ausgaben für Balken und Linien an.
+
+```powershell
+chart-race artists history.zip
+chart-race artists history.zip --lines --out artist-lines
+```
+
+Der erste Aufruf schreibt nach `artist-build`. Verwende für eigene Ausgaben mit `--out` einen privaten Ordner außerhalb des Projekts. Ein neuer Lauf ersetzt gleichnamige Dateien.
+
+* `artists.json` enthält ab dem ersten gewerteten Tag die täglichen Top 30. An Tagen ohne Wiedergaben bleibt der Tagesstand erhalten. Bei Balken verweist der Index auf die alphabetisch geordneten Namen aller Artists, die einmal die Top 30 erreicht haben.
+* Mit `--lines` folgen die Namen dem vollständigen Endstand. Für jeden Artist enthält `series` die Paare aus Tagesindex ab null und gesamter Hördauer in Millisekunden. Nur Tage mit Zuwachs erhalten einen Eintrag. Auch Zeiten vor dem ersten Eintritt zählen.
+* `standings.json` stellt den vollständigen Endstand aus der bisherigen HTML-Ansicht als eigene Datei bereit. Jede Zeile enthält Artist, Millisekunden, Anzahl der Wiedergaben und Anzahl verschiedener Songs.
+* `Top-30.csv` enthält die ersten 30 Plätze im Endstand. Erst hier rundet das Programm Minuten auf zwei Nachkommastellen.
+
+Jede gewertete Wiedergabe zählt mit ihrer gesamten Hördauer für den Albuminterpreten. Bei gleicher Hördauer gewinnt die höhere Zahl an Wiedergaben. Danach entscheidet der Name zunächst ohne Beachtung der Groß- und Kleinschreibung und zuletzt in Originalschreibweise.
+
+`--zone` legt die Zeitzone fest (Standard `Europe/Berlin`). Wiederhole `--exclude-platform` für jede auszuschließende Plattform. `--seconds-per-day` akzeptiert 1/30 bis 1 Sekunde als Dezimalzahl (Standard `0.06`). Die Dauer enthält rund vier Sekunden für den Endstand.
+
+Der Datenexport läuft lokal mit der EXE und dem ZIP-Archiv. Er akzeptiert `--media` für den Referenzaufruf und erzeugt die Zeitangaben ohne Ton. HTML und Film sind eigene Migrationsschritte.
