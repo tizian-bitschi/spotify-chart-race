@@ -232,3 +232,19 @@ fn full_window_standings_follow_duration_count_casefold_and_spelling() {
     assert_eq!(csv.lines().count(), 11);
     assert!(csv.contains("1;Zulu;2,25;1;1\r\n2;Delta;2,00;2;1\r\n3;Alpha;2,00;1;1\r\n4;alpha;2,00;1;1\r\n5;Beta;2,00;1;1"));
 }
+
+#[test]
+fn json_escapes_script_tags_and_preserves_artist_names() {
+    for args in [&[][..], &["--window", "30"][..]] {
+        let dir = run(json!([wiedergabe(1, "</script>", "hit", 60000)]), args);
+        for entry in fs::read_dir(dir.path()).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|ext| ext == "json") {
+                let text = fs::read_to_string(path).unwrap();
+                assert!(!text.contains('<'));
+                assert!(text.contains("\\u003c/script>"));
+            }
+        }
+        assert_eq!(read(&dir, "standings.json")[0][0], "</script>");
+    }
+}

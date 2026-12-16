@@ -1,4 +1,5 @@
 use crate::history::{History, Options, Ranking, read_history};
+use crate::output::write_json;
 use anyhow::{Context, Result, ensure};
 use chrono_tz::Tz;
 use clap::Args;
@@ -164,14 +165,8 @@ fn cumulative(history: &History, out: &Path, step: f64, lines: bool) -> Result<(
         );
     }
     fs::create_dir_all(out)?;
-    fs::write(
-        out.join("standings.json"),
-        serde_json::to_string(&standings)?.replace('<', "\\u003c"),
-    )?;
-    fs::write(
-        out.join("artists.json"),
-        data.to_string().replace('<', "\\u003c"),
-    )?;
+    write_json(out.join("standings.json"), &standings)?;
+    write_json(out.join("artists.json"), &data)?;
     write_csv(
         &out.join("Top-30.csv"),
         &standings[..LIMIT.min(standings.len())],
@@ -285,26 +280,14 @@ fn rolling(history: &History, out: &Path, step: f64, prepare: bool) -> Result<()
         );
     }
     fs::create_dir_all(out)?;
-    fs::write(
-        out.join("profiles.json"),
-        serde_json::to_string(&manifest)?.replace('<', "\\u003c"),
-    )?;
+    write_json(out.join("profiles.json"), &manifest)?;
     if prepare {
         return Ok(());
     }
     let charts = json!({"window_days":30,"days_per_sample":1,"ranking":"minutes","weeks":weeks,"tracks":tracks,"step":step,"artist_mode":true});
-    fs::write(
-        out.join("charts.json"),
-        charts.to_string().replace('<', "\\u003c"),
-    )?;
-    fs::write(
-        out.join("changes.json"),
-        serde_json::to_string(&changes)?.replace('<', "\\u003c"),
-    )?;
-    fs::write(
-        out.join("standings.json"),
-        serde_json::to_string(&standings)?.replace('<', "\\u003c"),
-    )?;
+    write_json(out.join("charts.json"), &charts)?;
+    write_json(out.join("changes.json"), &changes)?;
+    write_json(out.join("standings.json"), &standings)?;
     write_csv(
         &out.join("Top-10.csv"),
         &standings[..10.min(standings.len())],
