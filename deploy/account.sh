@@ -6,7 +6,7 @@ case "${1:-}" in
   enable|disable) ;;
   *) echo "usage: account.sh enable|disable" >&2; exit 1 ;;
 esac
-if [[ -f users.yml ]] && ! grep -qx '# Managed acceptance account' users.yml; then
+if [[ -f users.yml ]] && (! grep -qx '# Managed acceptance account' users.yml || [[ $(wc -l < users.yml) != 7 ]]); then
     echo "Manuell gepflegte Konten bleiben unverändert." >&2
     exit 1
 fi
@@ -27,4 +27,9 @@ users:
     password: '$digest'
 EOF
 mv users.new users.yml
+if [[ -d /opt/spotify-charts/current ]]; then
+    cd /opt/spotify-charts/current/deploy
+    docker compose restart authelia >&2
+    docker compose up -d --wait --no-recreate authelia >&2
+fi
 if [[ $1 == enable ]]; then printf '%s\n' "$password"; fi
