@@ -1,10 +1,12 @@
 import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import parse_qs
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
 SETTINGS = "settings.txt"
+ZONES = frozenset(Path(__file__).with_name("zones.txt").read_text(encoding="utf-8").splitlines())
 
 
 @dataclass(frozen=True)
@@ -37,7 +39,10 @@ def parse_view(name, params):
             raise ValueError("Ungültige Einstellungen.")
         return values[0]
 
-    options = ["--zone=" + setting("zone", "Europe/Berlin")]
+    zone = setting("zone", "Europe/Berlin")
+    if zone not in ZONES:
+        raise ValueError(f"Unbekannte Zeitzone für {name}. Gib zum Beispiel Europe/Berlin ein.")
+    options = ["--zone=" + zone]
     for platform in setting("exclude").splitlines():
         if platform:
             options.append("--exclude-platform=" + platform)
@@ -83,7 +88,6 @@ def build_charts(source, output, views):
 
 if __name__ == "__main__":
     import sys
-    from pathlib import Path
 
     try:
         source = Path(sys.argv[1])

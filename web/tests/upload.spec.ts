@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
-import { submit, download } from './jobs';
+import { download, submit, upload } from './jobs';
 import { expect, historyZip, overallLeaderRows, songLabels, test, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
 
@@ -56,11 +56,7 @@ test('Ein ungültiges ZIP erklärt den Fehler auf dem Smartphone', async ({ page
 
 test('Nach einem abgewiesenen ZIP gelingt die nächste Auswertung', async ({ page }) => {
   await login(page, 'anna');
-  await page.getByLabel('Spotify-ZIP').setInputFiles({
-    name: 'spotify.zip', mimeType: 'application/zip',
-    buffer: Buffer.from(zipSync({ 'video.json': new Uint8Array() })),
-  });
-  await page.getByRole('button', { name: 'Auswertung starten' }).click();
+  await upload(page, Buffer.from(zipSync({ 'video.json': new Uint8Array() })));
   await expect(page.getByRole('status')).toContainText('Audio');
   const job = await submit(page, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
   expect(Object.keys(await download(page, job))).toEqual(['songs-30/Songs.html', 'songs-30/winners.csv']);
@@ -127,6 +123,18 @@ test('Songfilter gelten nur für die gewählte Ansicht', async ({ page }) => {
   expect(winners('songs-30')).toContain(';West;Welle;');
   expect(winners('songs-30')).not.toContain(';Nord;Wind;');
   expect(winners('songs-7')).toContain(';Nord;Wind;');
+});
+
+test('Eine unbekannte Zeitzone wird vor der Auftragsannahme erklärt', async ({ page }) => {
+  await login(page, 'anna');
+  await page.getByText('Einstellungen', { exact: true }).click();
+  const zone = page.getByLabel('Zeitzone');
+  await zone.fill('Europe/Atlantis');
+  const history = historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]);
+  expect((await upload(page, history)).status()).toBe(400);
+  await expect(page.getByRole('status')).toContainText('Unbekannte Zeitzone');
+  await zone.fill('America/New_York');
+  await submit(page, history);
 });
 
 test('Ohne Ansicht ist kein Upload möglich', async ({ page }) => {

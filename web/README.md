@@ -33,7 +33,8 @@ Song-Top-10 über 7 Tage, die Artist-Top-10 über 30 Tage und die Gesamtwertung
 der Artists als Balken oder Linien zur Auswahl.
 
 Unter „Einstellungen“ legst du pro Ansicht die Zeitzone (Standard
-`Europe/Berlin`) und die ausgeschlossenen Plattformen fest. Trage je Zeile
+`Europe/Berlin`) und die ausgeschlossenen Plattformen fest.
+`chart-race time-zones` zeigt alle gültigen Zeitzonen an. Trage je Zeile
 einen exakten Wert des Spotify-Felds `platform` ein. Ohne Eintrag zählen alle.
 Die Zeitwertung zählt Wiedergaben über 30 Sekunden. Bei Songs kannst du
 die Minuten pro Wiedergabe begrenzen oder zur Anzahlwertung wechseln.
