@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Songfilm am Jahreswechsel · Prototyp #49</title>
+<style>
+body{max-width:48rem;margin:4vh auto;padding:0 1rem;font:1rem/1.5 system-ui;color:#19272a}
+h1,h2,p{margin:.5rem 0}h2{font-size:1.13rem;margin-top:1.2rem}
+section{padding:1rem;background:#edf6f3;border-radius:.5rem;margin:1rem 0}
+button{font:inherit;border:1px solid #19725e;border-radius:.4rem;background:white;color:#145c4c;cursor:pointer;padding:.4rem .65rem;margin:.18rem}
+button[aria-pressed=true],button:hover:enabled,#steps button:enabled{color:white;background:#14614f}
+button:disabled{opacity:.55;cursor:default}
+strong{color:#145c4c}table{width:100%;text-align:left;border-spacing:0;font-size:.95rem}
+td,th{padding:.35rem 0;border-bottom:1px solid #c9ded8}
+</style>
+<small>PROTOTYP #49 · SONG-TOP-10 · 30 TAGE</small>
+<h1>Songfilm am Jahreswechsel</h1>
+<p>Wie wechseln Cover und Hörprobe mit dem Spitzenreiter, und ab wann ist das ZIP verfügbar? Das Modell simuliert einen Auftrag mit zwei Tagesständen und lokalen Prüftönen.</p>
+<section aria-live="polite" id="state"></section>
+<h2>Frei ausprobieren</h2>
+<div id="actions"></div>
+<h2>Schritt für Schritt</h2>
+<nav id="tabs"></nav>
+<p id="guide"></p>
+<div id="steps"></div>
+<p>Ein Klick auf den Szenarionamen startet den Ablauf neu.</p>
+<script>
+const start = {phase:'Bereit', days:[], frames:0}
+function advance(s,action){
+  const next = (phase,note,changes={}) => ({...s,phase,note,...changes})
+  if(action==='reset') return start
+  if(action==='upload' && s.phase==='Bereit')
+    return next('Auswertung','Das Spotify-ZIP enthält zwei Wiedergaben.')
+  if(action==='rank' && s.phase==='Auswertung')
+    return next('Medienbeschaffung','Flut führt ab Januar mit 120 Sekunden vor Welle mit 60 Sekunden.',{
+      days:[{date:'31.12.23',song:'Welle'},{date:'01.01.24',song:'Flut'}]})
+  if(['load','gap'].includes(action) && s.phase==='Medienbeschaffung')
+    return next('Rendering','Der Medienimport ist abgeschlossen.',{days:[
+      {...s.days[0],cover:'Rot',tone:'440 Hz'},
+      {...s.days[1],cover:'Blau',tone:action==='gap'?'Stille':'880 Hz'}]})
+  if(action==='render' && s.phase==='Rendering')
+    return s.frames===0
+      ? next('Rendering','Der erste Abschnitt ist fertig. Der Gesamtfilm bleibt gesperrt.',{frames:13})
+      : next('Fertig','Der Gesamtfilm liegt im ZIP. Die Arbeitsdateien sind gelöscht.',{frames:26})
+  if(action==='cancel' && ['Auswertung','Medienbeschaffung','Rendering'].includes(s.phase))
+    return {...start,phase:'Abgebrochen',note:'Alle Prozesse sind beendet. Arbeitsdateien und Teilergebnisse sind gelöscht.'}
+  if(action==='download')
+    return next(s.phase,s.phase==='Fertig'?'Download simuliert. Das ZIP enthält songs-30/Gesamtfilm.mp4.':'Download gesperrt. Es liegt kein fertiger Film vor.')
+  return next(s.phase,'Dieser Schritt ist jetzt nicht möglich. Der Auftrag bleibt unverändert.')
+}
+</script>
+<script>
+const labels={upload:'ZIP hochladen',rank:'Tagesstände berechnen',load:'Medien laden',gap:'Medien ohne zweite Hörprobe laden',render:'Abschnitt rendern',cancel:'Abbrechen',download:'ZIP herunterladen',reset:'Zurücksetzen'}
+const scenarios=[
+ ['Jahreswechsel','Vergleiche Bild und Ton der beiden Abschnitte.','upload rank load render render download'],
+ ['Tonlücke','Die zweite Hörprobe fehlt. Achte auf den Ton im Januar.','upload rank gap render render download'],
+ ['Zu früh','Versuche, den halben Film herunterzuladen.','upload rank load render download render download'],
+ ['Abbruch','Brich nach dem ersten Abschnitt ab und prüfe den Download.','upload rank load render cancel download']
+]
+const el=id=>document.getElementById(id)
+let current,scenario,index
+function button(parent,label,run){
+  const b=document.createElement('button')
+  b.textContent=label
+  b.onclick=run
+  el(parent).append(b)
+  return b
+}
+function show(){
+  const {phase,days,frames,note}=current
+  el('state').innerHTML=`<strong>${phase}</strong> · ${frames} von 26 Bildern · 30 Bilder/s
+    <p>${note || 'Lade das ZIP hoch oder wähle ein Szenario.'}</p>
+    <table><tr><th>Tag</th><th>Platz 1</th><th>Cover</th><th>Ton</th><th>Bilder</th></tr>
+    ${days.map((d,i)=>`<tr><td>${d.date}</td><td>${d.song}</td><td>${d.cover||'offen'}</td><td>${d.tone||'offen'}</td><td>${frames>13*i?13:0}/13</td></tr>`).join('')}</table>
+    <p>Download · ${phase==='Fertig'?'ZIP mit Gesamtfilm.mp4':'gesperrt'}</p>`
+  Array.from(el('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===scenario))
+  el('steps').replaceChildren()
+  el('guide').textContent='Wähle ein Szenario, um neu zu beginnen.'
+  if(scenario===null)return
+  const [,description,actions]=scenarios[scenario]
+  el('guide').textContent=description
+  actions.split(' ').forEach((a,i)=>{
+    button('steps', (i<index?'✓ ':i+1+'. ')+labels[a],()=>{
+      current=advance(current,a)
+      index++
+      show()
+    }).disabled=i!==index
+  })
+}
+function choose(i){
+  current=start
+  scenario=i
+  index=0
+  show()
+}
+Object.entries(labels).forEach(([a,label])=>button('actions',label,()=>{
+  current=advance(current,a)
+  scenario=null
+  show()
+}))
+scenarios.forEach(([name],i)=>button('tabs',name,()=>choose(i)))
+choose(0)
+</script>
+</html>
