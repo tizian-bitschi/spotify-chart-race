@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
+import { Jobs, QuotaExceeded } from '../jobs.mjs';
+
+function setup(t, timeoutMs) {
+  const root = fs.mkdtempSync(join(tmpdir(), 'queue-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const workers = [];
+  t.mock.method(childProcess, 'spawn', (name, [command, work, output]) => {
+    const worker = new EventEmitter();
+    worker.stdin = { end: t.mock.fn() };
+    workers.push({ name, command, work, output, worker });
+    return worker;
+  });
+  const queue = new Jobs(root, Date.now, timeoutMs);
+  const submit = owner => queue.submit(owner, fs.mkdtempSync(join(root, 'upload-'))).url.split('/').pop();
+  return { workers, queue, submit };
+}
+
+test('cancellation waits for supervisor exit before cleanup and the next job', async t => {
+  const { queue, submit, workers } = setup(t);
+  const first = submit('anna');
+  assert.throws(() => submit('anna'), QuotaExceeded);
+  const next = submit('ben');
+  await setImmediate();
+  assert.equal(workers.length, 1);
+  assert.equal(queue.find('ben', next).position, 1);
+  assert.equal(await queue.cancel('ben', first), undefined);
+  const { worker, work, name, command } = workers[0];
+  assert.equal(name, 'chart-web');
+  assert.equal(command, 'supervise');
+  const cancelled = queue.cancel('anna', first);
+  assert.equal(worker.stdin.end.mock.callCount(), 1);
+  assert.ok(fs.existsSync(work));
+  worker.emit('close', 0);
+  assert.equal((await cancelled).state, 'cancelled');
+  assert.ok(!fs.existsSync(work));
+
+  const second = workers[1];
+  fs.writeFileSync(join(second.work, 'warnings.json'), '{"songs-7":["West"]}');
+  fs.writeFileSync(second.output, 'ZIP');
+  second.worker.emit('close', 0);
+  await setImmediate();
+  assert.deepEqual(queue.find('ben', next).warnings, { 'songs-7': ['West'] });
+  assert.equal(queue.download('anna', next), undefined);
+  const fd = queue.download('ben', next);
+  assert.equal(fs.readFileSync(fd, 'utf8'), 'ZIP');
+  fs.closeSync(fd);
+});
+
+test('timeout stops the supervisor and discards partial output', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { queue, submit, workers } = setup(t, () => 1000);
+  const key = submit('anna');
+  await setImmediate();
+  const { worker, output } = workers[0];
+  fs.writeFileSync(output, '');
+  t.mock.timers.tick(1000);
+  assert.equal(worker.stdin.end.mock.callCount(), 1);
+  worker.emit('close', 0);
+  await setImmediate();
+  assert.equal(queue.find('anna', key).timedOut, true);
+  assert.equal(queue.find('anna', key).state, 'failed');
+  assert.ok(!fs.existsSync(output));
+});
