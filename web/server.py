@@ -6,7 +6,7 @@ from shutil import copyfileobj
 from socketserver import ThreadingUnixStreamServer
 from tempfile import TemporaryDirectory
 
-from jobs import INPUT_ARCHIVE, ROOT, Jobs
+from jobs import INPUT_ARCHIVE, ROOT, UPLOAD_PREFIX, Jobs
 from processing import SETTINGS, parse_views
 from upload import UploadError, receive
 
@@ -15,18 +15,24 @@ class Handler(BaseHTTPRequestHandler):
     def address_string(self):
         return "unix"
 
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        self.user = self.headers.get("Remote-User")
+        if not self.user:
+            self.send_error(403)
+            return False
+        return True
+
     def do_GET(self):
-        user = self.headers.get("Remote-User")
-        if not user:
-            return self.send_error(403)
         if self.path == "/":
             template = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-            return self.send_text(200, template.replace("{{user}}", escape(user)), "text/html")
+            return self.send_text(200, template.replace("{{user}}", escape(self.user)), "text/html")
         if self.path == "/jobs":
-            return self.send_json(jobs.personal(user))
+            return self.send_json(jobs.personal(self.user))
         match self.path.split("/"):
             case ["", "jobs", key, *rest]:
-                owned = jobs.find(user, key)
+                owned = jobs.find(self.user, key)
                 if owned:
                     status, output = owned
                     if not rest:
@@ -60,32 +66,26 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_DELETE(self):
-        user = self.headers.get("Remote-User")
-        if not user:
-            return self.send_error(403)
         match self.path.split("/"):
             case ["", "jobs", key]:
-                status = jobs.cancel(user, key)
+                status = jobs.cancel(self.user, key)
                 if status:
                     return self.send_json(status)
         self.send_error(404)
 
     def do_POST(self):
-        user = self.headers.get("Remote-User")
-        if not user:
-            return self.send_error(403)
         path, _, query = self.path.partition("?")
         if path != "/charts":
             return self.send_error(404)
         if self.headers.get_content_type() != "application/zip":
             return self.send_error(415)
 
-        with TemporaryDirectory(dir=ROOT) as work:
+        with TemporaryDirectory(dir=ROOT, prefix=UPLOAD_PREFIX) as work:
             try:
                 parse_views(query)
                 (Path(work) / SETTINGS).write_text(query, encoding="utf-8")
                 receive(self.rfile, self.headers, Path(work) / INPUT_ARCHIVE)
-                job = jobs.submit(user, Path(work))
+                job = jobs.submit(self.user, Path(work))
             except UploadError as error:
                 return self.send_text(error.status, str(error))
             except ValueError as error:

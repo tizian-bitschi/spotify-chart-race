@@ -15,6 +15,7 @@ from uuid import uuid4
 from processing import read_phase
 
 ROOT = Path("/jobs")
+UPLOAD_PREFIX = "upload-"
 INPUT_ARCHIVE = "history.zip"
 
 
@@ -63,7 +64,7 @@ class Jobs:
     def restore(self):
         restored = []
         for folder in ROOT.iterdir():
-            if not re.fullmatch(r"[a-f0-9]{32}|tmp[a-z0-9_]{8}", folder.name):
+            if not folder.name.startswith(UPLOAD_PREFIX) and not re.fullmatch(r"[a-f0-9]{32}", folder.name):
                 continue
             metadata = folder / "job.json"
             if not metadata.is_file():
@@ -127,8 +128,10 @@ class Jobs:
                 self.cancel_requested = False
                 try:
                     job.save()
+                    work = job.folder / "work"
                     self.process = Popen(
-                        [sys.executable, "processing.py", job.folder / "work" / INPUT_ARCHIVE, job.output],
+                        [sys.executable, "processing.py", work / INPUT_ARCHIVE, job.output],
+                        env=dict(os.environ, TMPDIR=str(work), HOME=str(work)),
                         start_new_session=True,
                     )
                 except OSError:

@@ -48,6 +48,8 @@ function hold() {
   web(`set -C
 cat > /usr/local/sbin/chart-race <<'EOF'
 #!/bin/sh
+mktemp > /tmp/scratch
+mktemp "$HOME/profile.XXXXXX" >> /tmp/scratch
 echo $$ > /tmp/child
 exec sleep 180
 EOF
@@ -55,7 +57,7 @@ chmod +x /usr/local/sbin/chart-race`);
 }
 
 function release() {
-  web('rm -f /usr/local/sbin/chart-race /tmp/child');
+  web('rm -f /usr/local/sbin/chart-race /tmp/child /tmp/scratch');
 }
 
 function cleaned(job: string) {
@@ -80,6 +82,7 @@ test('Ben bricht seinen wartenden Auftrag ab und Anna beendet die laufende Verar
     await anna.getByRole('button', { name: 'Abbrechen' }).click();
     await expect(anna.locator('li').first()).toContainText('Abgebrochen');
     cleaned(running);
+    web('test -s /tmp/scratch; while read -r file; do test ! -e "$file"; done < /tmp/scratch');
     web('test -s /tmp/child && test ! -d /proc/$(cat /tmp/child)');
   } finally {
     release();
