@@ -1,45 +1,53 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { strToU8, unzipSync, zipSync } from 'fflate';
-import { expect, test, wiedergabe, songLabels } from '../../browser/fixture';
+import { unzipSync } from 'fflate';
+import { expect, historyZip, songLabels, test, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
 
-test('Song-Top-10 offline mit 30 Tagen Zeitwertung', async ({ page, folder }) => {
-  await login(page, 'anna');
-  await expect(page.getByLabel('Spotify-ZIP')).toBeVisible();
-  const history = [
-    wiedergabe('2024-01-01', 'West', 'Welle', 120000),
-    wiedergabe('2024-01-02', 'Ost', 'Flut'),
-    wiedergabe('2024-01-31', 'Ost', 'Flut', 90000),
-  ];
-  await page.getByLabel('Spotify-ZIP').setInputFiles({
-    name: 'spotify.zip', mimeType: 'application/zip',
-    buffer: Buffer.from(zipSync({ 'Streaming_History_Audio_test.json': strToU8(JSON.stringify(history)) })),
-  });
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Songcharts herunterladen' }).click();
-  const files = unzipSync(readFileSync(await (await download).path()));
-  expect(Object.keys(files)).toEqual(['Songs.html']);
+const smartphone = { width: 360, height: 800 };
 
-  writeFileSync(join(folder, 'Songs.html'), files['Songs.html']);
-  const labels = await songLabels(page);
-  await page.context().setOffline(true);
-  await page.goto(pathToFileURL(join(folder, 'Songs.html')).href);
-  await expect(page.locator('output')).toHaveText('2024-01-01');
-  expect(await labels()).toEqual(expect.arrayContaining(['LAST 30 DAYS', 'Welle', '2.0 MIN']));
-  await page.getByRole('slider').fill('1');
-  await expect(page.locator('output')).toHaveText('2024-01-02');
-  const secondDay = (await labels()).join('|');
-  expect(secondDay).toContain('#1|2.0 MIN|Welle|West');
-  expect(secondDay).toContain('Flut|Ost|1.0');
-  await page.getByRole('slider').press('End');
-  await expect(page.locator('output')).toHaveText('2024-01-31');
-  expect((await labels()).join('|')).toContain('#1|2.5 MIN|Flut|Ost');
-});
+for (const [device, viewport] of [
+  ['Desktop', { width: 1280, height: 720 }],
+  ['Smartphone', smartphone],
+] as const) {
+  test(`Song-Top-10 offline mit 30 Tagen Zeitwertung auf dem ${device}`, async ({ page, folder }) => {
+    await page.setViewportSize(viewport);
+    await login(page, 'anna');
+    await expect(page.getByLabel('Spotify-ZIP')).toBeVisible();
+    const history = [
+      wiedergabe('2024-01-01', 'West', 'Welle', 120000),
+      wiedergabe('2024-01-02', 'Ost', 'Flut'),
+      wiedergabe('2024-01-31', 'Ost', 'Flut', 90000),
+    ];
+    await page.getByLabel('Spotify-ZIP').setInputFiles({
+      name: 'spotify.zip', mimeType: 'application/zip',
+      buffer: historyZip(history),
+    });
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Songcharts herunterladen' }).click();
+    const files = unzipSync(readFileSync(await (await download).path()));
+    expect(Object.keys(files)).toEqual(['Songs.html']);
+
+    writeFileSync(join(folder, 'Songs.html'), files['Songs.html']);
+    const labels = await songLabels(page);
+    await page.context().setOffline(true);
+    await page.goto(pathToFileURL(join(folder, 'Songs.html')).href);
+    await expect(page.locator('output')).toHaveText('2024-01-01');
+    expect(await labels()).toEqual(expect.arrayContaining(['LAST 30 DAYS', 'Welle', '2.0 MIN']));
+    await page.getByRole('slider').fill('1');
+    await expect(page.locator('output')).toHaveText('2024-01-02');
+    const secondDay = (await labels()).join('|');
+    expect(secondDay).toContain('#1|2.0 MIN|Welle|West');
+    expect(secondDay).toContain('Flut|Ost|1.0');
+    await page.getByRole('slider').press('End');
+    await expect(page.locator('output')).toHaveText('2024-01-31');
+    expect((await labels()).join('|')).toContain('#1|2.5 MIN|Flut|Ost');
+  });
+}
 
 test('Ein ungültiges ZIP erklärt den Fehler auf dem Smartphone', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
+  await page.setViewportSize(smartphone);
   await login(page, 'ben');
   await page.getByLabel('Spotify-ZIP').setInputFiles({
     name: 'defekt.zip', mimeType: 'application/zip', buffer: Buffer.from('kaputt'),
