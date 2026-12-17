@@ -46,6 +46,11 @@ pub struct History {
     pub days: BTreeMap<NaiveDate, BTreeMap<String, Score>>,
 }
 
+pub fn is_audio_history(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    lower.contains("streaming_history_audio") && lower.ends_with(".json")
+}
+
 pub fn read_history(path: &Path, options: &Options) -> Result<History> {
     if let Some(cap) = options.cap_minutes {
         ensure!(
@@ -57,10 +62,7 @@ pub fn read_history(path: &Path, options: &Options) -> Result<History> {
         .context("Invalid ZIP archive")?;
     let mut paths: Vec<_> = zip
         .file_names()
-        .filter(|path| {
-            let lower = path.to_ascii_lowercase();
-            lower.contains("streaming_history_audio") && lower.ends_with(".json")
-        })
+        .filter(|path| is_audio_history(path))
         .map(str::to_owned)
         .collect();
     paths.sort();

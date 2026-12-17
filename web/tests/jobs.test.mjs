@@ -23,6 +23,21 @@ function setup(t, timeoutMs) {
   return { workers, queue, submit };
 }
 
+test('only two accounts can upload at once and failed uploads release both limits', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { queue } = setup(t);
+  const pending = Promise.withResolvers();
+  const anna = queue.accept('anna', () => pending.promise);
+  await assert.rejects(queue.accept('anna', assert.fail), /Dein Upload/);
+  const ben = queue.accept('ben', () => pending.promise);
+  await assert.rejects(queue.accept('carla', assert.fail), /zwei Uploads/);
+  pending.reject(new Error('aborted'));
+  await Promise.all([anna, ben].map(p => assert.rejects(p, /aborted/)));
+  await queue.accept('anna', async () => {});
+  await assert.rejects(queue.accept('anna', assert.fail), /Dein Auftrag/);
+  await queue.accept('carla', async () => {});
+});
+
 test('cancellation waits for supervisor exit before cleanup and the next job', async t => {
   const { queue, submit, workers } = setup(t);
   const first = submit('anna');

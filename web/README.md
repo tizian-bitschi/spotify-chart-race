@@ -133,6 +133,11 @@ Compose die maximale Summe der Dateigrößen. Ohne Angabe gelten 10 GB.
 
 ## Uploadgrenzen
 
+Pro Konto ist ein Upload gleichzeitig möglich, insgesamt sind es zwei.
+Der Platz bleibt bis zum Ende der ZIP-Prüfung belegt. Bei HTTP 429 warte
+auf einen freien Platz oder das Ende der angezeigten Frist. Für die
+Übertragung stehen fünf Minuten zur Verfügung, für die Prüfung zwei Minuten.
+
 Das ZIP darf bis zu 95 MB (95.000.000 Byte) groß sein. Der Webdienst zählt
 auch bei stückweiser Übertragung ohne Größenangabe alle Nutzdaten. Entpackt
 gilt ein Limit von 500 MB für alle Einträge zusammen. Unterstützt

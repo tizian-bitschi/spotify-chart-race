@@ -89,6 +89,7 @@ export class Jobs {
   jobs = new Map();
   waiting = [];
   abandoned = new Set();
+  uploading = new Set();
 
   constructor(root, now, timeoutMs = () => hour) {
     this.root = root;
@@ -142,9 +143,26 @@ export class Jobs {
     }
   }
 
-  submit(owner, work) {
-    // Keep quota checking and committing the directory in one event-loop turn.
-    const now = this.now();
+  async accept(owner, prepare) {
+    this.checkQuota(owner, this.now());
+    if (this.uploading.has(owner)) {
+      throw new QuotaExceeded('Dein Upload läuft noch oder wird geprüft. Warte auf den Abschluss.');
+    }
+    if (this.uploading.size >= 2) {
+      throw new QuotaExceeded('Es laufen bereits zwei Uploads. Versuche es gleich noch einmal.');
+    }
+    const work = fs.mkdtempSync(join(this.root, 'upload-'));
+    this.uploading.add(owner);
+    try {
+      await prepare(work);
+      return this.submit(owner, work);
+    } finally {
+      this.uploading.delete(owner);
+      this.discard(work);
+    }
+  }
+
+  checkQuota(owner, now) {
     const personal = [...this.jobs.values()].filter(job => job.data.owner === owner);
     if (personal.some(job => !job.data.finished)) {
       throw new QuotaExceeded('Dein Auftrag wartet noch oder läuft. Warte auf den Abschluss oder brich ihn ab.');
@@ -153,6 +171,12 @@ export class Jobs {
       throw new QuotaExceeded('Du hast bereits fünf Aufträge in den letzten 60 Minuten gestartet. ' +
         'Versuche es eine Stunde nach dem ersten dieser Aufträge erneut.');
     }
+  }
+
+  submit(owner, work) {
+    // Keep quota checking and committing the directory in one event-loop turn.
+    const now = this.now();
+    this.checkQuota(owner, now);
     const job = new Job(this.root, randomUUID().replaceAll('-', ''), {
       owner, created: new Date(now).toISOString(), state: 'waiting', finished: null,
       timed_out: false, missing_soundtrack: false, warnings: {},

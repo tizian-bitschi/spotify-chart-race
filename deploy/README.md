@@ -129,6 +129,10 @@ haben weiterhin Zugriff auf den Großteil des Arbeitsspeichers.
 - Ein Auftrag läuft zur Zeit. Pro Konto sind ein wartender oder laufender
   Auftrag und fünf Annahmen innerhalb von 60 Minuten erlaubt. Bei HTTP 429
   das Ende des laufenden Auftrags oder das Ende der Frist abwarten.
+- Der Webdienst nimmt pro Konto einen Upload und insgesamt zwei Uploads
+  gleichzeitig an. Die ZIP-Prüfung belegt den Platz bis zum Abschluss.
+  Weitere Uploads erhalten HTTP 429. Die Übertragung hat fünf Minuten
+  Zeit, die ZIP-Prüfung zwei Minuten.
 - Das ZIP darf 95 MB groß sein. Der Webdienst zählt beim Entpacken alle
   Einträge zusammen und bricht über 500 MB mit HTTP 413 ab. Beide Werte sind
   dezimal. Das Entpacklimit bleibt bei knapp einem Viertel des RAM-Budgets

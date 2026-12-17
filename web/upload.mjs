@@ -42,8 +42,9 @@ export async function prepare(request, work) {
   const raw = join(work, 'raw.zip');
   await receive(request, raw);
   try {
-    await run('chart-web', ['validate', raw, join(work, 'history.zip')]);
+    await run('chart-web', ['validate', raw, join(work, 'history.zip')], { timeout: 120_000 });
   } catch (error) {
+    if (error.killed) throw new UploadError('Die ZIP-Prüfung hat zu lange gedauert. Bitte erneut versuchen.', 503);
     if (error.code === 2 || error.code === 3) {
       throw new UploadError(error.stderr.trim(), error.code === 3 ? 413 : 400);
     }

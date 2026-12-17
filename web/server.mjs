@@ -1,4 +1,4 @@
-import { chmodSync, createReadStream, fstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, createReadStream, fstatSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, STATUS_CODES } from 'node:http';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -60,19 +60,16 @@ async function handle(jobs, request, response) {
   } catch (error) {
     return send(response, 400, error.message);
   }
-  const work = mkdtempSync(join(root, 'upload-'));
-  try {
+  const job = await jobs.accept(owner, async work => {
     writeFileSync(join(work, 'settings.txt'), query);
     await prepare(request, work);
-    json(response, jobs.submit(owner, work), 202);
-  } finally {
-    jobs.discard(work);
-  }
+  });
+  json(response, job, 202);
 }
 
 export function start({ now = Date.now, timeoutMs = () => 3_600_000 } = {}) {
   const jobs = new Jobs(root, now, timeoutMs);
-  const server = createServer((request, response) => {
+  const server = createServer({ requestTimeout: 300_000, connectionsCheckingInterval: 1000 }, (request, response) => {
     handle(jobs, request, response).catch(error => {
       if (response.headersSent) return response.destroy();
       if (error instanceof QuotaExceeded) return send(response, 429, error.message);

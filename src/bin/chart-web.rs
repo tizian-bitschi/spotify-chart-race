@@ -121,20 +121,19 @@ fn validate(raw: &str, history: &Path) -> Result<()> {
                 ),
             ENTRY
         );
-        let name = name.to_ascii_lowercase();
+        let audio = chart_race::history::is_audio_history(name);
         drop(entry);
         let mut entry = archive.by_index(index)?;
-        let target: &mut dyn io::Write =
-            if name.contains("streaming_history_audio") && name.ends_with(".json") {
-                found = true;
-                output.start_file(
-                    entry.name(),
-                    SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
-                )?;
-                &mut output
-            } else {
-                &mut io::sink()
-            };
+        let target: &mut dyn io::Write = if audio {
+            found = true;
+            output.start_file(
+                entry.name(),
+                SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
+            )?;
+            &mut output
+        } else {
+            &mut io::sink()
+        };
         let size = io::copy(&mut entry.by_ref().take(budget + 1), target)?;
         ensure!(size <= budget, LARGE);
         ensure!(size == entry.size(), INVALID);

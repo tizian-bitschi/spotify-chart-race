@@ -1,4 +1,9 @@
 import { writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { request } from 'node:https';
+import type { IncomingMessage } from 'node:http';
+import type { Page } from '@playwright/test';
+import { web } from './web';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
@@ -7,6 +12,55 @@ import { expect, historyZip, overallLeaderRows, songLabels, wiedergabe } from '.
 import { login } from './login';
 
 const smartphone = { width: 360, height: 800 };
+
+async function chunkedUpload(page: Page) {
+  const url = new URL('/charts?view=songs-30&output=csv', page.url());
+  const cookies = await page.context().cookies(url.href);
+  return request(url, {
+    method: 'POST', hostname: '127.0.0.1', servername: url.hostname, rejectUnauthorized: false,
+    headers: {
+      Host: url.host, 'Content-Type': 'application/zip', 'Transfer-Encoding': 'chunked',
+      Cookie: cookies.map(c => c.name + '=' + c.value).join('; '),
+    },
+  });
+}
+
+const uploads = () => web('find /jobs -maxdepth 1 -name "upload-*"').trim();
+
+test('Während des Uploads gilt die Kontosperre, nach dem Abbruch ist der Platz frei', async ({ page }) => {
+  await login(page, 'anna');
+  const pending = await chunkedUpload(page);
+  pending.on('error', () => {}); // The client aborts before receiving a response.
+  try {
+    pending.write(Buffer.alloc(65536));
+    await expect.poll(uploads).not.toBe('');
+    expect((await upload(page, Buffer.from('kaputt'))).status()).toBe(429);
+    await expect(page.getByRole('status')).toContainText('Dein Upload läuft noch');
+  } finally {
+    pending.destroy();
+  }
+  await expect.poll(uploads).toBe('');
+  expect((await upload(page, Buffer.from('kaputt'))).status()).toBe(400);
+});
+
+test('Caddy überträgt 95.000.001 Byte ohne Content-Length und der nächste Auftrag gelingt', async ({ page }) => {
+  await login(page, 'anna');
+  const stream = await chunkedUpload(page);
+  const response = once(stream, 'response');
+  const block = Buffer.alloc(1_000_000);
+  for (let i = 0; i < 95; i++) {
+    if (!stream.write(block)) await once(stream, 'drain');
+  }
+  stream.end(Buffer.alloc(1));
+  const [result] = await response as [IncomingMessage];
+  result.setEncoding('utf8');
+  let message = '';
+  for await (const chunk of result) message += chunk;
+  expect(result.statusCode).toBe(413);
+  expect(message).toContain('95 MB');
+  await expect.poll(uploads).toBe('');
+  await download(page, await submitData(page, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')])));
+});
 
 for (const [device, viewport] of [
   ['Desktop', { width: 1280, height: 720 }],

@@ -207,7 +207,7 @@ test('Von zwei gleichzeitigen Starts nimmt die Anwendung nur einen an', async ({
     const responses = await Promise.all([upload(page, zip), upload(other, zip)]);
     expect(responses.map(r => r.status()).sort()).toEqual([202, 429]);
     const rejected = responses[0].status() === 429 ? page : other;
-    await expect(rejected.getByText(/Dein Auftrag wartet noch oder läuft/)).toBeVisible();
+    await expect(rejected.getByText(/Dein Auftrag wartet noch oder läuft|Dein Upload läuft noch/)).toBeVisible();
     await page.reload();
     await expect(page.locator('li')).toHaveCount(1);
     await page.getByRole('button', { name: 'Abbrechen' }).click();
@@ -225,7 +225,7 @@ test('Annas sechster Auftrag ist erst eine Stunde nach der ersten Annahme mögli
   for (let i = 0; i < 4; i++) await download(page, await submitData(page, zip));
   restart();
   await expect.poll(() => page.evaluate(async () => (await fetch('/jobs')).status)).toBe(200);
-  expect((await upload(page, zip)).status()).toBe(429);
+  expect((await upload(page, Buffer.from('kaputt'))).status()).toBe(429);
   await expect(page.getByText(/fünf Aufträge in den letzten 60 Minuten/)).toBeVisible();
   await page.reload();
   await expect(page.locator('li')).toHaveCount(5);
