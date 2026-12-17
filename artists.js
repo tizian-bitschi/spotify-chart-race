@@ -1,6 +1,7 @@
 // Deterministic canvas shared by the standalone viewer and the video.
 function artistChart(canvas,data){
   const c=canvas.getContext('2d'), {days,names,date,step,cues}=data;
+  const portrait=leaderPortrait(c,data.portraits);
   const ink='#141226',paper='#FFF9E8',lime='#DBFF61',muted='#B9B5D2',violet='#B3A4FF';
   const accents=['#87D9FF','#FF91BB','#FFBA75','#70E5B9','#B9AEFF','#FF947C','#E7A8FF'];
   const origin=Date.parse(date+'T00:00:00Z'), ms=86400000;
@@ -104,6 +105,7 @@ function artistChart(canvas,data){
     for(let r=32;r<66;r+=10){c.beginPath();c.arc(154,1813,r,0,Math.PI*2);c.strokeStyle='#4D466B';c.lineWidth=2;c.stroke()}
     circle(154,1813,24,lime);circle(154,1813,6,ink);
     circle(154+16*Math.cos(t*2),1813+16*Math.sin(t*2),3,ink);
+    portrait(winner,154,1813,67);
     const active=cues.filter(([n])=>n<=i).at(-1);
     label(names[winner],251,1788,40,lime,675);
     label(active?.[1]||'All-time leader',251,1840,32,paper,707,false);

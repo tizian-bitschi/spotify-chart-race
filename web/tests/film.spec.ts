@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip, test, wiedergabe } from '../../browser/fixture';
 import { submit, download } from './jobs';
+import { expectLeader } from './leader';
 import { login } from './login';
 
 function inspect(script: string) {
@@ -54,15 +55,6 @@ test('Songfilm wechselt Cover und Hörprobe zum Jahreswechsel', async ({ page, f
   expect(JSON.parse(info.toString()).streams[0]).toMatchObject({
     width: 1080, height: 1920, avg_frame_rate: '30/1', nb_frames: '26',
   });
-  for (const [time, channel, hz] of [['0.2', 0, 440], ['0.65', 2, 880]] as const) {
-    const read = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-ss', time, '-i', path, ...args, '-']);
-    const pixel = read('-frames:v', '1', '-vf', 'crop=8:8:260:520', '-pix_fmt', 'rgb24', '-f', 'rawvideo');
-    expect(pixel[channel]).toBeGreaterThan(220);
-    expect(pixel[2 - channel]).toBeLessThan(30);
-    const samples = read('-t', '0.1', '-ac', '1', '-ar', '24000', '-f', 's16le');
-    let crossings = 0;
-    for (let i = 2; i < samples.length; i += 2)
-      if (samples.readInt16LE(i - 2) <= 0 && samples.readInt16LE(i) > 0) crossings++;
-    expect(Math.abs(crossings * 10 - hz)).toBeLessThanOrEqual(10);
-  }
+  expectLeader(path, '0.2', '260:520', 'West');
+  expectLeader(path, '0.65', '260:520', 'Ost');
 });

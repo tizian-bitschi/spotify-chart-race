@@ -24,6 +24,8 @@ class Media(BaseHTTPRequestHandler):
         if self.path.startswith("/embed/"):
             time.sleep(0.6)  # Keep media acquisition visible across a status refresh.
             entity = {
+                "artists": [{"name": "West" if key.startswith("a") else "Ost",
+                             "uri": f"spotify:artist:{key}"}],
                 "audioPreview": {"url": f"https://p.scdn.co/mp3-preview/{key}"},
                 "visualIdentity": {"image": [{"url": f"https://i.scdn.co/{key}"}]},
             }

@@ -16,7 +16,7 @@ docker compose -p spotify-charts-test -f compose.yaml -f web/compose.test.yaml d
 ```
 
 Die Testkonfiguration startet einen lokalen Medienserver im Webcontainer.
-Er liefert für die beiden Test-IDs rote und blaue Cover und Prüftöne.
+Er liefert für die beiden Test-IDs rote und blaue Cover, Porträts und Prüftöne.
 Der Filmtest prüft das heruntergeladene MP4 mit FFmpeg und FFprobe auf
 dem Testrechner. Für echte Medien starte die Anwendung ohne Testkonfiguration
 mit `docker compose up -d --build --wait`.
@@ -50,9 +50,11 @@ Die Zeitwertung zählt Wiedergaben über 30 Sekunden. Bei Songs kannst du
 die Minuten pro Wiedergabe begrenzen oder zur Anzahlwertung wechseln.
 Diese zählt ab 30 Sekunden und schließt übersprungene Songs aus.
 
-Mit „MP4-Gesamtfilm je Song-Top-10“ erhältst du zusätzlich
-`Gesamtfilm.mp4` je gewählter Songansicht. Die Anwendung lädt Cover und
-Hörproben über Spotify und zeigt den aktuellen Schritt unter „Meine Aufträge“.
+Mit „MP4-Gesamtfilm je Ansicht“ erhältst du zusätzlich
+`Gesamtfilm.mp4` je gewählter Ansicht. Die Anwendung lädt Cover, Artist-Porträts
+und Hörproben über Spotify und zeigt den aktuellen Schritt unter „Meine Aufträge“.
+Bei der Gesamtwertung siehst du das Porträt des Spitzenreiters neben dem
+Musikeinsatz. Seine Hördauer zählt über den Jahreswechsel weiter.
 
 Klicke auf „Auswertung starten“. Sobald „Auftrag angenommen“ erscheint,
 kannst du den Browser schließen. Melde dich später wieder an und öffne

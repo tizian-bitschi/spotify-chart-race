@@ -56,7 +56,7 @@
       <label><input type="checkbox" name="view" value="artists-lines"> Gesamtwertung der Artists · Linien</label>
     </fieldset>
     <p>Das ZIP enthält je Ansicht eine HTML-Datei zum Offline-Öffnen und eine CSV-Tabelle.</p>
-    <label><input type="checkbox" name="output" value="film"> MP4-Gesamtfilm je Song-Top-10</label>
+    <label><input type="checkbox" name="output" value="film"> MP4-Gesamtfilm je Ansicht</label>
     <button>Auswertung starten</button>
     <p role="status"></p>
   </form>
@@ -110,7 +110,6 @@
     choice.onchange = () => {
       if (choice.checked) choice.closest('label').after(details);
       else details.remove();
-      form.elements.output.disabled = !views.querySelector('[value^="songs-"]:checked');
       button.disabled = !views.querySelector(':checked');
       message.textContent = button.disabled ? 'Wähle mindestens eine Ansicht.' : '';
     };

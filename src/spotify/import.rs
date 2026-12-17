@@ -92,7 +92,7 @@ impl Import {
             let track = &data.tracks[k];
             let file = match media::find(&self.media, k, valid_ids(&track.ids), AUDIO) {
                 Some(name) => Some(self.media.join(name)),
-                None => self.download(&spotify, track, true)?,
+                None => spotify.download(&self.media, valid_ids(&track.ids), true)?,
             };
             if let Some(file) = file {
                 recordings.insert(k, file);
@@ -118,7 +118,7 @@ impl Import {
                 if source.is_some() {
                     break;
                 }
-                source = self.download(&spotify, &data.tracks[k], false)?;
+                source = spotify.download(&self.media, valid_ids(&data.tracks[k].ids), false)?;
             }
             let Some(source) = source else {
                 for k in songs {
@@ -138,31 +138,6 @@ impl Import {
         }
         println!("Covers {count} / {} tracks, {covered} albums", keys.len());
         Ok(())
-    }
-
-    fn download(&self, spotify: &Spotify, track: &Track, audio: bool) -> Result<Option<PathBuf>> {
-        for id in valid_ids(&track.ids) {
-            if spotify.test_port.is_none() {
-                std::thread::sleep(Duration::from_millis(650));
-            }
-            let result = if audio {
-                spotify.preview(id)
-            } else {
-                spotify.cover("track", id)
-            };
-            match result {
-                Ok((bytes, ext)) => {
-                    let file = self.media.join(format!("{id}.{ext}"));
-                    save(&file, &bytes)?;
-                    return Ok(Some(file));
-                }
-                Err(e) => {
-                    spotify.check()?;
-                    eprintln!("{id} {e}");
-                }
-            }
-        }
-        Ok(None)
     }
 
     fn offsets(
@@ -256,4 +231,36 @@ fn steady_start(file: &std::path::Path, seconds: f64) -> Result<Option<f64>> {
         }
     }
     Ok(Some(start as f64 / 4.))
+}
+
+impl Spotify {
+    pub(crate) fn download<'a>(
+        &self,
+        media: &std::path::Path,
+        ids: impl Iterator<Item = &'a String>,
+        audio: bool,
+    ) -> Result<Option<PathBuf>> {
+        for id in ids {
+            if self.test_port.is_none() {
+                std::thread::sleep(Duration::from_millis(650));
+            }
+            let result = if audio {
+                self.preview(id)
+            } else {
+                self.cover("track", id)
+            };
+            match result {
+                Ok((bytes, ext)) => {
+                    let file = media.join(format!("{id}.{ext}"));
+                    save(&file, &bytes)?;
+                    return Ok(Some(file));
+                }
+                Err(e) => {
+                    self.check()?;
+                    eprintln!("{id} {e}");
+                }
+            }
+        }
+        Ok(None)
+    }
 }

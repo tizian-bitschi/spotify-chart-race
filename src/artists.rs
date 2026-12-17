@@ -36,12 +36,15 @@ pub struct Command {
     /// Rank the trailing 30 calendar days instead of the full history.
     #[arg(long,value_parser=["30"],conflicts_with="lines")]
     window: Option<String>,
-    /// Portrait folder for the 30-day view (default: <out>/portraits).
+    /// Portrait folder (default: <out>/portraits).
     #[arg(long)]
     portraits: Option<PathBuf>,
     /// Write only profiles.json for the portrait search.
-    #[arg(long, requires = "window")]
+    #[arg(long)]
     prepare: bool,
+    /// Download missing Spotify previews for the leaders.
+    #[arg(long, conflicts_with = "prepare")]
+    import_previews: bool,
 }
 
 impl Command {
@@ -62,18 +65,60 @@ impl Command {
                 cap_minutes: None,
             },
         )?;
-        if self.window.is_some() {
-            let portraits = self.portraits.unwrap_or_else(|| self.out.join("portraits"));
-            return rolling(
-                &history,
-                &self.out,
-                &self.media,
-                step,
-                self.prepare,
-                &portraits,
-            );
+        let portraits = self.portraits.unwrap_or_else(|| self.out.join("portraits"));
+        let mut recordings = Recordings {
+            history: &history,
+            media: &self.media,
+            report: if self.prepare {
+                Default::default()
+            } else {
+                crate::media::artist_recordings(&history, &self.media)
+            },
+            spotify: self
+                .import_previews
+                .then(crate::spotify::Spotify::new)
+                .transpose()?,
+            attempted: BTreeSet::new(),
+        };
+        if self.import_previews {
+            fs::create_dir_all(&self.media)?;
         }
-        cumulative(&history, &self.out, &self.media, step, self.lines)
+        if self.window.is_some() {
+            return rolling(&mut recordings, &self.out, step, self.prepare, &portraits);
+        }
+        cumulative(
+            &mut recordings,
+            &self.out,
+            step,
+            self.lines,
+            self.prepare,
+            &portraits,
+        )
+    }
+}
+
+struct Recordings<'a> {
+    history: &'a History,
+    media: &'a Path,
+    report: crate::media::Report<'a>,
+    spotify: Option<crate::spotify::Spotify>,
+    attempted: BTreeSet<&'a str>,
+}
+
+impl<'a> Recordings<'a> {
+    fn find(&mut self, key: &'a str) -> Result<Option<PathBuf>> {
+        let Some(song) = self.report.songs.get_mut(key) else {
+            return Ok(None);
+        };
+        if song.recording.is_none()
+            && let Some(client) = &self.spotify
+            && self.attempted.insert(key)
+        {
+            let ids = &self.history.tracks[key].ids;
+            client.download(self.media, ids.iter(), true)?;
+            song.recording = crate::media::find(self.media, key, ids, crate::media::AUDIO);
+        }
+        Ok(song.recording.as_ref().map(|name| self.media.join(name)))
     }
 }
 
@@ -94,7 +139,15 @@ impl Total<'_> {
 
 type Standing<'a> = (&'a str, u64, u64, usize);
 
-fn cumulative(history: &History, out: &Path, media: &Path, step: f64, lines: bool) -> Result<()> {
+fn cumulative(
+    recordings: &mut Recordings,
+    out: &Path,
+    step: f64,
+    lines: bool,
+    prepare: bool,
+    portraits: &Path,
+) -> Result<()> {
+    let history = recordings.history;
     let start = *history.days.keys().next().unwrap();
     let end = *history.days.keys().next_back().unwrap();
     let mut totals = BTreeMap::<&str, Total>::new();
@@ -172,15 +225,40 @@ fn cumulative(history: &History, out: &Path, media: &Path, step: f64, lines: boo
                 .collect::<Vec<_>>()
         })
         .collect();
-    let report = crate::media::artist_recordings(history, media);
+    let profiles = crate::media::artist_profiles(history);
+    let mut manifest = BTreeMap::new();
+    let mut pictures = BTreeMap::new();
+    for name in rows.iter().map(|day| day[0].0).collect::<BTreeSet<_>>() {
+        let key = crate::media::artist_key(name);
+        let profile_ids: Vec<_> = profiles[name].iter().copied().collect();
+        if !prepare
+            && let Some(file) = crate::media::find(
+                portraits,
+                &key,
+                profile_ids.iter().copied(),
+                crate::media::IMAGE,
+            )
+        {
+            let assets = out.join("film/assets");
+            fs::create_dir_all(&assets)?;
+            fs::copy(portraits.join(&file), assets.join(&file))?;
+            pictures.insert(ids[name], format!("assets/{file}"));
+        }
+        manifest.insert(key, json!({"name":name,"ids":profile_ids}));
+    }
+    fs::create_dir_all(out)?;
+    write_json(out.join("profiles.json"), &manifest)?;
+    if prepare {
+        return Ok(());
+    }
+    let clips = cumulative_music(recordings, step, &rows, &totals)?;
     let mix = Mix {
         history,
-        report: &report,
-        media,
+        report: &recordings.report,
+        media: recordings.media,
         step,
         half_seconds: Some(0.26),
     };
-    let clips = cumulative_music(&mix, &rows, &totals)?;
     let cues: Vec<_> = clips
         .iter()
         .enumerate()
@@ -206,10 +284,9 @@ fn cumulative(history: &History, out: &Path, media: &Path, step: f64, lines: boo
                 .collect::<Vec<_>>()
         );
     }
-    fs::create_dir_all(out)?;
     write_json(out.join("standings.json"), &standings)?;
     write_json(out.join("artists.json"), &data)?;
-    view::overall(out, &data, &standings, audio)?;
+    view::overall(out, data, &standings, audio, &pictures)?;
     write_csv(
         &out.join("Top-30.csv"),
         &standings[..LIMIT.min(standings.len())],
@@ -217,14 +294,12 @@ fn cumulative(history: &History, out: &Path, media: &Path, step: f64, lines: boo
 }
 
 fn cumulative_music<'a>(
-    mix: &Mix,
+    sources: &mut Recordings<'a>,
+    step: f64,
     rows: &[Vec<(&str, u64)>],
     totals: &BTreeMap<&str, Total<'a>>,
 ) -> Result<Vec<AudioDay<'a>>> {
-    let start = *mix.history.days.keys().next().unwrap();
-    let step = mix.step;
-    let report = mix.report;
-    let media = mix.media;
+    let start = *sources.history.days.keys().next().unwrap();
     let hold = (4. / step).round_ties_even() as usize;
     let mut clips = Vec::new();
     let mut lengths = BTreeMap::new();
@@ -238,11 +313,11 @@ fn cumulative_music<'a>(
         songs.sort_by_key(|(_, s)| s.rank());
         let mut recordings = Vec::new();
         for (&key, song) in songs {
-            let Some(file) = &report.songs[key].recording else {
+            let Some(file) = sources.find(key)? else {
                 continue;
             };
             if let std::collections::btree_map::Entry::Vacant(slot) = lengths.entry(key) {
-                slot.insert(recording_length(&media.join(file))?);
+                slot.insert(recording_length(&file)?);
             }
             if lengths[key] >= 2. {
                 recordings.push((key, song.first_day, lengths[key]));
@@ -352,15 +427,15 @@ struct WindowTotal<'a> {
 }
 
 fn rolling(
-    history: &History,
+    recordings: &mut Recordings,
     out: &Path,
-    media: &Path,
     step: f64,
     prepare: bool,
     portraits: &Path,
 ) -> Result<()> {
     use crate::media::{artist_key, artist_profiles};
     use chrono::{Datelike, Days};
+    let history = recordings.history;
     let profiles = artist_profiles(history);
     let mut names: Vec<_> = profiles.keys().copied().collect();
     names.sort_by_cached_key(|name| (caseless::default_case_fold_str(name), *name));
@@ -376,11 +451,6 @@ fn rolling(
     let mut standings = Vec::new();
     let start = *history.days.keys().next().unwrap();
     let end = *history.days.keys().next_back().unwrap();
-    let report = if prepare {
-        Default::default()
-    } else {
-        crate::media::artist_recordings(history, media)
-    };
     let mut clips = Vec::new();
     let mut leader = None;
     let mut key = "";
@@ -437,18 +507,17 @@ fn rolling(
         if restart {
             leader = today;
             next = index + (10.8 / step) as usize;
-            key = leader
-                .and_then(|name| {
-                    active[name]
-                        .songs
-                        .iter()
-                        .filter(|(k, _)| {
-                            report.songs.get(**k).is_some_and(|s| s.recording.is_some())
-                        })
-                        .min_by_key(|(_, s)| s.rank())
-                        .map(|(&k, _)| k)
-                })
-                .unwrap_or("");
+            key = "";
+            if let Some(name) = leader {
+                let mut songs: Vec<_> = active[name].songs.iter().collect();
+                songs.sort_by_key(|(_, s)| s.rank());
+                for (&candidate, _) in songs {
+                    if recordings.find(candidate)?.is_some() {
+                        key = candidate;
+                        break;
+                    }
+                }
+            }
         }
         clips.push(AudioDay {
             date,
@@ -511,8 +580,8 @@ fn rolling(
     }
     let audio = Mix {
         history,
-        report: &report,
-        media,
+        report: &recordings.report,
+        media: recordings.media,
         step,
         half_seconds: None,
     }

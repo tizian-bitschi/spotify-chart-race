@@ -69,11 +69,10 @@ def parse_views(query):
         raise ValueError("Wähle mindestens eine Ansicht.")
     if len(names) != len(set(names)) or not set(names) <= VARIANTS.keys():
         raise ValueError("Ungültige Auswahl.")
-    selected_songs = SONG_NAMES.intersection(names)
     outputs = params.pop("output", [])
-    if outputs and (outputs != ["film"] or not selected_songs):
-        raise ValueError("Für den Gesamtfilm ist eine Song-Top-10 erforderlich.")
-    views = [parse_view(name, params, bool(outputs) and name in selected_songs) for name in names]
+    if outputs and outputs != ["film"]:
+        raise ValueError("Ungültige Ausgabe.")
+    views = [parse_view(name, params, bool(outputs)) for name in names]
     if params:
         raise ValueError("Diese Ansicht unterstützt die gewählten Einstellungen nicht.")
     return views
@@ -96,13 +95,26 @@ def run(*args):
     subprocess.run(["chart-race", *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def song_film(folder):
+def build_film(folder, view, command):
     charts = folder / "charts.json"
     media = folder / "media"
     films = folder / "films"
-    write_phase(folder.parent, "Medien werden geladen …")
-    run("spotify-import", charts, "--weeks", "0", "--media", media)
+    if view.name in SONG_NAMES:
+        run(*command)
+        write_phase(folder.parent, "Medien werden geladen …")
+        run("spotify-import", charts, "--weeks", "0", "--media", media)
+    else:
+        run(*command, "--prepare")
+        write_phase(folder.parent, "Medien werden geladen …")
+        run("artist-photos", folder / "profiles.json", "--out", folder / "portraits")
+        run(*command, "--media", media, "--import-previews")
+        if not (folder / "film/assets/mix.wav").is_file():
+            raise ValueError("Tonspur fehlt.")
     write_phase(folder.parent, "Rendering läuft …")
+    if view.name in ("artists-bars", "artists-lines"):
+        (folder / "film").rename(folder / "full")
+        run("render", folder, "--allow-missing")
+        return folder / "full.mp4"
     run("export", charts, "--media", media, "--allow-missing", "--out", films)
     film, = films.glob("Chart-Race-*.mp4")
     return film
@@ -114,9 +126,11 @@ def build_charts(source, output, views):
             variant = VARIANTS[view.name]
             folder = source.parent / view.name
             write_phase(source.parent, "Hörverlauf wird ausgewertet …")
-            run(variant.command, source, *variant.flags, *view.options, "--out", folder)
+            command = (variant.command, source, *variant.flags, *view.options, "--out", folder)
             if view.film:
-                archive.write(song_film(folder), f"{view.name}/Gesamtfilm.mp4", compress_type=ZIP_STORED)
+                archive.write(build_film(folder, view, command), f"{view.name}/Gesamtfilm.mp4", compress_type=ZIP_STORED)
+            else:
+                run(*command)
             for filename in (variant.html, variant.csv):
                 archive.write(folder / filename, f"{view.name}/{filename}")
 
