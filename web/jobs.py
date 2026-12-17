@@ -1,3 +1,4 @@
+import ctypes
 import json
 import os
 import re
@@ -17,6 +18,24 @@ from processing import read_phase
 ROOT = Path("/jobs")
 UPLOAD_PREFIX = "upload-"
 INPUT_ARCHIVE = "history.zip"
+
+
+def adopt_render_processes():
+    # Puppeteer starts Chromium in a separate session. Linux must reparent
+    # orphaned browsers to this server so we can wait for their last writes.
+    PR_SET_CHILD_SUBREAPER = 36
+    if ctypes.CDLL(None, use_errno=True).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0):
+        raise OSError(ctypes.get_errno(), "Cannot adopt render processes")
+
+
+def stop_render_processes():
+    # Only one job runs at a time. Newly orphaned descendants are adopted
+    # by the main thread as each parent exits, including crash handlers.
+    children = Path(f"/proc/self/task/{os.getpid()}/children")
+    while pids := children.read_text().split():
+        for pid in map(int, pids):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
 
 
 @dataclass
@@ -56,6 +75,7 @@ class Job:
 
 class Jobs:
     def __init__(self):
+        adopt_render_processes()
         ROOT.mkdir(exist_ok=True)
         self.changed = Condition()
         self.restore()
@@ -144,6 +164,7 @@ class Jobs:
                 # Also stop descendants left behind by a crashed worker.
                 os.killpg(self.process.pid, signal.SIGKILL)
                 success = self.process.wait() == 0
+                stop_render_processes()
                 state = "done" if success else "failed"
                 job.finish("cancelled" if self.cancel_requested else state)
                 self.changed.notify_all()
