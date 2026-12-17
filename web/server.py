@@ -6,7 +6,7 @@ from shutil import copyfileobj
 from socketserver import ThreadingUnixStreamServer
 from tempfile import TemporaryDirectory
 
-from jobs import ROOT, Jobs
+from jobs import INPUT_ARCHIVE, ROOT, Jobs
 from upload import UploadError, receive
 
 
@@ -69,7 +69,7 @@ class Handler(BaseHTTPRequestHandler):
 
         with TemporaryDirectory(dir=ROOT) as work:
             try:
-                receive(self.rfile, self.headers, Path(work) / "history.zip")
+                receive(self.rfile, self.headers, Path(work) / INPUT_ARCHIVE)
                 job = jobs.submit(user, Path(work))
             except UploadError as error:
                 return self.send_text(error.status, str(error))

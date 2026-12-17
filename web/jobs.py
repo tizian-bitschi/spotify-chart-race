@@ -8,6 +8,7 @@ from threading import Condition, Thread
 from uuid import uuid4
 
 ROOT = Path("/jobs")
+INPUT_ARCHIVE = "history.zip"
 
 
 @dataclass
@@ -63,7 +64,7 @@ class Jobs:
                 job.state = "running"
             work = job.folder / "work"
             try:
-                process = Popen([sys.executable, "processing.py", work / "history.zip", job.output],
+                process = Popen([sys.executable, "processing.py", work / INPUT_ARCHIVE, job.output],
                                 start_new_session=True)
                 success = process.wait() == 0
             except OSError:
