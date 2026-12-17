@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload prüfen · Prototyp #43</title>
+<style>
+body{max-width:760px;margin:4vh auto;padding:0 16px;font:16px/1.5 system-ui;color:#172421}
+section{padding:16px;background:#eff7f4;border-left:4px solid #00674f}
+button{background:white;border:1px solid #acc2bd;border-radius:6px;padding:8px;margin:3px;font:inherit;cursor:pointer}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:white;background:#00674f}
+button:disabled{cursor:default}
+h1,h2,p{margin:8px 0}h2{font-size:19px;margin-top:22px}
+</style>
+<h1>Spotify-ZIP prüfen · Prototyp #43</h1>
+<p>Wann stoppt ein Upload ohne Größenangabe und was bleibt nach der Ablehnung übrig? Die Simulation zählt Bytes für das ZIP und alle entpackten Einträge getrennt.</p>
+<section aria-live="polite" id="state"></section>
+<h2>Frei ausprobieren</h2>
+<div id="free"></div>
+<h2>Beispiele durchspielen</h2>
+<nav id="tabs"></nav>
+<p id="info"></p>
+<div id="steps"></div>
+<script>
+const start = {phase:"Empfang", zip:0, expanded:0, audio:0, note:"Bereit für das erste Datenpaket."}
+function change(s,a){
+  if(a==="reset") return start
+  const reject = note => ({...s,phase:"Abgelehnt",audio:0,note})
+  const wait = note => ({...s,note})
+  if(s.phase==="Empfang"){
+    if(a==="open" && s.zip) return {...s,phase:"Prüfung",note:"Alle Einträge zählen zur entpackten Größe."}
+    if(a==="chunk" || a==="byte"){
+      const zip=s.zip+(a==="chunk"?47500000:1)
+      if(zip>95000000) return reject("Das nächste Paket überschreitet 95 MB.")
+      return {...s,zip,note:"Paket angenommen."}
+    }
+    return wait("Zuerst Daten senden und das ZIP öffnen.")
+  }
+  if(s.phase!=="Prüfung") return wait("Für ein weiteres ZIP einen neuen Upload beginnen.")
+  if(a==="bad") return reject("Das ZIP ist beschädigt.")
+  if(a==="path") return reject("Ein Eintrag verweist aus dem Archiv heraus.")
+  if(a==="finish") return s.audio ? {...s,phase:"Freigegeben",note:"Nur geprüfte Audio-Dateien gehen an die Auswertung."} : reject("Im ZIP fehlt der erweiterte Audio-Hörverlauf.")
+  if(!["audio","extra","more"].includes(a)) return wait("Die Übertragung ist abgeschlossen.")
+  const expanded=s.expanded+(a==="more"?1:250000000)
+  if(expanded>500000000) return reject("Der nächste Eintrag überschreitet entpackt 500 MB.")
+  return {...s,expanded,audio:s.audio+Number(a==="audio"),note:a==="audio"?"Audio-Datei vorgemerkt.":"Eintrag mitgezählt und verworfen."}
+}
+</script>
+<script>
+const names={reset:"Neuer Upload",chunk:"47,5 MB senden",byte:"1 Byte senden",open:"ZIP öffnen",audio:"250 MB Audio-JSON",extra:"250 MB weitere Daten",more:"1 Byte weitere Daten",bad:"Defektes ZIP",path:"Pfad mit ../",finish:"Prüfung abschließen"}
+const examples=[
+ ["Beide Grenzen","Exakt 95 MB und entpackt 500 MB sind zulässig.","chunk chunk open audio extra finish"],
+ ["Ein Byte zu viel","Das zusätzliche Paket stoppt die Übertragung.","chunk chunk byte"],
+ ["Komprimierung","Auch weitere Dateien verbrauchen das gemeinsame Limit.","chunk open audio extra more"],
+ ["Unzulässiger Pfad","Die vorgemerkte Audio-Datei verschwindet. Ein neuer Upload ist sofort möglich.","chunk open audio path reset chunk open audio finish"],
+ ["Ohne Audio","Ohne Audio-Hörverlauf startet keine Auswertung.","chunk open extra finish"],
+ ["Beschädigt","Ein Fehler beim Lesen verwirft den bisherigen Inhalt.","chunk open audio bad"]
+]
+const el=id=>document.getElementById(id)
+let s=start
+function show(){
+ const temp={"Empfang":s.zip?"ZIP":"keine","Prüfung":"ZIP und Arbeitskopie","Abgelehnt":"keine","Freigegeben":"geprüftes Audio-ZIP"}[s.phase]
+ el("state").innerHTML='<strong>'+s.phase+'</strong> · '+s.note+'<p>Angenommen: '+s.zip.toLocaleString("de-DE")+' / 95.000.000 Byte<br>Entpackt und akzeptiert: '+s.expanded.toLocaleString("de-DE")+' / 500.000.000 Byte<br>Audio-Dateien zur Auswertung: '+s.audio+'<br>Temporäre Eingaben: '+temp+'</p>'
+}
+function button(parent,label,click){
+ const b=document.createElement("button")
+ b.textContent=label
+ b.onclick=click
+ el(parent).append(b)
+ return b
+}
+function run(i){
+ s=start
+ show()
+ Array.from(el("tabs").children).forEach((b,j)=>b.setAttribute("aria-pressed",i===j))
+ el("steps").replaceChildren()
+ el("info").textContent=examples[i][1]
+ examples[i][2].split(" ").forEach((a,j)=>{
+   const b=button("steps",(j+1)+". "+names[a],()=>{
+     s=change(s,a)
+     show()
+     b.disabled=true
+     if(b.nextElementSibling) b.nextElementSibling.disabled=false
+     else el("info").textContent+=" Beispiel abgeschlossen."
+   })
+   b.disabled=j!==0
+ })
+}
+Object.keys(names).forEach(a=>button("free",names[a],()=>{
+ s=change(s,a)
+ show()
+ el("steps").replaceChildren()
+ el("info").textContent="Ein Beispiel startet mit einem neuen Upload."
+ for(const tab of el("tabs").children) tab.setAttribute("aria-pressed","false")
+}))
+examples.forEach(([label],i)=>button("tabs",label,()=>run(i)))
+run(0)
+</script>
+</html>
