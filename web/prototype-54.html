@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deployment und Rückkehr · Prototyp #54</title>
+<style>
+body{max-width:840px;margin:6vh auto;padding:0 20px;font:17px/1.5 system-ui;color:#162338;background:#f6f7fa}
+h1,h2{line-height:1.15;letter-spacing:-.03em}h2{font-size:21px;margin-top:32px}
+section{background:white;border:1px solid #dfe3eb;border-radius:14px;padding:20px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:16px;margin:0}
+dd{font-size:22px;font-weight:650;margin:0}dt,small{font-size:14px;color:#506077}
+output{display:block;color:#1547aa;margin-top:18px;border-top:1px solid #dfe3eb;padding-top:12px}
+button{border:1px solid #bac4d7;border-radius:8px;font:inherit;font-size:15px;background:white;padding:9px 13px;cursor:pointer;margin:0 6px 7px 0}
+button:hover:enabled,button[aria-pressed=true],ol button:enabled{color:white;background:#1547aa}
+button:disabled{cursor:default}ol{padding-left:24px}
+</style>
+<small>BETRIEB / PROTOTYP #54 · NUR SIMULATION</small>
+<h1>Welche Version läuft?</h1>
+<p>Release A läuft, Release B steht bereit. Reicht nach einem Caddy-Fehler die Wiederherstellung der Konfiguration, um wieder A auszuliefern?</p>
+<section><dl id="status"></dl><output id="message"></output></section>
+<h2>Frei ausprobieren</h2>
+<div id="actions"></div>
+<h2>Schritt für Schritt</h2>
+<nav></nav><p id="guide"></p><ol></ol>
+<script>
+function initial(){
+  return {head:'B',containers:'A',config:'A',current:'A',pending:false,note:'Wähle einen Ablauf oder starte selbst.'}
+}
+function advance(s,action){
+  const next=(note,changes={})=>({...s,...changes,note})
+  if(action==='reset')return initial()
+  if(action==='push')return next('Ein Push startet kein Deployment.')
+  if(s.pending){
+    if(action==='fail')return next('Caddy-Dateien wiederhergestellt. Die gestarteten Container laufen weiter.',{pending:false})
+    if(action==='ok')return next('Caddy hat die Konfiguration geladen. Der Link current ist aktualisiert.',{pending:false,config:s.containers,current:s.containers})
+    return next('Der Durchlauf wartet noch auf das Ergebnis der Caddy-Prüfung.')
+  }
+  if(action==='A'||action==='B')return next('Lokaler Commit gewählt. Auf dem Server bleibt alles unverändert.',{head:action})
+  if(action==='deploy')return next('Build und Socket-Prüfung erfolgreich. Jetzt prüft Caddy die Konfiguration.',{pending:true,containers:s.head})
+  return next('Kein Deployment aktiv. Starte zuerst das Skript.')
+}
+</script>
+<script>
+const labels={push:'Push senden',A:'A auschecken',B:'B auschecken',deploy:'Deployment starten',ok:'Caddy lädt erfolgreich',fail:'Caddy meldet Fehler',reset:'Zurücksetzen'}
+const scenarios=[
+ ['Aktualisierung','Beobachte, wann sich der Link current ändert.',['push','deploy','ok']],
+ ['Rückkehr zu A','Vergleiche nach dem Fehler die laufenden Container mit current. Stelle dann A erneut bereit.',['deploy','fail','A','deploy','ok','B']],
+ ['Ohne Start','Versuche, allein durch einen Push und eine Bestätigung die Version zu wechseln.',['push','ok']]
+]
+const get=q=>document.querySelector(q)
+function add(parent,label,click){
+  const button=document.createElement('button')
+  button.textContent=label
+  button.onclick=click
+  parent.append(button)
+  return button
+}
+let state,active,index
+function show(){
+  get('#status').innerHTML=Object.entries({'Lokaler Commit':state.head,'Container':state.containers,'Caddy-Dateien¹':state.pending?'in Prüfung':state.config,'Link current':state.current}).map(([key,value])=>'<div><dt>'+key+'</dt><dd>'+value+'</dd></div>').join('')
+  get('#message').textContent=state.note
+  get('nav').querySelectorAll('button').forEach((button,i)=>button.setAttribute('aria-pressed',active===i))
+  get('ol').replaceChildren()
+  get('#guide').textContent=active===null?'Wähle einen Ablauf, um wieder mit Release A zu starten.':scenarios[active][1]
+  if(active===null)return
+  scenarios[active][2].forEach((action,i)=>{
+    const row=document.createElement('li')
+    get('ol').append(row)
+    add(row,(index>i?'✓ ':'')+labels[action],()=>{state=advance(state,action);index++;show()}).disabled=index!==i
+  })
+}
+function start(i){state=initial();active=i;index=0;show()}
+Object.entries(labels).forEach(([action,label])=>add(get('#actions'),label,()=>{active=null;state=advance(state,action);show()}))
+scenarios.forEach(([title],i)=>add(get('nav'),title,()=>start(i)))
+start(0)
+</script>
+<small>¹ Die Buchstaben kennzeichnen die Herkunft der Konfiguration. Die Inhalte beider Releases können identisch sein.</small>
+</html>
