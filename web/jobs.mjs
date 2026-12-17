@@ -118,7 +118,10 @@ export class Jobs {
       }
       restored.push(job);
     }
-    restored.sort((a, b) => Date.parse(a.data.created) - Date.parse(b.data.created));
+    // Older jobs predate the sequence counter. Keep them first in timestamp order.
+    restored.sort((a, b) => (a.data.sequence ?? 0) - (b.data.sequence ?? 0)
+      || Date.parse(a.data.created) - Date.parse(b.data.created));
+    this.nextSequence = (restored.at(-1)?.data.sequence ?? 0) + 1;
     for (const job of restored) {
       this.jobs.set(job.key, job);
       if (job.data.state === 'waiting') this.waiting.push(job);
@@ -178,7 +181,8 @@ export class Jobs {
     const now = this.now();
     this.checkQuota(owner, now);
     const job = new Job(this.root, randomUUID().replaceAll('-', ''), {
-      owner, created: new Date(now).toISOString(), state: 'waiting', finished: null,
+      owner, sequence: this.nextSequence++, created: new Date(now).toISOString(),
+      state: 'waiting', finished: null,
       timed_out: false, missing_soundtrack: false, warnings: {},
     });
     fs.mkdirSync(job.folder, { mode: 0o700 });

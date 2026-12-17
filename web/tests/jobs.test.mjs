@@ -20,8 +20,30 @@ function setup(t, timeoutMs) {
   });
   const queue = new Jobs(root, Date.now, timeoutMs);
   const submit = owner => queue.submit(owner, fs.mkdtempSync(join(root, 'upload-'))).url.split('/').pop();
-  return { workers, queue, submit };
+  return { root, workers, queue, submit };
 }
+
+test('equal timestamps preserve FIFO across restarts regardless of directory order', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
+  const { root, submit } = setup(t);
+  const first = submit('anna');
+  const second = submit('ben');
+  const third = submit('carla');
+  await setImmediate();
+
+  const entries = [third, second, first];
+  t.mock.method(fs, 'readdirSync', () => [...entries]);
+  const restarted = new Jobs(root, Date.now);
+  assert.equal(restarted.find('ben', second).state, 'running');
+  assert.equal(restarted.find('carla', third).position, 1);
+  const fourth = await restarted.accept('dan', async () => {});
+  assert.equal(fourth.created, restarted.find('carla', third).created);
+  entries.unshift(fourth.url.split('/').pop());
+
+  const restored = new Jobs(root, Date.now);
+  assert.equal(restored.find('carla', third).state, 'running');
+  assert.equal(restored.personal('dan')[0].position, 1);
+});
 
 test('only two accounts can upload at once and failed uploads release both limits', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
