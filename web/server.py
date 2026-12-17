@@ -1,4 +1,5 @@
 import json
+import os
 from html import escape
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -31,22 +32,22 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/jobs":
             return self.send_json(jobs.personal(self.user))
         match self.path.split("/"):
-            case ["", "jobs", key, *rest]:
-                owned = jobs.find(self.user, key)
-                if owned:
-                    status, output = owned
-                    if not rest:
-                        return self.send_json(status)
-                    if rest == ["download"] and status["state"] == "done":
-                        return self.download(output)
+            case ["", "jobs", key]:
+                status = jobs.find(self.user, key)
+                if status:
+                    return self.send_json(status)
+            case ["", "jobs", key, "download"]:
+                archive = jobs.find(self.user, key, download=True)
+                if archive:
+                    return self.download(archive)
         self.send_error(404)
 
-    def download(self, output):
-        with output.open("rb") as archive:
+    def download(self, archive):
+        with archive:
             self.send_response(200)
             self.send_header("Content-Type", "application/zip")
-            self.send_header("Content-Disposition", f'attachment; filename="{output.name}"')
-            self.send_header("Content-Length", str(output.stat().st_size))
+            self.send_header("Content-Disposition", f'attachment; filename="{Path(archive.name).name}"')
+            self.send_header("Content-Length", str(os.fstat(archive.fileno()).st_size))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             copyfileobj(archive, self.wfile)

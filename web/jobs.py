@@ -5,7 +5,7 @@ import re
 import signal
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from shutil import rmtree
 from subprocess import Popen
@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from processing import read_phase
 
+RETENTION = timedelta(hours=1)
 ROOT = Path("/jobs")
 UPLOAD_PREFIX = "upload-"
 INPUT_ARCHIVE = "history.zip"
@@ -67,6 +68,14 @@ class Job:
         except OSError:
             print("Cannot persist job status", file=sys.stderr)
 
+    @property
+    def expires(self):
+        if self.finished:
+            return datetime.fromisoformat(self.finished) + RETENTION
+
+    def visible_to(self, owner):
+        return self.owner == owner and (not self.finished or datetime.now(timezone.utc) < self.expires)
+
     def status(self, waiting):
         return dict(url=f"/jobs/{self.folder.name}", created=self.created, state=self.state,
                     phase=read_phase(self.folder / "work") if self.state == "running" else None,
@@ -79,6 +88,8 @@ class Jobs:
         ROOT.mkdir(exist_ok=True)
         self.changed = Condition()
         self.restore()
+        self.expire()
+        Thread(target=self.cleanup, daemon=True).start()
         Thread(target=self.run, daemon=True).start()
 
     def restore(self):
@@ -99,6 +110,31 @@ class Jobs:
         self.jobs = {job.folder.name: job for job in ordered}
         self.waiting = [job for job in ordered if job.state == "waiting"]
 
+    def expire(self):
+        now = datetime.now(timezone.utc)
+        next_check = 60
+        for key, job in list(self.jobs.items()):
+            deadline = job.expires
+            if deadline is None:
+                continue
+            if deadline > now:
+                next_check = min(next_check, (deadline - now).total_seconds())
+                continue
+            try:
+                rmtree(job.folder)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                next_check = min(next_check, 1)
+                continue
+            del self.jobs[key]
+        return next_check
+
+    def cleanup(self):
+        with self.changed:
+            while True:
+                self.changed.wait(timeout=self.expire())
+
     def submit(self, owner, work):
         folder = ROOT / uuid4().hex
         folder.mkdir(mode=0o700)
@@ -112,23 +148,26 @@ class Jobs:
                 raise
             self.jobs[folder.name] = job
             self.waiting.append(job)
-            self.changed.notify()
+            self.changed.notify_all()
             return job.status(self.waiting)
 
     def personal(self, owner):
         with self.changed:
-            return [job.status(self.waiting) for job in reversed(self.jobs.values()) if job.owner == owner]
+            return [job.status(self.waiting) for job in reversed(self.jobs.values()) if job.visible_to(owner)]
 
-    def find(self, owner, key):
+    def find(self, owner, key, download=False):
         with self.changed:
             job = self.jobs.get(key)
-            if job and job.owner == owner:
-                return job.status(self.waiting), job.output
+            if job and job.visible_to(owner):
+                if not download:
+                    return job.status(self.waiting)
+                if job.state == "done":
+                    return job.output.open("rb")
 
     def cancel(self, owner, key):
         with self.changed:
             job = self.jobs.get(key)
-            if not job or job.owner != owner:
+            if not job or not job.visible_to(owner):
                 return None
             if job.state == "waiting":
                 self.waiting.remove(job)

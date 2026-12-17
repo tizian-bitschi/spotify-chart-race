@@ -5,7 +5,11 @@ import runpy
 import subprocess
 import threading
 import time
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import jobs
 
 
 def generate(source, *flags):
@@ -40,4 +44,16 @@ class Media(BaseHTTPRequestHandler):
 with ThreadingHTTPServer(("127.0.0.1", 0), Media) as server:
     os.environ["CHART_RACE_SPOTIFY_TEST_PORT"] = str(server.server_port)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    offset = Path("/tmp/clock-offset")
+
+    if offset.exists():
+        shift = timedelta(seconds=int(offset.read_text()))
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return super().now(tz) + shift
+
+        jobs.datetime = Clock
     runpy.run_path("server.py", run_name="__main__")

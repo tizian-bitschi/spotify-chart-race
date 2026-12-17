@@ -69,6 +69,9 @@ auch unvollständige Ergebnisse. Lade für einen neuen Versuch das ZIP
 erneut hoch. Nach einem Neustart zeigt „Meine Aufträge“ den unterbrochenen
 Auftrag als fehlgeschlagen an. Wartende Aufträge behalten ihre Reihenfolge.
 Das Volume enthält dazu pro Auftrag Konto, Zeitstempel und Status.
+Eine Stunde nach Abschluss, Fehler oder Abbruch löscht die Anwendung den
+Auftragsordner einschließlich Ergebnis und Status. Die Frist gilt auch
+nach einem Neustart. Beim Start entfernt die Anwendung abgelaufene Aufträge.
 Lösche lokale Testergebnisse mit `docker compose down -v`.
 
 Der Warteschlangentest hält die Rust-Auswertung kurz im Webcontainer an.

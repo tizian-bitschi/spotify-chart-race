@@ -113,3 +113,56 @@ for (const cause of ['Verarbeitungsfehler', 'Neustart']) {
     await download(page, await submit(page, zip));
   });
 }
+
+test('Nach einem Neustart endet die Downloadfrist weiter eine Stunde nach Abschluss', async ({ page }) => {
+  await login(page, 'anna');
+  const job = await submit(page, zip);
+  await download(page, job);
+  web(`test ! -e ${job}/work`);
+  const restart = () => execFileSync('docker', ['compose', 'restart', 'web']);
+  try {
+    web('echo 3592 > /tmp/clock-offset');
+    restart();
+    const get = (url: string) => page.evaluate(async path => (await fetch(path)).status, url);
+    await expect.poll(() => get(job + '/download')).toBe(200);
+    web(`timeout 10 sh -c 'while test -e ${job}; do sleep 0.1; done'`);
+    expect(await get(job + '/download')).toBe(404);
+    expect(await get(job)).toBe(404);
+    expect(await page.evaluate(cancel, job)).toBe(404);
+    const jobs = await page.evaluate(async () => (await fetch('/jobs')).json());
+    expect(jobs).not.toContainEqual(expect.objectContaining({ url: job }));
+  } finally {
+    web('rm -f /tmp/clock-offset');
+    restart();
+  }
+});
+
+test('Nur Anna hat mit bestätigter Identität Zugriff auf ihren Auftrag', async ({ browser, page }) => {
+  await login(page, 'anna');
+  const job = await submit(page, zip);
+  await download(page, job);
+  const other = await browser.newPage();
+  try {
+    // Serve an empty same-origin page to exercise fetch without a session.
+    await other.route('**/empty', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+    await other.goto('/empty');
+    for (const signedIn of [false, true]) {
+      if (signedIn) await login(other, 'ben');
+      const attempts = await other.evaluate(async url => {
+        const headers = { 'Remote-User': 'anna' };
+        async function attempt(path: string, method = 'GET') {
+          const response = await fetch(path, { headers, method, redirect: 'manual' });
+          return response.type === 'opaqueredirect' ? 'login' : response.status;
+        }
+        return [await attempt(url), await attempt(url, 'DELETE'), await attempt(url + '/download')];
+      }, job);
+      expect(attempts).toEqual(signedIn ? [404, 404, 404] : ['login', 'login', 'login']);
+    }
+    const jobs = await other.evaluate(async () => (await fetch('/jobs')).json());
+    expect(jobs).not.toContainEqual(expect.objectContaining({ url: job }));
+    expect(await page.evaluate(async url => (await fetch(url)).status, job)).toBe(200);
+    await download(page, job);
+  } finally {
+    await other.close();
+  }
+});
