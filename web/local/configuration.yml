@@ -1,0 +1,24 @@
+theme: dark
+authentication_backend:
+  password_reset:
+    disable: true
+  file:
+    path: /config/users.yml
+    watch: true
+access_control:
+  default_policy: deny
+  rules:
+    - domain: charts.localhost
+      policy: one_factor
+session:
+  secret: local-only-test-session-secret-not-for-deployment
+  cookies:
+    - domain: charts.localhost
+      authelia_url: https://auth.charts.localhost:8443
+storage:
+  encryption_key: local-only-test-storage-key-not-for-deployment
+  local:
+    path: /tmp/db.sqlite3
+notifier:
+  filesystem:
+    filename: /tmp/notifications.txt

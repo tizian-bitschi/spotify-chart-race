@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meine Spotify-Charts</title>
+<style>
+  :root { color-scheme: dark; font: 100%/1.5 system-ui, sans-serif; background: #101413; color: #fafafa }
+  body { margin: auto; max-width: 60rem; padding: 0 6vw; overflow-wrap: anywhere }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+           gap: .75rem; padding: 1.25rem 0; border-bottom: 1px solid #33413b }
+  strong { display: flex; align-items: center; gap: .7rem }
+  svg { color: #1ed760 }
+  span { font-size: .9rem; color: #c4cfca }
+  h1 { font-size: clamp(2rem, 7vw, 4rem); line-height: 1.1; letter-spacing: -.04em }
+</style>
+<header>
+  <strong>
+    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+      <path d="M4 13v6 M12 4v24 M20 10v12 M28 7v18"/>
+    </svg>
+    Spotify-Charts
+  </strong>
+  <span>Angemeldet als {{user}}</span>
+</header>
+<main>
+  <h1>Meine Charts</h1>
+</main>
+</html>
