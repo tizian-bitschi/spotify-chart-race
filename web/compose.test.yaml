@@ -1,0 +1,5 @@
+services:
+  web:
+    command: python media.py
+    volumes:
+      - ./web/tests/media.py:/app/media.py:ro

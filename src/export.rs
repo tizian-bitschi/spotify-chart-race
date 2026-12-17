@@ -210,7 +210,9 @@ impl Export {
             render(&job, &video, duration, false, |pct| {
                 update(&format!("{year} · {pct} %"))
             })?;
-            list.push_str(&format!("file 'video{year}.mp4'\n"));
+            // Container durations round to milliseconds. Use frame boundaries
+            // so concat preserves exactly 30 fps across year changes.
+            list.push_str(&format!("file 'video{year}.mp4'\nduration {duration:.6}\n"));
             mux(
                 &video,
                 &wav,

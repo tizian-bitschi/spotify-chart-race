@@ -7,6 +7,8 @@ from subprocess import Popen
 from threading import Condition, Thread
 from uuid import uuid4
 
+from processing import read_phase
+
 ROOT = Path("/jobs")
 INPUT_ARCHIVE = "history.zip"
 
@@ -24,6 +26,7 @@ class Job:
 
     def status(self, waiting):
         return dict(url=f"/jobs/{self.folder.name}", created=self.created, state=self.state,
+                    phase=read_phase(self.folder / "work") if self.state == "running" else None,
                     position=waiting.index(self) + 1 if self.state == "waiting" else None)
 
 

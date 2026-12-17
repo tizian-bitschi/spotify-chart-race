@@ -4,12 +4,18 @@ Die Testumgebung verwendet öffentliche Testpasswörter und feste Testschlüssel
 Verwende sie nur lokal mit synthetischen Daten.
 
 ```sh
-docker compose up -d --build --wait
+docker compose -f compose.yaml -f web/compose.test.yaml up -d --build --wait
 npm ci
 npx playwright install chromium
 npm run test:web
 docker compose down
 ```
+
+Die Testkonfiguration startet einen lokalen Medienserver im Webcontainer.
+Er liefert für die beiden Test-IDs rote und blaue Cover und Prüftöne.
+Der Filmtest prüft das heruntergeladene MP4 mit FFmpeg und FFprobe auf
+dem Testrechner. Für echte Medien starte die Anwendung ohne Testkonfiguration
+mit `docker compose up -d --build --wait`.
 
 Öffne während des Betriebs https://charts.localhost:8443 in Chrome.
 Caddy nutzt ein lokales Zertifikat. Playwright akzeptiert es für die Webtests.
@@ -39,6 +45,10 @@ einen exakten Wert des Spotify-Felds `platform` ein. Ohne Eintrag zählen alle.
 Die Zeitwertung zählt Wiedergaben über 30 Sekunden. Bei Songs kannst du
 die Minuten pro Wiedergabe begrenzen oder zur Anzahlwertung wechseln.
 Diese zählt ab 30 Sekunden und schließt übersprungene Songs aus.
+
+Mit „MP4-Gesamtfilm je Song-Top-10“ erhältst du zusätzlich
+`Gesamtfilm.mp4` je gewählter Songansicht. Die Anwendung lädt Cover und
+Hörproben über Spotify und zeigt den aktuellen Schritt unter „Meine Aufträge“.
 
 Klicke auf „Auswertung starten“. Sobald „Auftrag angenommen“ erscheint,
 kannst du den Browser schließen. Melde dich später wieder an und öffne

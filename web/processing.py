@@ -2,7 +2,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 
 SETTINGS = "settings.txt"
@@ -29,10 +29,11 @@ VARIANTS = {
 @dataclass(frozen=True)
 class View:
     name: str
+    film: bool
     options: tuple[str, ...] = ()
 
 
-def parse_view(name, params):
+def parse_view(name, params, film):
     def setting(key, default=""):
         values = params.pop(f"{name}.{key}", [default])
         if len(values) != 1 or "\0" in values[0]:
@@ -57,7 +58,7 @@ def parse_view(name, params):
             if ranking != "minutes" or not cap.isdecimal() or len(cap) > 10 or not 1 <= int(cap) <= 4294967295:
                 raise ValueError("Nur die Zeitwertung erlaubt eine positive ganze Minutengrenze.")
             options.append("--cap-minutes=" + str(int(cap)))
-    return View(name, tuple(options))
+    return View(name, film, tuple(options))
 
 
 def parse_views(query):
@@ -67,10 +68,42 @@ def parse_views(query):
         raise ValueError("Wähle mindestens eine Ansicht.")
     if len(names) != len(set(names)) or not set(names) <= VARIANTS.keys():
         raise ValueError("Ungültige Auswahl.")
-    views = [parse_view(name, params) for name in names]
+    outputs = params.pop("output", [])
+    if outputs and (outputs != ["film"] or not any(name.startswith("songs-") for name in names)):
+        raise ValueError("Für den Gesamtfilm ist eine Song-Top-10 erforderlich.")
+    views = [parse_view(name, params, bool(outputs) and name.startswith("songs-")) for name in names]
     if params:
         raise ValueError("Diese Ansicht unterstützt die gewählten Einstellungen nicht.")
     return views
+
+
+def write_phase(work, phase):
+    temp = work / "phase.tmp"
+    temp.write_text(phase, encoding="utf-8")
+    temp.replace(work / "phase")
+
+
+def read_phase(work):
+    try:
+        return (work / "phase").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+
+
+def run(*args):
+    subprocess.run(["chart-race", *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def song_film(folder):
+    charts = folder / "charts.json"
+    media = folder / "media"
+    films = folder / "films"
+    write_phase(folder.parent, "Medien werden geladen …")
+    run("spotify-import", charts, "--weeks", "0", "--media", media)
+    write_phase(folder.parent, "Rendering läuft …")
+    run("export", charts, "--media", media, "--allow-missing", "--out", films)
+    film, = films.glob("Chart-Race-*.mp4")
+    return film
 
 
 def build_charts(source, output, views):
@@ -78,10 +111,10 @@ def build_charts(source, output, views):
         for view in views:
             variant = VARIANTS[view.name]
             folder = source.parent / view.name
-            subprocess.run(
-                ["chart-race", variant.command, source, *variant.flags, *view.options, "--out", folder],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
+            write_phase(source.parent, "Hörverlauf wird ausgewertet …")
+            run(variant.command, source, *variant.flags, *view.options, "--out", folder)
+            if view.film:
+                archive.write(song_film(folder), f"{view.name}/Gesamtfilm.mp4", compress_type=ZIP_STORED)
             for filename in (variant.html, variant.csv):
                 archive.write(folder / filename, f"{view.name}/{filename}")
 
