@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aufträge pro Konto · Prototyp #48</title>
+<style>
+body{font:17px/1.5 system-ui;color:#162e33;max-width:780px;margin:5vh auto;padding:0 5%}
+h1,h2{line-height:1.2;margin-bottom:.3em}h2{font-size:1.2em;margin-top:1.6em}
+section{padding:1em;background:#e8f6f2;border-left:4px solid #006955;white-space:pre-line}
+button{font:inherit;background:white;color:#006955;padding:.4em .8em;border:1px solid;border-radius:6px;margin:.2em;cursor:pointer}
+button:enabled:hover,[aria-pressed=true]{background:#006955;color:white}button:disabled{opacity:.5;cursor:default}
+strong{color:#006955}
+</style>
+<main><strong>Prototyp #48 · Simulation</strong><h1>Aufträge pro Konto</h1>
+<p>Wann darf Anna nach einem Doppelstart oder nach fünf angenommenen Aufträgen wieder starten?</p><section id="state" aria-live="polite"></section>
+<h2>Frei ausprobieren</h2><div id="actions"></div>
+<h2>Schritt für Schritt</h2><div id="tabs"></div><p id="hint"></p><div id="steps"></div></main>
+<script>
+function initial(){return {time:0,queue:[],history:[[],[]],note:'Beide Konten sind frei.'}}
+function change(s,a){
+ const t=structuredClone(s);
+ t.note='';
+ if(a===3){
+  const first=change(s,0),second=change(first,0);
+  return {...second,note:first.note+' '+second.note};
+ }
+ if(a===2)t.note=t.queue.shift()===undefined?'Kein aktiver Auftrag.':'Verarbeitung abgeschlossen.';
+ else if(a>3){
+  t.time+=a===4?59:1;
+  t.history=t.history.map(times=>times.filter(at=>at>t.time-60));
+ }else if(t.queue.includes(a))t.note='Abgelehnt. Ein Auftrag wartet oder läuft bereits.';
+ else if(t.history[a].length>=5)t.note='Abgelehnt. Nächste Annahme ab Minute '+(t.history[a][0]+60)+'.';
+ else {t.queue.push(a); t.history[a].push(t.time); t.note='Auftrag angenommen.'}
+ return t;
+}
+function describe(s){
+ return 'Minute '+s.time+'\n'+['Anna','Ben'].map((name,i)=>name+' · '+(['frei','läuft','wartet'][s.queue.indexOf(i)+1])+' · '+s.history[i].length+'/5 · Annahmen in Minute '+(s.history[i].join(', ')||'–')).join('\n')+'\n\n'+s.note;
+}
+</script>
+<script>
+const labels=["Anna startet","Ben startet","Aktiven Auftrag abschließen","Anna startet zweimal gleichzeitig","59 Minuten warten","Eine Minute warten"];
+const cases=[["Zwei Konten","Ben wartet, bis Anna fertig ist.",[0,1,2,2]],["Doppelstart","Nur eine der beiden Anfragen zählt.",[3,2,0]],["Zeitfenster","Der sechste Start scheitert noch nach 59 Minuten. Ben kann weiter starten.",[0,2,0,2,0,2,0,2,0,2,4,0,1,5,0]]];
+const el=id=>document.getElementById(id);
+let current, active, pos;
+function button(id,text,click){
+  const b=document.createElement('button');
+  b.textContent=text; b.onclick=click; el(id).append(b); return b;
+}
+function start(i){
+  active=i; pos=0; current=initial(); render();
+}
+function run(a, guided){
+  current=change(current,a);
+  if(guided) pos++; else active=-1;
+  render();
+}
+function render(){
+  el('state').textContent=describe(current);
+  el('steps').replaceChildren();
+  [...el('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
+  if(active<0){el('hint').textContent='Wähle ein Beispiel, um neu zu beginnen.';return}
+  const [,hint,path]=cases[active];
+  el('hint').textContent=hint+(pos===path.length?' Beispiel abgeschlossen.':'');
+  path.forEach((a,i)=>button('steps',(i+1)+'. '+labels[a],()=>run(a,true)).disabled=i!==pos);
+}
+labels.forEach((text,a)=>button('actions',text,()=>run(a,false)));
+button('actions','Zurücksetzen',()=>start(-1));
+cases.forEach(([text],i)=>button('tabs',text,()=>start(i)));
+start(0);
+</script></html>
