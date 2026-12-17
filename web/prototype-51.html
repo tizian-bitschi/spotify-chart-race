@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototyp #51 · Ausgaben wählen</title>
+<style>
+body{max-width:820px;margin:auto;padding:1rem;font:16px/1.5 system-ui;color:#193535}
+section{padding:1rem;background:#edf6f5;border-radius:12px;overflow-wrap:anywhere}
+h2{font-size:1.15rem}button{font:inherit;padding:.45em .7em;margin:3px;border:1px solid #879999;background:white;border-radius:6px;cursor:pointer}
+[aria-pressed=true]{background:#08675e;color:white}button:disabled{opacity:.55;cursor:default}
+ul{columns:2;column-width:300px;padding-left:1.3rem}li{break-inside:avoid}
+</style>
+<h1>Welche Dateien landen im ZIP?</h1>
+<p>Prototyp #51 · Wähle Ansichten und Ausgaben für einen fiktiven Hörverlauf. Wann entstehen Filme und was passiert am 1. Januar mit der Gesamtwertung der Artists?</p>
+<section aria-live="polite" id="state"></section>
+<h2>Frei ausprobieren</h2>
+<div id="choices"></div>
+<h2>Schritt für Schritt</h2>
+<nav id="tabs"></nav>
+<p id="intro"></p>
+<div id="steps"></div>
+<script>
+const views = [
+ ['Song-Top-10 · 30 Tage','songs-30','Songs.html','winners.csv'],
+ ['Song-Top-10 · 7 Tage','songs-7','Songs.html','winners.csv'],
+ ['Artist-Top-10 · 30 Tage','artists-30','30-Day-Artists.html','Top-10.csv'],
+ ['Gesamtwertung · Balken','artists-bars','All-Time-Artists.html','Top-30.csv'],
+ ['Gesamtwertung · Linien','artists-lines','All-Time-Artists-Lines.html','Top-30.csv']
+]
+const labels = [...views.map(v=>v[0]),'MP4-Gesamtfilm','MP4-Jahresfilme','HTML','CSV','Bis 1. Januar 2024']
+const initial = [0,5,9]
+function toggle(selection,i){
+ return selection.includes(i) ? selection.filter(x=>x!==i) : [...selection,i]
+}
+function plan(selection){
+ const has=i=>selection.includes(i)
+ const chosen=views.filter((v,i)=>has(i))
+ const days=has(9)?[['31.12.2023',12],['01.01.2024',3]]:[['31.12.2023',12]]
+ const years=days.map(([day])=>day.slice(-4)+'.mp4')
+ const error=!chosen.length?'Wähle mindestens eine Ansicht.':
+  ![5,6,7,8].some(has)?'Wähle mindestens eine Ausgabe.':''
+ const files=chosen.flatMap(([,folder,html,csv])=>[
+   ...(has(5)?['Gesamtfilm.mp4']:[]), ...(has(6)?years:[]),
+   ...(has(7)?[html]:[]), ...(has(8)?[csv]:[])
+ ].map(file=>folder+'/'+file))
+ let minutes=0
+ const standings=days.map(([date,delta])=>{
+   minutes+=delta
+   return date+' · '+delta+' Min. gehört → '+minutes+' Min. insgesamt'
+ })
+ return {files,error,render:!error&&(has(5)||has(6)),standings:has(3)||has(4)?standings:[]}
+}
+</script>
+<script>
+const scenarios=[
+ ['Mehrere Ansichten','Ergänze die Song-Charts um die Artist-Charts. Beide Ansichten erhalten dieselben Ausgaben.',[2,8,7]],
+ ['Jahreswechsel','Betrachte zuerst nur den 31. Dezember. Verlängere dann den Hörverlauf um einen Tag. Der zweite Jahresfilm übernimmt die bisherige Hördauer.',[9,3,0,6,5,9]],
+ ['Ohne Filme','Lass nur die HTML-Ansicht und die CSV-Tabelle im ZIP. Wann entfällt das Rendering?',[7,8,5]],
+ ['Ungültige Auswahl','Entferne die letzte Ausgabe, dann die letzte Ansicht. Prüfe, wann ein Auftrag wieder möglich ist.',[5,0,8,1]]
+]
+const el=id=>document.getElementById(id)
+let selected,active,step
+function start(i){selected=initial;active=i;step=0;draw()}
+function button(target,text,click,on,disabled=false){
+ const b=document.createElement('button')
+ b.textContent=text;b.onclick=click;b.disabled=disabled
+ if(on!==undefined)b.setAttribute('aria-pressed',on)
+ el(target).append(b)
+}
+function draw(){
+ const {error,render,files,standings}=plan(selected)
+ el('state').innerHTML='<strong>'+(error||'Auftrag möglich · '+files.length+' Dateien im ZIP')+'</strong>'+
+ '<br>Rendering '+(render?'erforderlich':'entfällt')+
+ '<br>Hörverlauf ab 31.12.2023 '+(selected.includes(9)?'bis 01.01.2024':'· nur ein Tag')+
+ (standings.length?'<p>Gesamtwertung für einen Beispiel-Artist<br>'+standings.join('<br>')+'</p>':'')+
+ '<ul>'+files.map(f=>'<li>'+f+'</li>').join('')+'</ul>'
+ for(const id of ['choices','tabs','steps'])el(id).replaceChildren()
+ labels.forEach((name,i)=>{
+   if([5,9].includes(i))el('choices').append(document.createElement('br'))
+   button('choices',name,()=>{active=-1;selected=toggle(selected,i);draw()},selected.includes(i))
+ })
+ button('choices','Zurücksetzen',()=>start(-1))
+ scenarios.forEach(([name],i)=>button('tabs',name,()=>start(i),active===i))
+ el('intro').textContent='Wähle ein Szenario, um mit der Standardauswahl zu beginnen.'
+ if(active<0)return
+ const [,description,actions]=scenarios[active]
+ el('intro').textContent=description
+ let preview=initial
+ actions.forEach((i,n)=>{
+   const verb=preview.includes(i)?'abwählen':'wählen'
+   preview=toggle(preview,i)
+   button('steps',(n<step?'✓ ':n+1+'. ')+labels[i]+' '+verb,()=>{
+     selected=toggle(selected,i);step++;draw()
+   },undefined,n!==step)
+ })
+ button('steps','Neu starten',()=>start(active))
+}
+start(0)
+</script>
+</html>
