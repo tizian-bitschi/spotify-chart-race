@@ -73,24 +73,6 @@ function run(...args) {
   execFileSync('chart-race', args, { stdio: 'ignore' });
 }
 
-function splitOverallFilm(folder, films) {
-  const { date, year_cuts: cuts = [] } = readJson(folder, 'artists.json');
-  let year = Number(date.slice(0, 4));
-  const full = join(folder, 'full.mp4');
-  fs.mkdirSync(films);
-  if (!cuts.length) return fs.linkSync(full, join(films, year + '.mp4'));
-
-  let first = 0;
-  for (const end of [...cuts, null]) {
-    const args = ['-v', 'error', '-ss', String(first / 30), '-i', full];
-    // The final year includes the hold at the end of the film.
-    if (end !== null) args.push('-t', String((end - first) / 30));
-    execFileSync('ffmpeg', [...args, '-c:v', 'libx264', '-c:a', 'aac', join(films, year + '.mp4')]);
-    first = end;
-    year++;
-  }
-}
-
 class MissingSoundtrack extends Error {}
 
 function buildFilm(work, folder, view, command, years) {
@@ -114,7 +96,7 @@ function buildFilm(work, folder, view, command, years) {
     const full = join(folder, 'full');
     fs.renameSync(project, full);
     run('render', folder, '--allow-missing');
-    if (years) splitOverallFilm(folder, films);
+    if (years) execFileSync('chart-web', ['split', folder], { stdio: 'ignore' });
     return { movie: full + '.mp4', project: full };
   }
   try {

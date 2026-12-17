@@ -28,6 +28,13 @@ fn main() -> ExitCode {
                 ExitCode::from(if message == LARGE { 3 } else { 2 })
             }
         },
+        [cmd, root] if cmd == "split" => match chart_race::export::split_overall(Path::new(root)) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        },
         [cmd, output, files @ ..] if cmd == "pack" => match pack(Path::new(output), files) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {

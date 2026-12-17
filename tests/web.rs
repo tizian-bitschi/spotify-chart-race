@@ -172,3 +172,82 @@ exit 22
         assert!(!std::path::Path::new(&format!("/proc/{pid}")).exists());
     }
 }
+
+fn split_overall(root: &std::path::Path, timeline: &str, sound: &str) -> std::process::Output {
+    fs::write(root.join("artists.json"), timeline).unwrap();
+    assert!(
+        Command::new("ffmpeg")
+            .current_dir(root)
+            .args([
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=s=1080x1920:r=30:d=4.8",
+                "-f",
+                "lavfi",
+                "-i",
+                sound,
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "full.mp4",
+            ])
+            .status()
+            .unwrap()
+            .success()
+    );
+    Command::new(env!("CARGO_BIN_EXE_chart-web"))
+        .arg("split")
+        .arg(root)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn overall_single_year_rejects_short_audio_before_publication() {
+    let dir = tempfile::tempdir().unwrap();
+    let result = split_overall(
+        dir.path(),
+        r#"{"date":"2024-01-01","duration":4.8}"#,
+        "sine=d=1",
+    );
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("Ton-Prüfung"));
+    assert!(!dir.path().join("films/2024.mp4").exists());
+}
+
+#[test]
+fn overall_last_year_keeps_the_final_standings() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let result = split_overall(
+        root,
+        r#"{"date":"2023-12-29","year_cuts":[6],"duration":4.8}"#,
+        "sine=d=4.8",
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    for (year, frames) in [(2023, "6"), (2024, "138")] {
+        let probe = Command::new("ffprobe")
+            .args([
+                "-v",
+                "error",
+                "-select_streams",
+                "v",
+                "-show_entries",
+                "stream=nb_frames",
+                "-of",
+                "csv=p=0",
+            ])
+            .arg(root.join(format!("films/{year}.mp4")))
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&probe.stdout).trim(), frames);
+    }
+}

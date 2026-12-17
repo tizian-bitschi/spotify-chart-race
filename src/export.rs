@@ -342,6 +342,56 @@ fn verify(path: &Path, duration: f64, audio: bool) -> Result<()> {
     Ok(())
 }
 
+pub fn split_overall(root: &Path) -> Result<()> {
+    use chrono::{Datelike, NaiveDate};
+    #[derive(serde::Deserialize)]
+    struct Timeline {
+        date: NaiveDate,
+        #[serde(default)]
+        year_cuts: Vec<u64>,
+        duration: f64,
+    }
+
+    let timeline: Timeline = serde_json::from_reader(fs::File::open(root.join("artists.json"))?)?;
+    let full = root.join("full.mp4");
+    let films = root.join("films");
+    fs::create_dir(&films)?;
+    let first_year = timeline.date.year();
+    if timeline.year_cuts.is_empty() {
+        verify(&full, timeline.duration, true)?;
+        fs::hard_link(full, films.join(format!("{first_year}.mp4")))?;
+        return Ok(());
+    }
+
+    let staging = tempfile::tempdir_in(root)?;
+    let mut start = 0.;
+    // The full duration includes the final standings in the last year.
+    let ends = timeline
+        .year_cuts
+        .into_iter()
+        .map(|frame| frame as f64 / 30.)
+        .chain([timeline.duration]);
+    for (year, end) in (first_year..).zip(ends) {
+        let duration = end - start;
+        ensure!(duration > 0., "Ungültige Jahresgrenze für {year}");
+        let file = format!("{year}.mp4");
+        let temp = staging.path().join(&file);
+        run(Command::new("ffmpeg")
+            .args(["-nostdin", "-v", "error", "-ss"])
+            .arg(start.to_string())
+            .arg("-i")
+            .arg(&full)
+            .arg("-t")
+            .arg(duration.to_string())
+            .args(["-c:v", "libx264", "-c:a", "aac"])
+            .arg(&temp))?;
+        verify(&temp, duration, true)?;
+        publish(temp, &films.join(file))?;
+        start = end;
+    }
+    Ok(())
+}
+
 fn publish(temp: PathBuf, destination: &Path) -> Result<()> {
     // All staged files live on the same volume as their destination.
     tempfile::TempPath::try_from_path(temp)?
