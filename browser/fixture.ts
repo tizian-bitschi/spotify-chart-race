@@ -18,6 +18,12 @@ export function wiedergabe(date: string, artist: string, title: string, ms = 600
   };
 }
 
+export function historyZip(history: object[]) {
+  return Buffer.from(zipSync({
+    'Streaming_History_Audio_test.json': strToU8(JSON.stringify(history)),
+  }));
+}
+
 export const test = base.extend<{
   folder: string;
   generate: (history: object[], ...args: string[]) => void;
@@ -36,9 +42,7 @@ export const test = base.extend<{
     const exe = join(folder, name);
     copyFileSync(process.env.CHART_RACE ?? join('target', 'debug', name), exe);
     await use((history, command, ...args) => {
-      writeFileSync(join(folder, 'history.zip'), zipSync({
-        'Streaming_History_Audio_test.json': strToU8(JSON.stringify(history)),
-      }));
+      writeFileSync(join(folder, 'history.zip'), historyZip(history));
       execFileSync(exe, [command, 'history.zip', '--out', 'out', ...args], { cwd: folder });
     });
   },

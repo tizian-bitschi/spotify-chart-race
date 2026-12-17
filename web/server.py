@@ -22,18 +22,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
 
         template = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-        body = template.replace("{{user}}", escape(user)).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body)
+        self.send_text(200, template.replace("{{user}}", escape(user)), "text/html")
 
-    def problem(self, status, message):
+    def send_text(self, status, message, content_type="text/plain"):
         body = message.encode()
         self.send_response(status)
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Type", f"{content_type}; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -57,13 +51,13 @@ class Handler(BaseHTTPRequestHandler):
                 receive(self.rfile, int(length), source)
                 build_charts(source, output)
             except ValueError as error:
-                return self.problem(400, str(error))
+                return self.send_text(400, str(error))
             except CalledProcessError:
-                return self.problem(422, "Keine Songcharts möglich. Wähle das unveränderte "
-                                    "Spotify-ZIP mit deinem erweiterten Hörverlauf und "
-                                    "Wiedergaben über 30 Sekunden.")
+                return self.send_text(422, "Keine Songcharts möglich. Wähle das unveränderte "
+                                      "Spotify-ZIP mit deinem erweiterten Hörverlauf und "
+                                      "Wiedergaben über 30 Sekunden.")
             except OSError:
-                return self.problem(500, "Die Auswertung ist fehlgeschlagen. Versuche es später erneut.")
+                return self.send_text(500, "Die Auswertung ist fehlgeschlagen. Versuche es später erneut.")
             self.send_response(200)
             self.send_header("Content-Type", "application/zip")
             self.send_header("Content-Disposition", f'attachment; filename="{output.name}"')
