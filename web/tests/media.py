@@ -18,6 +18,8 @@ def generate(source, *flags):
 
 class Media(BaseHTTPRequestHandler):
     def do_GET(self):
+        with open("/media-requests", "a") as log:
+            print(self.path, file=log)
         key = self.path.split("/")[-1]
         if key not in ("a" * 22, "b" * 22):
             return self.send_error(404)

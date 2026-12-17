@@ -107,6 +107,14 @@ docker compose exec authelia authelia crypto hash generate argon2
 Setze zum Sperren `disabled: true`. Starte nach Änderungen
 `docker compose restart authelia`, um auch bestehende Sitzungen zu beenden.
 
+## Mediencache
+
+Das Volume `media` speichert Cover und Hörproben nach Spotify-ID und Porträts
+nach Artist-Schlüssel. Aufträge erhalten eigene Kopien. Die Testumgebung nutzt
+`test-media` mit 250.000 Byte und leert den Cache vor jedem Auftragstest.
+Lokal setzt die Umgebungsvariable `CHART_RACE_CACHE_BYTES` beim Start von
+Compose die maximale Summe der Dateigrößen. Ohne Angabe gelten 10 GB.
+
 ## Uploadgrenzen
 
 Das ZIP darf bis zu 95 MB (95.000.000 Byte) groß sein. Der Webdienst zählt

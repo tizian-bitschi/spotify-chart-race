@@ -14,6 +14,7 @@ export function advance(seconds: number) {
 export const test = base.extend({
   page: async ({ page }, use) => {
     advance(3601);
+    web('test -f /app/media.py && rm -f /media-cache/spotify-* && : > /media-requests');
     await use(page);
   },
 });

@@ -1,6 +1,6 @@
 use super::{Spotify, save, valid_id, valid_ids, valid_key};
 use crate::media::{self, IMAGE};
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use serde_json::Value;
 use std::{collections::BTreeMap, fs, path::PathBuf, thread, time::Duration};
@@ -95,17 +95,20 @@ impl Photos {
         if media::find(&self.out, key, valid_ids(&profile.ids), IMAGE).is_some() {
             return Ok(true);
         }
-        let image = profile
-            .resolve(spotify)
-            .and_then(|id| id.map(|id| spotify.cover("artist", &id)).transpose());
+        let image = spotify.cached(
+            format!("portrait-{}", media::artist_key(&profile.name)),
+            || {
+                let id = profile.resolve(spotify)?.context("Missing artist")?;
+                spotify.cover("artist", &id)
+            },
+        );
         spotify.check()?;
         match image {
-            Ok(Some((bytes, ext))) => {
+            Ok((bytes, ext)) => {
                 save(&self.out.join(format!("{key}.{ext}")), &bytes)?;
                 return Ok(true);
             }
             Err(error) => eprintln!("{key} {error}"),
-            Ok(None) => (),
         }
         println!("Missing {key} {}", profile.name);
         Ok(false)

@@ -2,6 +2,9 @@ name: spotify-charts
 services:
   web:
     init: true
+    environment:
+      CHART_RACE_CACHE: /media-cache
+      CHART_RACE_CACHE_BYTES: ${CHART_RACE_CACHE_BYTES:-10000000000}
     build:
       context: ..
       dockerfile: web/Dockerfile
@@ -10,6 +13,7 @@ services:
     volumes:
       - /run/charts:/run/charts
       - jobs:/jobs
+      - media:/media-cache
 
   authelia:
     image: authelia/authelia:4.39.28
@@ -27,3 +31,4 @@ services:
 volumes:
   auth:
   jobs:
+  media:

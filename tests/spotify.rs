@@ -64,11 +64,27 @@ fn send(mut stream: std::net::TcpStream, (status, body): (u16, Vec<u8>)) {
 fn run_server(
     dir: &Path,
     args: &[&str],
+    serve: impl FnMut(&str, std::net::TcpStream),
+) -> (Output, Vec<String>) {
+    run_with_cache(dir, args, None, serve)
+}
+
+fn run_with_cache(
+    dir: &Path,
+    args: &[&str],
+    cache: Option<(&Path, usize)>,
     mut serve: impl FnMut(&str, std::net::TcpStream),
 ) -> (Output, Vec<String>) {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     server.set_nonblocking(true).unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_chart-race"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_chart-race"));
+    command.env_remove("CHART_RACE_CACHE");
+    if let Some((folder, bytes)) = cache {
+        command
+            .env("CHART_RACE_CACHE", folder)
+            .env("CHART_RACE_CACHE_BYTES", bytes.to_string());
+    }
+    let mut child = command
         .env(
             "CHART_RACE_SPOTIFY_TEST_PORT",
             server.local_addr().unwrap().port().to_string(),
@@ -139,6 +155,59 @@ fn success(path: &str) -> (u16, Vec<u8>) {
             jpeg()
         },
     )
+}
+
+fn cached_cover(cache: &Path, limit: usize, letter: &str) -> usize {
+    let job = tempfile::tempdir().unwrap();
+    let (out, requests) = run_with_cache(
+        job.path(),
+        &["cover", &letter.repeat(22), "-o", "cover.jpg"],
+        Some((cache, limit)),
+        |path, stream| send(stream, success(path)),
+    );
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(fs::read(job.path().join("cover.jpg")).unwrap(), jpeg());
+    requests.len()
+}
+
+#[test]
+fn least_recently_used_cover_is_evicted() {
+    let cache = tempfile::tempdir().unwrap();
+    let fetch = |letter| cached_cover(cache.path(), 2 * jpeg().len(), letter);
+    assert_eq!(
+        ["a", "b", "a", "c", "a", "b"].map(fetch),
+        [2, 2, 0, 2, 0, 2]
+    );
+}
+
+#[test]
+fn lower_limit_applies_even_on_a_hit_and_oversize_previews_stay_private() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path();
+    let limit = jpeg().len();
+    assert_eq!(cached_cover(cache, 2 * limit, "a"), 2);
+    assert_eq!(cached_cover(cache, 2 * limit, "b"), 2);
+    assert_eq!(cached_cover(cache, limit, "b"), 0);
+    assert_eq!(cached_cover(cache, 2 * limit, "a"), 2);
+
+    let job = tempfile::tempdir().unwrap();
+    assert!(mp3(ID).len() > limit);
+    let (out, _) = run_with_cache(
+        job.path(),
+        &["preview", ID, "-o", "song.mp3"],
+        Some((cache, limit)),
+        |path, stream| send(stream, success(path)),
+    );
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(fs::read(job.path().join("song.mp3")).unwrap(), mp3(ID));
+    assert_eq!(
+        fs::read_dir(cache)
+            .unwrap()
+            .map(|file| file.unwrap().metadata().unwrap().len())
+            .sum::<u64>(),
+        limit as u64
+    );
+    assert_eq!(cached_cover(cache, limit, "a"), 0);
 }
 
 #[test]

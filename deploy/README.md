@@ -35,6 +35,20 @@ Caddy-Gruppe dürfen den Socket nutzen. Schlüssel und Konten liegen ausschließ
 auf dem VPS unter /etc/spotify-charts. Das Compose-Volume auth enthält die
 Authelia-Datenbank. Schlüssel und Datenbank zusammen sichern.
 
+## Mediencache
+
+Der Webdienst speichert geprüfte Cover, Artist-Porträts und Hörproben im
+Volume `media`. Das Volume bleibt bei Updates und nach dem Löschen eines
+Auftrags erhalten. Es enthält keine Konto- oder Auftragsnummern und keine
+Hörverläufe. Die Änderungszeit einer Datei markiert ihre letzte Nutzung.
+
+`CHART_RACE_CACHE_BYTES` begrenzt die Summe der Dateigrößen auf 10 GB
+(10.000.000.000 Byte). Für eine dauerhafte Änderung den Standardwert in
+`deploy/compose.yaml` anpassen, committen und bereitstellen. Beim nächsten
+Medienimport entfernt die Anwendung die am längsten ungenutzten Dateien
+zuerst. Ein Medium, das allein das Limit überschreitet, bleibt im privaten
+Arbeitsordner. Der Wert `0` leert den Cache beim nächsten Import.
+
 ## Nach einem Caddy-Fehler zur vorigen Version zurückkehren
 
 Vor jeder Aktualisierung die Commit-ID des letzten erfolgreichen Deployments

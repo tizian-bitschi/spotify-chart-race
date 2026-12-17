@@ -12,7 +12,10 @@ use std::{
     time::Duration,
 };
 
+mod cache;
+
 pub(crate) struct Spotify {
+    cache: Option<std::sync::Mutex<cache::Cache>>,
     client: Client,
     blocked: AtomicU16,
     test_port: Option<u16>,
@@ -41,6 +44,7 @@ impl Spotify {
             .redirect(reqwest::redirect::Policy::none())
             .build()?;
         Ok(Self {
+            cache: cache::Cache::open()?,
             client,
             blocked: AtomicU16::new(0),
             test_port,
@@ -188,7 +192,8 @@ impl Single {
         let (kind, id) = parse_link(&self.link)?;
         let mut path = self.output.unwrap_or_else(|| format!("{id}-cover").into());
         ensure!(!path.exists(), "{} already exists", path.display());
-        let (bytes, ext) = Spotify::new()?.cover(kind, id)?;
+        let spotify = Spotify::new()?;
+        let (bytes, ext) = spotify.cached(format!("{kind}-{id}"), || spotify.cover(kind, id))?;
         if let Some(suffix) = path.extension() {
             let suffix = suffix.to_string_lossy().to_lowercase();
             ensure!(
@@ -234,7 +239,8 @@ impl Single {
             .output
             .unwrap_or_else(|| format!("{id}-preview.mp3").into());
         ensure!(!path.exists(), "{} already exists", path.display());
-        let (bytes, _) = Spotify::new()?.preview(id)?;
+        let spotify = Spotify::new()?;
+        let (bytes, _) = spotify.cached(format!("preview-{id}"), || spotify.preview(id))?;
         save(&path, &bytes)?;
         println!("{}", path.canonicalize()?.display());
         Ok(())
