@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import { login } from './login';
 
@@ -23,4 +24,17 @@ test('Ein gesperrtes Konto bleibt trotz richtigem Passwort ausgesperrt', async (
   await login(page, 'gesperrt');
   await expect(page.getByRole('dialog', { name: 'Incorrect username or password' })).toBeVisible();
   await expect(page).toHaveURL(/^https:\/\/auth\.charts\.localhost:8443\//);
+});
+
+test('Die Container-IP erlaubt keinen direkten Zugriff auf die Webanwendung', () => {
+  execFileSync('docker', ['compose', 'exec', '-T', 'web', 'python', '-c', `
+import socket
+
+try:
+    socket.create_connection((socket.gethostname(), 8000), timeout=2).close()
+except ConnectionRefusedError:
+    pass
+else:
+    raise SystemExit("Direkter TCP-Zugriff auf Port 8000 möglich")
+`]);
 });

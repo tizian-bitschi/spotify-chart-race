@@ -11,6 +11,6 @@ charts.localhost:8443 {
 			uri /api/authz/forward-auth
 			copy_headers Remote-User
 		}
-		reverse_proxy web:8000
+		reverse_proxy unix//run/charts/web.sock
 	}
 }
