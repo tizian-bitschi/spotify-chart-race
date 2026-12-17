@@ -1,4 +1,3 @@
-import csv
 import json
 import os
 import subprocess
@@ -179,10 +178,9 @@ def media_gaps(folder, view, project):
         for artist, status in silent.items():
             yield preview_warning(status, artist)
 
-    with (project / "cues.csv").open(encoding="utf-8-sig", newline="") as stream:
-        for cue in csv.DictReader(stream, delimiter=";"):
-            if cue["status"] in ("missing", "short"):
-                yield preview_warning(cue["status"], f"{cue['artist']} – {cue['title']}")
+    gaps = json.loads((project / "preview-gaps.json").read_text(encoding="utf-8"))
+    for cue in gaps.values():
+        yield preview_warning(cue["status"], f"{cue['artist']} – {cue['title']}")
 
 
 def preview_warning(status, name):

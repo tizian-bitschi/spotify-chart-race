@@ -43,6 +43,23 @@ const HEADER: &str =
     "\u{FEFF}start_s;end_s;date;key;artist;title;spotify_ids;status;source_s;spotify_url\r\n";
 
 #[test]
+fn preview_gaps_keep_original_names_while_csv_protects_cells() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut play = wiedergabe(1, "'=Song");
+    play["master_metadata_album_artist_name"] = json!("+44");
+    let csv = run(tmp.path(), vec![play]);
+    assert!(csv.contains(";'+44;'=Song;;missing;"));
+    let gaps: Value = serde_json::from_slice(
+        &fs::read(tmp.path().join("race-build/full/preview-gaps.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        gaps.as_object().unwrap().values().collect::<Vec<_>>(),
+        [&json!({"artist":"+44","title":"'=Song","status":"missing"})]
+    );
+}
+
+#[test]
 fn pause_restarts_at_selected_offset() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
