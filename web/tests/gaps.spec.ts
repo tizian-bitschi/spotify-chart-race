@@ -6,15 +6,18 @@ import { expect, historyZip, wiedergabe } from '../../browser/fixture';
 import { download, submit, test } from './jobs';
 import { login } from './login';
 
-test('Ohne Tonspur erklärt der Auftrag den fehlgeschlagenen MP4-Export', async ({ page }) => {
-  await login(page, 'anna');
-  const job = await submit(page, historyZip([
-    wiedergabe('2024-01-01', 'Nord', 'Schnee', 60000, 'n'.repeat(22)),
-  ]));
-  const row = page.getByRole('listitem').first();
-  await expect(row).toContainText('MP4-Export fehlgeschlagen. Die gesamte Tonspur fehlt.', { timeout: 15000 });
-  expect(await page.evaluate(async url => (await fetch(url)).status, job + '/download')).toBe(404);
-});
+for (const [reason, id] of [['fehlen', 'n'], ['zu kurz sind', 'g']]) {
+  test(`MP4-Export scheitert, wenn alle Hörproben ${reason}`, async ({ page }) => {
+    await login(page, 'anna');
+    const job = await submit(page, historyZip([
+      wiedergabe('2024-01-01', 'Nord', 'Schnee', 60000, id.repeat(22)),
+      wiedergabe('2024-01-03', 'Nord', 'Schnee', 60000, id.repeat(22)),
+    ]));
+    const row = page.getByRole('listitem').first();
+    await expect(row).toContainText('MP4-Export fehlgeschlagen. Die gesamte Tonspur fehlt.', { timeout: 15000 });
+    expect(await page.evaluate(async url => (await fetch(url)).status, job + '/download')).toBe(404);
+  });
+}
 
 function expectSilence(path: string, time: string) {
   const pcm = execFileSync('ffmpeg', ['-v', 'error', '-ss', time, '-i', path,
@@ -47,6 +50,7 @@ test('Songfilm zeigt Ersatzcover und meldet fehlende sowie zu kurze Hörproben',
   writeFileSync(path, (await download(page, job))['songs-30/Gesamtfilm.mp4']);
   expectSilence(path, '0.3');
   expectLeader(path, '1.2', '260:520', 'West');
+  expectSilence(path, '1.8');
   expectSilence(path, '2.7');
   // The sleeve has a bright record label inside a dark ring.
   const strip = execFileSync('ffmpeg', ['-v', 'error', '-ss', '0.3', '-i', path, '-frames:v', '1',

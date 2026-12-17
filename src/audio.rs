@@ -152,6 +152,7 @@ impl Mix<'_> {
         let mut clips = 0;
         let mut writer = None;
         let mut pending = Clip::default();
+        let mute_short = std::env::var("CHART_RACE_MUTE_SHORT_PREVIEWS").as_deref() == Ok("1");
         let mut i = 0;
         while i < days.len() {
             let day = &days[i];
@@ -181,18 +182,21 @@ impl Mix<'_> {
             } else {
                 Vec::new()
             };
-            let tail = samples.split_off(samples.len().min(before + size));
-            let mut body = samples.split_off(before.min(samples.len()));
-            pending.transition(&samples, &mut body);
             let status = if key.is_empty() {
                 "silence"
             } else if file.is_none() {
                 "missing"
-            } else if body.len() + RATE / 20 < size {
+            } else if samples.len().saturating_sub(before) + RATE / 20 < size {
                 "short"
             } else {
                 "ready"
             };
+            if mute_short && status == "short" {
+                samples.clear();
+            }
+            let tail = samples.split_off(samples.len().min(before + size));
+            let mut body = samples.split_off(before.min(samples.len()));
+            pending.transition(&samples, &mut body);
             if matches!(status, "short" | "missing") {
                 let track = song.context("Missing song metadata for audio cue")?;
                 missing.insert(

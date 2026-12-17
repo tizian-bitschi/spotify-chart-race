@@ -70,7 +70,10 @@ function readJson(folder, file) {
 }
 
 function run(...args) {
-  execFileSync('chart-race', args, { stdio: 'ignore' });
+  execFileSync('chart-race', args, {
+    stdio: 'ignore',
+    env: { ...process.env, CHART_RACE_MUTE_SHORT_PREVIEWS: '1' },
+  });
 }
 
 class MissingSoundtrack extends Error {}

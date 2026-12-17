@@ -64,7 +64,7 @@ Bei der Gesamtwertung siehst du das Porträt des Spitzenreiters neben dem
 Musikeinsatz. Seine Hördauer zählt über den Jahreswechsel weiter.
 
 Bei fehlenden Covern und Porträts zeigt der Film Ersatzgrafiken. Fehlt eine
-Hörprobe oder endet sie zu früh, bleibt der fehlende Abschnitt still.
+Hörprobe oder endet sie zu früh, bleibt der gesamte Musikeinsatz still.
 Unter „Meine Aufträge“ siehst du vor dem Download je Ansicht die betroffenen
 Songs und Artists. Die Hinweise gehören zum privaten Auftragsstatus und
 verfallen zusammen mit dem Ergebnis. Fehlt die gesamte Tonspur, scheitert
