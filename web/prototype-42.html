@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototyp #42 · Songcharts</title>
+<style>
+body {background:#101413;color:#edf6f1;margin:3vw auto;padding:0 5vw;max-width:48rem;font:1rem/1.5 system-ui}
+small,output {color:#58de95}
+h1 {margin:.3rem 0;letter-spacing:-.04em;line-height:1.15}
+h2 {font-size:1.2rem}
+dl {display:grid;grid-template-columns:1fr 2fr;background:#1a2320;padding:1rem;gap:.5rem}
+dt {color:#b4c6be}
+dd {margin:0;font-weight:600;overflow-wrap:anywhere}
+button {border:1px solid #53675e;border-radius:.5rem;padding:.6rem .8rem;background:transparent;color:inherit;font:inherit;cursor:pointer}
+button:enabled:hover {border-color:#58de95}
+button:disabled {opacity:.55;cursor:default}
+[aria-pressed=true],#steps button:enabled {background:#58de95;color:#101413}
+div,nav {display:flex;flex-wrap:wrap;gap:.5rem}
+</style>
+<small>PROTOTYP #42 · SIMULATION</small>
+<h1>Vom Hörverlauf zur Song-Top-10</h1>
+<p>Wer erhält die Songcharts nach dem Upload, und was bleibt nach einem Fehler auf dem Server? Spiele Annas Anfrage mit Beispieldaten durch.</p>
+<dl></dl>
+<output></output>
+<h2>Frei ausprobieren</h2>
+<div id="actions"></div>
+<h2>Schritt für Schritt</h2>
+<nav aria-label="Szenario"></nav>
+<p id="hint"></p>
+<div id="steps"></div>
+<script>
+const initial = {file:'Keine Auswahl', busy:false, downloaded:false, day:'–', note:'Wähle ein ZIP aus.'}
+function transition(s,a) {
+  const tell = note => ({...s,note})
+  if (a==='reset') return initial
+  if (a==='ben') return tell('Ben findet unter /charts keinen Download. Nur Annas Anfrage erhält die Antwort.')
+  if (a==='open' || a==='end') {
+    if (!s.downloaded) return tell('Anna hat noch keine Datei zum Öffnen.')
+    return {...s,day:a==='open'?'2. Januar · Welle (2 min) vor Flut (1 min)':'31. Januar · Flut (2,5 min)',
+      note:a==='open'?'Songs.html zeigt die Zeitwertung der letzten 30 Tage.':'Welle vom 1. Januar fällt aus dem Wertungsfenster.'}
+  }
+  if (a==='finish') {
+    if (!s.busy) return tell('Es läuft keine Auswertung.')
+    if (s.file==='defekt.zip') return {...s,busy:false,note:'Das ZIP ist beschädigt. Wähle den unveränderten erweiterten Hörverlauf.'}
+    return {...s,busy:false,downloaded:true,note:'Anna erhält nur Songs.html im ZIP. Der Server löscht die Arbeitsdateien.'}
+  }
+  if (s.busy) return tell('Die Auswertung läuft. Die Dateiauswahl bleibt bis zur Antwort gesperrt.')
+  if (a==='send') return s.file===initial.file ? tell('Wähle zuerst ein ZIP.') : {...s,busy:true,note:'Anna wartet auf die Antwort.'}
+  return {...s,file:a==='good'?'spotify.zip':'defekt.zip',note:'Anna kann den Upload starten.'}
+}
+</script>
+<script>
+const labels={good:'Spotify-ZIP wählen',bad:'Defektes ZIP wählen',send:'Hochladen',finish:'Antwort erhalten',ben:'Als Ben abrufen',open:'Offline öffnen · 2. Januar',end:'Endstand ansehen',reset:'Zurücksetzen'}
+const scenarios=[
+ ['Download','Vergleiche die Spitzenreiter am 2. und 31. Januar.','good send finish open end'],
+ ['Neuer Versuch','Korrigiere das defekte ZIP. Beobachte die Arbeitsdateien nach jeder Antwort.','bad send finish good send finish'],
+ ['Fremder Zugriff','Ben ruft /charts während und nach Annas Upload auf.','good send ben finish ben'],
+ ['Doppelklick','Versuche, dasselbe ZIP zweimal hintereinander zu senden.','good send send finish']
+]
+const $=selector=>document.querySelector(selector)
+function button(parent,label,click) {
+  const b=document.createElement('button')
+  b.textContent=label
+  b.onclick=click
+  $(parent).append(b)
+  return b
+}
+let state,active,index
+function start(i) {
+  active=i
+  index=0
+  state=initial
+  render()
+}
+function render() {
+  const fields={'Annas ZIP':state.file,'Server':state.busy?'Auswertung läuft · Arbeitsdateien vorhanden':'Keine Arbeitsdateien',
+    'Bei Anna':state.downloaded?'Songcharts.zip mit Songs.html':'Kein Download','Bei Ben':'Kein Download','Tagesstand':state.day}
+  $('dl').innerHTML=Object.entries(fields).map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
+  $('output').textContent=state.note
+  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===active))
+  $('#steps').replaceChildren()
+  if(active===null) {
+    $('#hint').textContent='Wähle ein Szenario, um von vorn zu beginnen.'
+    return
+  }
+  const [,hint,sequence]=scenarios[active]
+  const steps=sequence.split(' ')
+  $('#hint').textContent=hint+(index===steps.length?' Durchlauf beendet. Klicke erneut auf das Szenario für einen Neustart.':'')
+  steps.forEach((action,i)=>{
+    button('#steps',(i+1)+'. '+labels[action],()=>{
+      state=transition(state,action)
+      index++
+      render()
+    }).disabled=i!==index
+  })
+}
+Object.entries(labels).forEach(([a,label])=>button('#actions',label,()=>{
+  active=null
+  state=transition(state,a)
+  render()
+}))
+scenarios.forEach(([label],i)=>button('nav',label,()=>start(i)))
+start(0)
+</script>
+</html>
