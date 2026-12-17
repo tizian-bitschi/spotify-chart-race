@@ -64,7 +64,7 @@ impl Cache {
     }
 
     fn get(&mut self, key: &str) -> Result<Option<Media>> {
-        for ext in ["jpg", "png", "webp", "mp3"] {
+        for ext in ["jpg", "png", "webp", "mp3", "id"] {
             let path = self.folder.join(format!("spotify-{key}.{ext}"));
             if let Some(&size) = self.files.get(&path) {
                 let bytes = fs::read(&path)?;
@@ -85,8 +85,12 @@ impl Cache {
         if size > self.limit {
             return Ok(());
         }
-        self.make_room(size)?;
         let path = self.folder.join(format!("spotify-{key}.{ext}"));
+        // Another worker may have stored the same response during the download.
+        if self.files.contains_key(&path) {
+            return Ok(());
+        }
+        self.make_room(size)?;
         let mut file = tempfile::Builder::new()
             .prefix("spotify-")
             .suffix(".part")
@@ -97,6 +101,23 @@ impl Cache {
         self.used += size;
         Ok(())
     }
+}
+
+#[test]
+fn duplicate_worker_result_counts_only_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cache = Cache {
+        folder: dir.path().to_owned(),
+        limit: 6,
+        used: 0,
+        files: IndexMap::new(),
+    };
+    let image = (vec![1, 2, 3], "jpg");
+    cache.put("portrait", &image).unwrap();
+    cache.put("portrait", &image).unwrap();
+    cache.put("cover", &image).unwrap();
+    assert_eq!(cache.used, 6);
+    assert_eq!(cache.files.len(), 2);
 }
 
 impl super::Spotify {

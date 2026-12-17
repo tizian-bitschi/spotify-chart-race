@@ -493,6 +493,57 @@ fn partial_http_response_retries_even_if_audio_decodes() {
 const PHOTOS: &[&str] = &["artist-photos", "profiles.json", "--out", "photos"];
 
 #[test]
+fn cached_portraits_distinguish_artists_with_the_same_name() {
+    let cache = tempfile::tempdir().unwrap();
+    let other = "bbbbbbbbbbbbbbbbbbbbbb";
+    for (track, artist, hit) in [(ID, other, false), (other, ID, false), (ID, other, true)] {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(
+            tmp.path().join("profiles.json"),
+            json!({"1234567890abcdef":{"name":"West","ids":[track]}}).to_string(),
+        )
+        .unwrap();
+        let (out, paths) = run_with_cache(
+            tmp.path(),
+            PHOTOS,
+            Some((cache.path(), 10000)),
+            |path, stream| {
+                if path.starts_with("/embed/track/") {
+                    send(
+                        stream,
+                        (
+                            200,
+                            embed(
+                                json!({"artists":[{"name":"West","uri":format!("spotify:artist:{artist}")}]}),
+                            ),
+                        ),
+                    );
+                } else {
+                    send(stream, success(path));
+                }
+            },
+        );
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(
+            fs::read(tmp.path().join("photos/1234567890abcdef.jpg")).unwrap(),
+            jpeg()
+        );
+        if hit {
+            assert!(paths.is_empty());
+        } else {
+            assert_eq!(
+                paths,
+                [
+                    format!("/embed/track/{track}"),
+                    format!("/embed/artist/{artist}"),
+                    format!("/{artist}")
+                ]
+            );
+        }
+    }
+}
+
+#[test]
 fn portrait_matches_artist_by_name_after_missing_song() {
     let tmp = tempfile::tempdir().unwrap();
     let next = "bbbbbbbbbbbbbbbbbbbbbb";

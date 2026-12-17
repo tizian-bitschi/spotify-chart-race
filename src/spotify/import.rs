@@ -242,16 +242,7 @@ impl Spotify {
     ) -> Result<Option<PathBuf>> {
         for id in ids {
             let kind = if audio { "preview" } else { "track" };
-            let result = self.cached(format!("{kind}-{id}"), || {
-                if self.test_port.is_none() {
-                    std::thread::sleep(Duration::from_millis(650));
-                }
-                if audio {
-                    self.preview(id)
-                } else {
-                    self.cover("track", id)
-                }
-            });
+            let result = self.cached_media(kind, id, Duration::from_millis(650));
             match result {
                 Ok((bytes, ext)) => {
                     let file = media.join(format!("{id}.{ext}"));

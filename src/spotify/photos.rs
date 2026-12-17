@@ -19,6 +19,19 @@ struct Profile {
 }
 
 impl Profile {
+    fn portrait(&self, spotify: &Spotify) -> Result<(Vec<u8>, &'static str)> {
+        let name = caseless::default_case_fold_str(&self.name);
+        let ids: Vec<_> = valid_ids(&self.ids).take(3).collect();
+        let key = media::artist_key(&serde_json::to_string(&(name, ids))?);
+        let (bytes, _) = spotify.cached(format!("profile-{key}"), || {
+            let id = self.resolve(spotify)?.context("Missing artist")?;
+            Ok((id.into_bytes(), "id"))
+        })?;
+        let id = std::str::from_utf8(&bytes)?;
+        ensure!(valid_id(id), "Invalid artist ID");
+        spotify.cached_media("artist", id, Duration::ZERO)
+    }
+
     fn resolve(&self, spotify: &Spotify) -> Result<Option<String>> {
         let name = caseless::default_case_fold_str(&self.name);
         for id in valid_ids(&self.ids).take(3) {
@@ -95,13 +108,7 @@ impl Photos {
         if media::find(&self.out, key, valid_ids(&profile.ids), IMAGE).is_some() {
             return Ok(true);
         }
-        let image = spotify.cached(
-            format!("portrait-{}", media::artist_key(&profile.name)),
-            || {
-                let id = profile.resolve(spotify)?.context("Missing artist")?;
-                spotify.cover("artist", &id)
-            },
-        );
+        let image = profile.portrait(spotify);
         spotify.check()?;
         match image {
             Ok((bytes, ext)) => {

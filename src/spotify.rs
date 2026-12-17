@@ -101,7 +101,25 @@ impl Spotify {
             .take())
     }
 
-    pub(crate) fn cover(&self, kind: &str, id: &str) -> Result<(Vec<u8>, &'static str)> {
+    fn cached_media(
+        &self,
+        kind: &str,
+        id: &str,
+        delay: Duration,
+    ) -> Result<(Vec<u8>, &'static str)> {
+        self.cached(format!("{kind}-{id}"), || {
+            if self.test_port.is_none() && !delay.is_zero() {
+                std::thread::sleep(delay);
+            }
+            if kind == "preview" {
+                self.preview(id)
+            } else {
+                self.cover(kind, id)
+            }
+        })
+    }
+
+    fn cover(&self, kind: &str, id: &str) -> Result<(Vec<u8>, &'static str)> {
         let entity = self.entity(kind, id)?;
         let best = entity["visualIdentity"]["image"]
             .as_array()
@@ -193,7 +211,7 @@ impl Single {
         let mut path = self.output.unwrap_or_else(|| format!("{id}-cover").into());
         ensure!(!path.exists(), "{} already exists", path.display());
         let spotify = Spotify::new()?;
-        let (bytes, ext) = spotify.cached(format!("{kind}-{id}"), || spotify.cover(kind, id))?;
+        let (bytes, ext) = spotify.cached_media(kind, id, Duration::ZERO)?;
         if let Some(suffix) = path.extension() {
             let suffix = suffix.to_string_lossy().to_lowercase();
             ensure!(
@@ -240,7 +258,7 @@ impl Single {
             .unwrap_or_else(|| format!("{id}-preview.mp3").into());
         ensure!(!path.exists(), "{} already exists", path.display());
         let spotify = Spotify::new()?;
-        let (bytes, _) = spotify.cached(format!("preview-{id}"), || spotify.preview(id))?;
+        let (bytes, _) = spotify.cached_media("preview", id, Duration::ZERO)?;
         save(&path, &bytes)?;
         println!("{}", path.canonicalize()?.display());
         Ok(())

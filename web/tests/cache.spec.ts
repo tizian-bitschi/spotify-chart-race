@@ -11,7 +11,6 @@ test('Ben nutzt Annas Cover, Porträt und Hörprobe nach dem Abbruch erneut', as
   await login(page, 'anna');
   await login(ben, 'ben');
   for (const account of [page, ben]) {
-    await account.getByLabel(/MP4/).check();
     for (const artist of [false, true]) {
       if (artist) {
         await account.getByLabel(/Artist-Top-10/).check();

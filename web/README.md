@@ -109,8 +109,9 @@ Setze zum Sperren `disabled: true`. Starte nach Änderungen
 
 ## Mediencache
 
-Das Volume `media` speichert Cover und Hörproben nach Spotify-ID und Porträts
-nach Artist-Schlüssel. Aufträge erhalten eigene Kopien. Die Testumgebung nutzt
+Das Volume `media` speichert Cover, Hörproben und Porträts nach Spotify-ID.
+Ein Hash aus Artist-Name und bis zu drei Song-IDs verweist auf die Artist-ID.
+Aufträge erhalten eigene Kopien. Die Testumgebung nutzt
 `test-media` mit 250.000 Byte und leert den Cache vor jedem Auftragstest.
 Lokal setzt die Umgebungsvariable `CHART_RACE_CACHE_BYTES` beim Start von
 Compose die maximale Summe der Dateigrößen. Ohne Angabe gelten 10 GB.
