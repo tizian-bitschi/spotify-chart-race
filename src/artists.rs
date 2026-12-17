@@ -4,6 +4,7 @@ use crate::audio::{AudioDay, Mix};
 use crate::history::{History, Options, Ranking, Score, read_history};
 use crate::output::write_json;
 use anyhow::{Context, Result, ensure};
+use chrono::Datelike;
 use chrono_tz::Tz;
 use clap::Args;
 use serde_json::json;
@@ -183,7 +184,11 @@ fn cumulative(
     let mut totals = BTreeMap::<&str, Total>::new();
     let mut top = BTreeSet::new();
     let mut rows = Vec::new();
+    let mut year_cuts = Vec::new();
     for (index, date) in start.iter_days().take_while(|d| *d <= end).enumerate() {
+        if index > 0 && date.ordinal() == 1 {
+            year_cuts.push(crate::export::year_cut_frame(index, step));
+        }
         if let Some(day) = history.days.get(&date) {
             for (key, score) in day {
                 let name = history.tracks[key].artist.as_str();
@@ -304,6 +309,9 @@ fn cumulative(
     }
     let duration = clips.len() as f64 * step;
     let mut data = json!({"window":null,"names":names,"days":days,"date":start,"step":step,"cues":cues,"duration":format!("{duration:.6}").parse::<f64>()?});
+    if !year_cuts.is_empty() {
+        data["year_cuts"] = json!(year_cuts);
+    }
     if lines {
         data["series"] = json!(
             names
@@ -462,7 +470,7 @@ fn rolling(
     portraits: &Path,
 ) -> Result<()> {
     use crate::media::{artist_key, artist_profiles};
-    use chrono::{Datelike, Days};
+    use chrono::Days;
     let history = recordings.history;
     let profiles = artist_profiles(history);
     let mut names: Vec<_> = profiles.keys().copied().collect();

@@ -2,8 +2,7 @@ import json
 import os
 import subprocess
 from dataclasses import dataclass
-from datetime import date, timedelta
-from math import ceil
+from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
@@ -104,21 +103,18 @@ def run(*args):
 
 def split_overall_film(folder, films):
     data = json.loads((folder / "artists.json").read_text(encoding="utf-8"))
-    start = date.fromisoformat(data["date"])
-    last = start + timedelta(days=len(data["days"]) - 1)
+    first_year = date.fromisoformat(data["date"]).year
+    cuts = data.get("year_cuts", [])
     full = folder / "full.mp4"
     films.mkdir()
-    if start.year == last.year:
-        os.link(full, films / f"{start.year}.mp4")
+    if not cuts:
+        os.link(full, films / f"{first_year}.mp4")
         return
 
     first_frame = 0
-    for year in range(start.year, last.year + 1):
-        # Match chart-race export: assign frames by start time. Keep the final hold.
+    for year, next_frame in enumerate([*cuts, None], start=first_year):
         args = ["ffmpeg", "-v", "error", "-ss", str(first_frame / 30), "-i", full]
-        if year < last.year:
-            days = (date(year + 1, 1, 1) - start).days
-            next_frame = ceil(days * data["step"] * 30 - 1e-8)
+        if next_frame is not None:  # Keep the final hold in the last year.
             args.extend(["-t", str((next_frame - first_frame) / 30)])
             first_frame = next_frame
         subprocess.run([*args, "-c:v", "libx264", "-c:a", "aac", films / f"{year}.mp4"], check=True)

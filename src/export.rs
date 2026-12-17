@@ -92,6 +92,11 @@ fn master(folder: &Path, media: &Path, data: &Value) -> Result<()> {
     project.write(folder, 0..project.days.len(), 0)
 }
 
+// Assign frames to calendar years by their start time.
+pub(crate) fn year_cut_frame(days: usize, step: f64) -> u64 {
+    (days as f64 * 30. * step - 1e-8).ceil() as u64
+}
+
 impl Export {
     fn load(&self) -> Result<(Value, bool, f64)> {
         let text = fs::read_to_string(&self.charts)?;
@@ -185,12 +190,11 @@ impl Export {
             );
             previous = year;
             let end = first + group.len();
-            // Assign by frame start. Only the very last boundary rounds to nearest.
-            let boundary = end as f64 * 30. * step;
             let next = if end == days.len() {
+                let boundary = end as f64 * 30. * step;
                 (boundary.round_ties_even() as u64).max(frame + 1)
             } else {
-                (boundary - 1e-8).ceil() as u64
+                year_cut_frame(end, step)
             };
             let duration = (next - frame) as f64 / 30.;
             let offset = frame as f64 / 30.;
