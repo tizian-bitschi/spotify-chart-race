@@ -62,7 +62,42 @@ function release() {
 }
 
 function cleaned(job: string) {
-  web(`test ! -e ${job}/work && test ! -e ${job}/Charts.zip`);
+  expect(web(`ls -A ${job}`).trim()).toBe('job.json');
+}
+
+for (const cause of ['Abbruch', 'Neustart']) {
+  test(cause + ' beim Packen entfernt auch das angefangene ZIP', async ({ page }) => {
+    await login(page, 'anna');
+    // Block the real packer on a final entry after it has written the private charts.
+    web(`set -C
+cat > /usr/local/sbin/chart-web <<'EOF'
+#!/bin/sh
+if [ "$1" = pack ]; then
+  mkfifo "$HOME/last"
+  (touch "$HOME/packing"; exec sleep 180) > "$HOME/last" &
+  set -- "$@" last "$HOME/last"
+fi
+exec /usr/local/bin/chart-web "$@"
+EOF
+chmod +x /usr/local/sbin/chart-web`);
+    try {
+      const job = await submitData(page, zip);
+      web(`timeout 5 sh -c 'until test -e ${job}/work/packing; do sleep 0.1; done'`);
+      if (cause === 'Neustart') {
+        restart();
+        await expect.poll(() => page.evaluate(async url => (await fetch(url)).status, job)).toBe(200);
+        await page.reload();
+        await expect(page.locator('li').first()).toContainText('fehlgeschlagen');
+      } else {
+        await page.getByRole('button', { name: 'Abbrechen' }).click();
+        await expect(page.locator('li').first()).toContainText('Abgebrochen');
+      }
+      cleaned(job);
+      expect(await page.evaluate(async url => (await fetch(url + '/download')).status, job)).toBe(404);
+    } finally {
+      web('rm -f /usr/local/sbin/chart-web');
+    }
+  });
 }
 
 test('Ben bricht seinen wartenden Auftrag ab und Anna beendet die laufende Verarbeitung', async ({ browser, page }) => {

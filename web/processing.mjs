@@ -184,8 +184,11 @@ function buildCharts(work, output) {
       if (outputs.includes(key)) add(view[key], join(folder, view[key]));
     }
   }
-  execFileSync('chart-web', ['pack', output, ...entries], { stdio: 'ignore' });
+  // The packer creates its temporary file beside the archive. Keep both in work until complete.
+  const archive = join(work, 'Charts.zip');
+  execFileSync('chart-web', ['pack', archive, ...entries], { stdio: 'ignore' });
   fs.writeFileSync(join(work, 'warnings.json'), JSON.stringify(warnings));
+  fs.renameSync(archive, output);
 }
 
 if (import.meta.main) {
