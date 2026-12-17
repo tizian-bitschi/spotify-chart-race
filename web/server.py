@@ -59,6 +59,17 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_DELETE(self):
+        user = self.headers.get("Remote-User")
+        if not user:
+            return self.send_error(403)
+        match self.path.split("/"):
+            case ["", "jobs", key]:
+                status = jobs.cancel(user, key)
+                if status:
+                    return self.send_json(status)
+        self.send_error(404)
+
     def do_POST(self):
         user = self.headers.get("Remote-User")
         if not user:

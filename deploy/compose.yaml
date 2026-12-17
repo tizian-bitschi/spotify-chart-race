@@ -1,6 +1,7 @@
 name: spotify-charts
 services:
   web:
+    init: true
     build:
       context: ..
       dockerfile: web/Dockerfile

@@ -150,9 +150,26 @@
       waiting: 'Warteschlange · Platz ' + job.position,
       running: job.phase || 'Hörverlauf wird ausgewertet …',
       done: 'Fertig',
-      failed: 'Auswertung fehlgeschlagen. Prüfe, ob das Spotify-ZIP den erweiterten Hörverlauf und Wiedergaben über 30 Sekunden enthält.',
+      cancelled: 'Abgebrochen',
+      failed: 'Auswertung fehlgeschlagen. Prüfe, ob das Spotify-ZIP den erweiterten Hörverlauf und Wiedergaben über 30 Sekunden enthält. Lade das ZIP für einen neuen Versuch erneut hoch.',
     };
     row.textContent = time + ' · ' + state[job.state];
+    if (['waiting', 'running'].includes(job.state)) {
+      const cancel = document.createElement('button');
+      cancel.textContent = 'Abbrechen';
+      cancel.onclick = async () => {
+        cancel.disabled = true;
+        try {
+          const response = await fetch(job.url, {method: 'DELETE'});
+          if (!response.ok || response.redirected) throw new Error();
+          refresh();
+        } catch {
+          message.textContent = 'Abbruch fehlgeschlagen. Prüfe den Auftragsstatus.';
+          cancel.disabled = false;
+        }
+      };
+      row.append(' ', cancel);
+    }
     if (job.state === 'done') {
       const link = document.createElement('a');
       link.href = job.url + '/download';
@@ -175,7 +192,7 @@
       const jobs = await response.json();
       offline.textContent = '';
       document.querySelector('ol').replaceChildren(...jobs.map(show));
-      if (jobs.every(job => ['done', 'failed'].includes(job.state))) return;
+      if (jobs.every(job => ['done', 'failed', 'cancelled'].includes(job.state))) return;
     } catch (error) {
       if (error.name === 'AbortError') return;
       offline.textContent = 'Status nicht erreichbar. Melde dich bei Bedarf erneut an.';

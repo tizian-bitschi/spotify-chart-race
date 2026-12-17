@@ -1,3 +1,7 @@
+import json
+import os
+import re
+import signal
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -5,6 +9,7 @@ from pathlib import Path
 from shutil import rmtree
 from subprocess import Popen
 from threading import Condition, Thread
+from typing import Optional
 from uuid import uuid4
 
 from processing import read_phase
@@ -19,10 +24,28 @@ class Job:
     folder: Path
     created: str
     state: str = "waiting"
+    finished: Optional[str] = None
+
+    def save(self):
+        temporary = self.folder / "job.tmp"
+        metadata = dict(owner=self.owner, created=self.created, state=self.state, finished=self.finished)
+        temporary.write_text(json.dumps(metadata), encoding="utf-8")
+        temporary.replace(self.folder / "job.json")
 
     @property
     def output(self):
         return self.folder / "Charts.zip"
+
+    def finish(self, state):
+        rmtree(self.folder / "work", ignore_errors=True)
+        if state != "done":
+            self.output.unlink(missing_ok=True)
+        self.state = state
+        self.finished = datetime.now(timezone.utc).isoformat()
+        try:
+            self.save()
+        except OSError:
+            print("Cannot persist job status", file=sys.stderr)
 
     def status(self, waiting):
         return dict(url=f"/jobs/{self.folder.name}", created=self.created, state=self.state,
@@ -34,16 +57,38 @@ class Jobs:
     def __init__(self):
         ROOT.mkdir(exist_ok=True)
         self.changed = Condition()
-        self.jobs = {}
-        self.waiting = []
+        self.restore()
         Thread(target=self.run, daemon=True).start()
+
+    def restore(self):
+        restored = []
+        for folder in ROOT.iterdir():
+            if not re.fullmatch(r"[a-f0-9]{32}|tmp[a-z0-9_]{8}", folder.name):
+                continue
+            metadata = folder / "job.json"
+            if not metadata.is_file():
+                # Interrupted uploads and uncommitted submissions have no owner.
+                rmtree(folder, ignore_errors=True)
+                continue
+            job = Job(folder=folder, **json.loads(metadata.read_text(encoding="utf-8")))
+            if job.state == "running" or (job.state == "waiting" and not (folder / "work").is_dir()):
+                job.finish("failed")
+            restored.append(job)
+        ordered = sorted(restored, key=lambda job: job.created)
+        self.jobs = {job.folder.name: job for job in ordered}
+        self.waiting = [job for job in ordered if job.state == "waiting"]
 
     def submit(self, owner, work):
         folder = ROOT / uuid4().hex
         folder.mkdir(mode=0o700)
-        work.rename(folder / "work")
         with self.changed:
             job = Job(owner, folder, datetime.now(timezone.utc).isoformat())
+            try:
+                work.rename(folder / "work")
+                job.save()
+            except OSError:
+                rmtree(folder, ignore_errors=True)
+                raise
             self.jobs[folder.name] = job
             self.waiting.append(job)
             self.changed.notify()
@@ -59,20 +104,43 @@ class Jobs:
             if job and job.owner == owner:
                 return job.status(self.waiting), job.output
 
+    def cancel(self, owner, key):
+        with self.changed:
+            job = self.jobs.get(key)
+            if not job or job.owner != owner:
+                return None
+            if job.state == "waiting":
+                self.waiting.remove(job)
+                job.finish("cancelled")
+            elif job.state == "running":
+                self.cancel_requested = True
+                os.killpg(self.process.pid, signal.SIGKILL)
+                self.changed.wait_for(lambda: job.state != "running")
+            return job.status(self.waiting)
+
     def run(self):
         while True:
             with self.changed:
                 self.changed.wait_for(lambda: self.waiting)
                 job = self.waiting.pop(0)
                 job.state = "running"
-            work = job.folder / "work"
-            try:
-                process = Popen([sys.executable, "processing.py", work / INPUT_ARCHIVE, job.output],
-                                start_new_session=True)
-                success = process.wait() == 0
-            except OSError:
-                success = False
-            finally:
-                rmtree(work, ignore_errors=True)
+                self.cancel_requested = False
+                try:
+                    job.save()
+                    self.process = Popen(
+                        [sys.executable, "processing.py", job.folder / "work" / INPUT_ARCHIVE, job.output],
+                        start_new_session=True,
+                    )
+                except OSError:
+                    job.finish("failed")
+                    continue
+
+            # Reserve the process group ID until cancellation can no longer signal it.
+            os.waitid(os.P_PID, self.process.pid, os.WEXITED | os.WNOWAIT)
             with self.changed:
-                job.state = "done" if success else "failed"
+                # Also stop descendants left behind by a crashed worker.
+                os.killpg(self.process.pid, signal.SIGKILL)
+                success = self.process.wait() == 0
+                state = "done" if success else "failed"
+                job.finish("cancelled" if self.cancel_requested else state)
+                self.changed.notify_all()

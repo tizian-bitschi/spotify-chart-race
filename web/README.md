@@ -63,7 +63,12 @@ Antwort `202 Accepted` enthält die Adresse des Auftrags im Header `Location`.
 jeweils einen Hörverlauf mit den gewählten Einstellungen aus.
 Platz 1 bezeichnet den nächsten wartenden Auftrag. Nach der Verarbeitung
 löscht die Anwendung die Arbeitsdateien. Ergebnisse liegen im Volume `jobs`.
-Derzeit gehen die Auftragsinformationen bei einem Neustart verloren.
+Mit „Abbrechen“ beendest du einen wartenden oder laufenden Auftrag
+(`DELETE /jobs/{id}`). Nach einem Abbruch oder Fehler löscht die Anwendung
+auch unvollständige Ergebnisse. Lade für einen neuen Versuch das ZIP
+erneut hoch. Nach einem Neustart zeigt „Meine Aufträge“ den unterbrochenen
+Auftrag als fehlgeschlagen an. Wartende Aufträge behalten ihre Reihenfolge.
+Das Volume enthält dazu pro Auftrag Konto, Zeitstempel und Status.
 Lösche lokale Testergebnisse mit `docker compose down -v`.
 
 Der Warteschlangentest hält die Rust-Auswertung kurz im Webcontainer an.

@@ -19,6 +19,7 @@ services:
       - ./web/local:/config:ro
 
   web:
+    init: true
     environment:
       PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     build:
