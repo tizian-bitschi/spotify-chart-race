@@ -1,0 +1,14 @@
+*
+!Cargo.toml
+!Cargo.lock
+!src/
+!artists.html
+!index.html
+!scene.html
+!artist_lines.js
+!artist_time.js
+!artists.js
+!gsap.min.js
+!race.js
+!web/*.py
+!web/index.html
