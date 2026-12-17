@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototyp #53 · Mediencache</title>
+<style>
+body{max-width:48rem;margin:auto;padding:2rem 1rem;font:1rem/1.5 system-ui;color:#172c29}
+h1,h2,p{margin:.5rem 0} h2{font-size:1.15rem;margin-top:1.4rem}
+section{padding:1rem;background:#edf6f2;border-radius:.6rem}meter{width:100%}
+button{color:inherit;background:white;border:1px solid #80958e;border-radius:.4rem;padding:.5rem .7rem;font:inherit;margin:.15rem}
+button:enabled{cursor:pointer}button:enabled:hover,button[aria-pressed=true],#steps button:enabled{background:#096552;color:white}
+button:disabled{opacity:.55}strong{color:#096552}
+</style>
+<small>WEGWERFPROTOTYP · #53</small>
+<h1>Welches Medium muss weichen?</h1>
+<p>Wie verändert Bens Zugriff auf Annas Cover die Reihenfolge im gemeinsamen Cache?
+Das Beispiel nutzt 250 kB Platz und zählt nur Abrufe von Mediendateien.</p>
+<section aria-live="polite">
+<strong id="summary"></strong>
+<meter id="fill" max="250"></meter>
+<div>Am längsten ungenutzt → zuletzt genutzt</div>
+<b id="order"></b>
+<p id="copies"></p>
+<div id="result"></div>
+</section>
+<h2>Frei ausprobieren</h2>
+<div id="actions"></div>
+<h2>Schritt für Schritt</h2>
+<div id="tabs"></div>
+<p id="hint"></p>
+<div id="steps"></div>
+<script>
+const sizes = {'Cover':100, 'Porträt':150, 'Hörprobe':120, 'Lange Hörprobe':300};
+const used = files => files.reduce((total,file)=>total+sizes[file],0);
+function start(){
+  return {files:[],jobs:{Anna:[],Ben:[]},requests:0,message:'Wähle ein Medium.'};
+}
+function transition(previous,[person,file]){
+  const state = structuredClone(previous);
+  const copies = state.jobs[person];
+  if (!file) {
+    state.message = copies.length ? 'Auftragskopien gelöscht. Der Cache bleibt erhalten.' : 'Kein Auftrag zum Löschen.';
+    state.jobs[person] = [];
+    return state;
+  }
+  if (copies.includes(file)) {
+    state.message = 'Die Auftragskopie liegt bereits vor.';
+    return state;
+  }
+  copies.push(file);
+  const hit = state.files.includes(file);
+  if (!hit) state.requests++;
+  if (sizes[file]>250) {
+    state.message = 'Zu groß für den Cache. Nur der Auftrag erhält eine Kopie.';
+    return state;
+  }
+  state.files = state.files.filter(name=>name!==file);
+  const removed = [];
+  while (used(state.files)+sizes[file]>250) removed.push(state.files.shift());
+  state.files.push(file);
+  state.message = hit ? 'Treffer im Cache.' : 'Vom Medienserver geladen.';
+  if (removed.length) state.message += ' Aus dem Cache entfernt: '+removed.join(', ')+'.';
+  return state;
+}
+</script>
+<script>
+const cases = [
+  ['Wiederverwenden','Lösche Annas Auftrag. Ben braucht keinen zweiten Abruf.',['Anna','Cover'],['Anna'],['Ben','Cover']],
+  ['Verdrängen','Ben nutzt das Cover erneut. Die Hörprobe verdrängt deshalb das Porträt. Annas Kopie bleibt erhalten.',['Anna','Cover'],['Anna','Porträt'],['Ben','Cover'],['Ben','Hörprobe']],
+  ['Limit überschreiten','Die lange Hörprobe darf selbst bei leerem Cache nie gespeichert werden. Beide Konten laden sie separat.',['Anna','Lange Hörprobe'],['Anna','Cover'],['Ben','Lange Hörprobe']]
+];
+let state,selected,step;
+const el = id=>document.getElementById(id);
+function button(parent,label,click){
+  const b=document.createElement('button');
+  b.textContent=label;
+  b.onclick=click;
+  el(parent).append(b);
+  return b;
+}
+function label([person,file]){
+  return person+' · '+(file ? file+' ('+sizes[file]+' kB)' : 'Auftrag löschen');
+}
+function reset(index){
+  selected=index;
+  step=0;
+  state=start();
+  render();
+}
+function render(){
+  const size=used(state.files);
+  el('summary').textContent=size+' von 250 kB belegt · Serverabrufe: '+state.requests;
+  el('fill').value=size;
+  el('order').textContent=state.files.map(f=>f+' ('+sizes[f]+' kB)').join(' → ')||'Cache leer';
+  el('copies').textContent=Object.entries(state.jobs).map(([name,list])=>name+' (privat): '+(list.join(', ')||'keine Kopien')).join(' · ');
+  el('result').textContent=state.message;
+  Array.from(el('tabs').children).forEach((tab,i)=>tab.setAttribute('aria-pressed',selected===i));
+  el('steps').replaceChildren();
+  el('hint').textContent=cases[selected]?.[1]||'Wähle ein Beispiel, um von vorne zu beginnen.';
+  cases[selected]?.slice(2).forEach((action,i)=>{
+    const b=button('steps',(i+1)+'. '+label(action),()=>{
+      state=transition(state,action);
+      step++;
+      render();
+    });
+    b.disabled=i!==step;
+  });
+}
+for(const name of ['Anna','Ben']){
+  for(const file of [...Object.keys(sizes),null]){
+    const action=[name,file];
+    button('actions',label(action),()=>{
+      selected=null;
+      state=transition(state,action);
+      render();
+    });
+  }
+}
+button('actions','Alles zurücksetzen',()=>reset(null));
+cases.forEach(([title],i)=>button('tabs',title,()=>reset(i)));
+reset(0);
+</script>
+</html>
