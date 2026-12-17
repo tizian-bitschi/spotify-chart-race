@@ -106,6 +106,10 @@ class Job:
                     position=waiting.index(self) + 1 if self.state == "waiting" else None)
 
 
+class QuotaExceeded(Exception):
+    pass
+
+
 class Jobs:
     def __init__(self):
         adopt_render_processes()
@@ -164,10 +168,18 @@ class Jobs:
                 self.changed.wait(timeout=self.expire())
 
     def submit(self, owner, work):
-        folder = ROOT / uuid4().hex
-        folder.mkdir(mode=0o700)
         with self.changed:
-            job = Job(owner, folder, datetime.now(timezone.utc).isoformat())
+            now = datetime.now(timezone.utc)
+            personal = [job for job in self.jobs.values() if job.owner == owner]
+            if any(not job.finished for job in personal):
+                raise QuotaExceeded("Dein Auftrag wartet noch oder läuft. Warte auf den Abschluss oder brich ihn ab.")
+            cutoff = now - timedelta(hours=1)
+            if sum(datetime.fromisoformat(job.created) > cutoff for job in personal) >= 5:
+                raise QuotaExceeded("Du hast bereits fünf Aufträge in den letzten 60 Minuten gestartet. "
+                                    "Versuche es eine Stunde nach dem ersten dieser Aufträge erneut.")
+            folder = ROOT / uuid4().hex
+            folder.mkdir(mode=0o700)
+            job = Job(owner, folder, now.isoformat())
             try:
                 work.rename(folder / "work")
                 job.save()

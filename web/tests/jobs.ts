@@ -1,7 +1,22 @@
+import { web } from './web';
+import { test as base } from '../../browser/fixture';
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
+
+export function advance(seconds: number) {
+  web(`test -f /app/media.py
+    echo $(($(cat /jobs/clock-offset) + ${seconds})) > /jobs/next-offset
+    mv /jobs/next-offset /jobs/clock-offset`);
+}
+
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    advance(3601);
+    await use(page);
+  },
+});
 
 export async function upload(page: Page, buffer: Buffer) {
   await page.getByLabel('Spotify-ZIP').setInputFiles({

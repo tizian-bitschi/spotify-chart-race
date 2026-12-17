@@ -1,8 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { expect, historyZip, test, wiedergabe } from '../../browser/fixture';
+import { expect, historyZip, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
-import { download, submit } from './jobs';
+import { download, submit, upload, advance, test } from './jobs';
 import { web } from './web';
+
+function restart() {
+  execFileSync('docker', ['compose', 'restart', 'web']);
+}
 
 test('Ben rückt nach und Anna lädt nach erneuter Anmeldung ihr Ergebnis herunter', async ({ browser, page }) => {
   const anna = await browser.newPage();
@@ -70,6 +74,7 @@ test('Ben bricht seinen wartenden Auftrag ab und Anna beendet die laufende Verar
     const running = await submit(anna, zip);
     const waiting = await submit(page, zip);
     await expect(page.getByText(/Warteschlange · Platz 1/)).toBeVisible();
+    expect((await upload(page, zip)).status()).toBe(429);
     expect(await anna.evaluate(cancel, waiting)).toBe(404);
     await page.getByRole('button', { name: 'Abbrechen' }).click();
     await expect(page.locator('li').first()).toContainText('Abgebrochen');
@@ -96,7 +101,7 @@ for (const cause of ['Verarbeitungsfehler', 'Neustart']) {
       const job = await submit(page, zip);
       web('timeout 5 sh -c "until test -s /tmp/child; do sleep 0.1; done"');
       if (cause === 'Neustart') {
-        execFileSync('docker', ['compose', 'restart', 'web']);
+        restart();
         await expect.poll(() => page.evaluate(async url => (await fetch(url)).status, job)).toBe(200);
         await page.reload();
       } else {
@@ -116,26 +121,20 @@ test('Nach einem Neustart endet die Downloadfrist weiter eine Stunde nach Abschl
   const job = await submit(page, zip);
   await download(page, job);
   web(`test ! -e ${job}/work`);
-  const restart = () => execFileSync('docker', ['compose', 'restart', 'web']);
-  try {
-    web('echo 3592 > /tmp/clock-offset');
-    restart();
-    const get = (url: string) => page.evaluate(async path => (await fetch(path)).status, url);
-    await expect.poll(() => get(job + '/download')).toBe(200);
-    await page.reload();
-    const link = page.locator(`a[href="${job}/download"]`);
-    await expect(link).toBeVisible();
-    await expect(link).toHaveCount(0, { timeout: 10000 });
-    web(`timeout 10 sh -c 'while test -e ${job}; do sleep 0.1; done'`);
-    expect(await get(job + '/download')).toBe(404);
-    expect(await get(job)).toBe(404);
-    expect(await page.evaluate(cancel, job)).toBe(404);
-    const jobs = await page.evaluate(async () => (await fetch('/jobs')).json());
-    expect(jobs).not.toContainEqual(expect.objectContaining({ url: job }));
-  } finally {
-    web('rm -f /tmp/clock-offset');
-    restart();
-  }
+  advance(3592);
+  restart();
+  const get = (url: string) => page.evaluate(async path => (await fetch(path)).status, url);
+  await expect.poll(() => get(job + '/download')).toBe(200);
+  await page.reload();
+  const link = page.locator(`a[href="${job}/download"]`);
+  await expect(link).toBeVisible();
+  await expect(link).toHaveCount(0, { timeout: 10000 });
+  web(`timeout 10 sh -c 'while test -e ${job}; do sleep 0.1; done'`);
+  expect(await get(job + '/download')).toBe(404);
+  expect(await get(job)).toBe(404);
+  expect(await page.evaluate(cancel, job)).toBe(404);
+  const jobs = await page.evaluate(async () => (await fetch('/jobs')).json());
+  expect(jobs).not.toContainEqual(expect.objectContaining({ url: job }));
 });
 
 test('Nur Anna hat mit bestätigter Identität Zugriff auf ihren Auftrag', async ({ browser, page }) => {
@@ -166,4 +165,44 @@ test('Nur Anna hat mit bestätigter Identität Zugriff auf ihren Auftrag', async
   } finally {
     await other.close();
   }
+});
+
+test('Von zwei gleichzeitigen Starts nimmt die Anwendung nur einen an', async ({ page }) => {
+  await login(page, 'anna');
+  const other = await page.context().newPage();
+  await other.goto('/');
+  hold();
+  try {
+    const responses = await Promise.all([upload(page, zip), upload(other, zip)]);
+    expect(responses.map(r => r.status()).sort()).toEqual([202, 429]);
+    const rejected = responses[0].status() === 429 ? page : other;
+    await expect(rejected.getByText(/Dein Auftrag wartet noch oder läuft/)).toBeVisible();
+    await page.reload();
+    await expect(page.locator('li')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(page.locator('li')).toContainText('Abgebrochen');
+  } finally {
+    release();
+    await other.close();
+  }
+});
+
+test('Annas sechster Auftrag ist erst eine Stunde nach der ersten Annahme möglich', async ({ browser, page }) => {
+  await login(page, 'anna');
+  await download(page, await submit(page, zip));
+  advance(1200);
+  for (let i = 0; i < 4; i++) await download(page, await submit(page, zip));
+  restart();
+  await expect.poll(() => page.evaluate(async () => (await fetch('/jobs')).status)).toBe(200);
+  expect((await upload(page, zip)).status()).toBe(429);
+  await expect(page.getByText(/fünf Aufträge in den letzten 60 Minuten/)).toBeVisible();
+  await page.reload();
+  await expect(page.locator('li')).toHaveCount(5);
+  const ben = await browser.newPage();
+  await login(ben, 'ben');
+  await download(ben, await submit(ben, zip));
+  await ben.close();
+  advance(2500);
+  await download(page, await submit(page, zip));
+  expect((await upload(page, zip)).status()).toBe(429);
 });

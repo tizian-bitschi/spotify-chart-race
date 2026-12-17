@@ -7,7 +7,7 @@ from shutil import copyfileobj
 from socketserver import ThreadingUnixStreamServer
 from tempfile import TemporaryDirectory
 
-from jobs import INPUT_ARCHIVE, ROOT, UPLOAD_PREFIX, Jobs
+from jobs import INPUT_ARCHIVE, ROOT, UPLOAD_PREFIX, Jobs, QuotaExceeded
 from processing import SETTINGS, parse_views
 from upload import UploadError, receive
 
@@ -87,6 +87,8 @@ class Handler(BaseHTTPRequestHandler):
                 (Path(work) / SETTINGS).write_text(query, encoding="utf-8")
                 receive(self.rfile, self.headers, Path(work) / INPUT_ARCHIVE)
                 job = jobs.submit(self.user, Path(work))
+            except QuotaExceeded as error:
+                return self.send_text(429, str(error))
             except UploadError as error:
                 return self.send_text(error.status, str(error))
             except ValueError as error:

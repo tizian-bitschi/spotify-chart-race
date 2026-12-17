@@ -2,8 +2,8 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
-import { download, submit, upload } from './jobs';
-import { expect, historyZip, overallLeaderRows, songLabels, test, wiedergabe } from '../../browser/fixture';
+import { download, submit, upload, test } from './jobs';
+import { expect, historyZip, overallLeaderRows, songLabels, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
 
 const smartphone = { width: 360, height: 800 };

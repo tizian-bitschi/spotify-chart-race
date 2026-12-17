@@ -3,7 +3,8 @@
 Die Testumgebung verwendet öffentliche Testpasswörter und feste Testschlüssel.
 Verwende sie nur lokal mit synthetischen Daten.
 Das Compose-Projekt `spotify-charts-test` verwendet für die simulierte Uhr
-ein eigenes Auftragsvolume. Stoppe vor dem Test die lokale Anwendung mit
+ein eigenes Auftragsvolume. Vor jedem Test mit Aufträgen springt die
+simulierte Uhr um etwas mehr als eine Stunde vor. Stoppe vor dem Test die lokale Anwendung mit
 `docker compose stop`, damit Port 8443 frei ist. Der letzte Befehl löscht
 die Container und Volumes des Testprojekts.
 
@@ -62,6 +63,11 @@ unter „Meine Aufträge“ den Link „ZIP herunterladen“. Entpacke das ZIP.
 Jeder Ordner enthält die offline nutzbare HTML-Ansicht und eine CSV-Tabelle
 mit den Spitzenreitern (Songs) oder dem Endstand (Artists). Die Dateien
 enthalten private Hörgewohnheiten.
+
+Pro Konto darf höchstens ein Auftrag warten oder laufen. Innerhalb von
+60 Minuten nimmt die Anwendung pro Konto bis zu fünf Aufträge an. Auch abgebrochene und fehlgeschlagene Aufträge zählen ab der
+Annahme. Bei Überschreitung erklärt die Anwendung die Ablehnung (HTTP 429).
+Abgelehnte Versuche zählen nicht.
 
 Der Browser sendet das ZIP als `application/zip` an `POST /charts`. Die
 Antwort `202 Accepted` enthält die Adresse des Auftrags im Header `Location`.

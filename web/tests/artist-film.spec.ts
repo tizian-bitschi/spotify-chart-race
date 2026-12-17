@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, historyZip, test, wiedergabe } from '../../browser/fixture';
-import { submit, download } from './jobs';
+import { expect, historyZip, wiedergabe } from '../../browser/fixture';
+import { submit, download, test } from './jobs';
 import { expectLeader } from './leader';
 import { login } from './login';
 import { web } from './web';

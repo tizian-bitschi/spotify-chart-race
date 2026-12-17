@@ -47,15 +47,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Media) as server:
     os.environ["CHART_RACE_SPOTIFY_TEST_PORT"] = str(server.server_port)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    offset = Path("/tmp/clock-offset")
+    offset = Path("/jobs/clock-offset")
 
-    if offset.exists():
-        shift = timedelta(seconds=int(offset.read_text()))
+    if not offset.exists():
+        offset.write_text("0")
 
-        class Clock(datetime):
-            @classmethod
-            def now(cls, tz=None):
-                return super().now(tz) + shift
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return super().now(tz) + timedelta(seconds=int(offset.read_text()))
 
-        jobs.datetime = Clock
+    jobs.datetime = Clock
     runpy.run_path("server.py", run_name="__main__")
