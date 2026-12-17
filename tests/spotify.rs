@@ -9,6 +9,35 @@ use std::{
 };
 
 const ID: &str = "aaaaaaaaaaaaaaaaaaaaaa";
+mod common;
+
+#[test]
+fn artist_songs_with_different_titles_share_one_preview() {
+    let cache = tempfile::tempdir().unwrap();
+    for requests in [2, 0] {
+        let dir = tempfile::tempdir().unwrap();
+        let history = ["First", "Second"].map(|title| {
+            json!({
+                "ts":"2024-01-01T12:00:00Z", "ms_played":60000,
+                "master_metadata_album_artist_name":"West", "master_metadata_track_name":title,
+                "spotify_track_uri":format!("spotify:track:{ID}")
+            })
+        });
+        common::write_history(dir.path().join("history.zip"), &json!(history));
+        let (out, paths) = run_with_cache(
+            dir.path(),
+            &["artists", "history.zip", "--import-previews"],
+            Some((cache.path(), 10000)),
+            |path, stream| send(stream, success(path)),
+        );
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(paths.len(), requests);
+        assert_eq!(
+            fs::read(dir.path().join(format!("media/{ID}.mp3"))).unwrap(),
+            mp3(ID)
+        );
+    }
+}
 
 fn jpeg() -> Vec<u8> {
     let mut data = Vec::new();
@@ -64,11 +93,27 @@ fn send(mut stream: std::net::TcpStream, (status, body): (u16, Vec<u8>)) {
 fn run_server(
     dir: &Path,
     args: &[&str],
+    serve: impl FnMut(&str, std::net::TcpStream),
+) -> (Output, Vec<String>) {
+    run_with_cache(dir, args, None, serve)
+}
+
+fn run_with_cache(
+    dir: &Path,
+    args: &[&str],
+    cache: Option<(&Path, usize)>,
     mut serve: impl FnMut(&str, std::net::TcpStream),
 ) -> (Output, Vec<String>) {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     server.set_nonblocking(true).unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_chart-race"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_chart-race"));
+    command.env_remove("CHART_RACE_CACHE");
+    if let Some((folder, bytes)) = cache {
+        command
+            .env("CHART_RACE_CACHE", folder)
+            .env("CHART_RACE_CACHE_BYTES", bytes.to_string());
+    }
+    let mut child = command
         .env(
             "CHART_RACE_SPOTIFY_TEST_PORT",
             server.local_addr().unwrap().port().to_string(),
@@ -139,6 +184,70 @@ fn success(path: &str) -> (u16, Vec<u8>) {
             jpeg()
         },
     )
+}
+
+fn cached_cover(cache: &Path, limit: usize, letter: &str) -> usize {
+    let job = tempfile::tempdir().unwrap();
+    let (out, requests) = run_with_cache(
+        job.path(),
+        &["cover", &letter.repeat(22), "-o", "cover.jpg"],
+        Some((cache, limit)),
+        |path, stream| send(stream, success(path)),
+    );
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(fs::read(job.path().join("cover.jpg")).unwrap(), jpeg());
+    requests.len()
+}
+
+#[test]
+fn least_recently_used_cover_is_evicted() {
+    let cache = tempfile::tempdir().unwrap();
+    let fetch = |letter| cached_cover(cache.path(), 2 * jpeg().len(), letter);
+    assert_eq!(
+        ["a", "b", "a", "c", "a", "b"].map(fetch),
+        [2, 2, 0, 2, 0, 2]
+    );
+}
+
+#[test]
+fn zero_limit_evicts_all_covers_and_keeps_new_downloads_out_of_the_cache() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path();
+    let limit = 2 * jpeg().len();
+    assert_eq!(cached_cover(cache, limit, "a"), 2);
+    assert_eq!(cached_cover(cache, limit, "b"), 2);
+    assert_eq!(cached_cover(cache, 0, "b"), 2);
+    assert!(fs::read_dir(cache).unwrap().next().is_none());
+}
+
+#[test]
+fn lower_limit_applies_even_on_a_hit_and_oversize_previews_stay_private() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path();
+    let limit = jpeg().len();
+    assert_eq!(cached_cover(cache, 2 * limit, "a"), 2);
+    assert_eq!(cached_cover(cache, 2 * limit, "b"), 2);
+    assert_eq!(cached_cover(cache, limit, "b"), 0);
+    assert_eq!(cached_cover(cache, 2 * limit, "a"), 2);
+
+    let job = tempfile::tempdir().unwrap();
+    assert!(mp3(ID).len() > limit);
+    let (out, _) = run_with_cache(
+        job.path(),
+        &["preview", ID, "-o", "song.mp3"],
+        Some((cache, limit)),
+        |path, stream| send(stream, success(path)),
+    );
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(fs::read(job.path().join("song.mp3")).unwrap(), mp3(ID));
+    assert_eq!(
+        fs::read_dir(cache)
+            .unwrap()
+            .map(|file| file.unwrap().metadata().unwrap().len())
+            .sum::<u64>(),
+        limit as u64
+    );
+    assert_eq!(cached_cover(cache, limit, "a"), 0);
 }
 
 #[test]
@@ -424,6 +533,57 @@ fn partial_http_response_retries_even_if_audio_decodes() {
 const PHOTOS: &[&str] = &["artist-photos", "profiles.json", "--out", "photos"];
 
 #[test]
+fn cached_portraits_distinguish_artists_with_the_same_name() {
+    let cache = tempfile::tempdir().unwrap();
+    let other = "bbbbbbbbbbbbbbbbbbbbbb";
+    for (track, artist, hit) in [(ID, other, false), (other, ID, false), (ID, other, true)] {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(
+            tmp.path().join("profiles.json"),
+            json!({"1234567890abcdef":{"name":"West","ids":[track]}}).to_string(),
+        )
+        .unwrap();
+        let (out, paths) = run_with_cache(
+            tmp.path(),
+            PHOTOS,
+            Some((cache.path(), 10000)),
+            |path, stream| {
+                if path.starts_with("/embed/track/") {
+                    send(
+                        stream,
+                        (
+                            200,
+                            embed(
+                                json!({"artists":[{"name":"West","uri":format!("spotify:artist:{artist}")}]}),
+                            ),
+                        ),
+                    );
+                } else {
+                    send(stream, success(path));
+                }
+            },
+        );
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(
+            fs::read(tmp.path().join("photos/1234567890abcdef.jpg")).unwrap(),
+            jpeg()
+        );
+        if hit {
+            assert!(paths.is_empty());
+        } else {
+            assert_eq!(
+                paths,
+                [
+                    format!("/embed/track/{track}"),
+                    format!("/embed/artist/{artist}"),
+                    format!("/{artist}")
+                ]
+            );
+        }
+    }
+}
+
+#[test]
 fn portrait_matches_artist_by_name_after_missing_song() {
     let tmp = tempfile::tempdir().unwrap();
     let next = "bbbbbbbbbbbbbbbbbbbbbb";
@@ -483,6 +643,51 @@ fn artist_response(path: &str) -> (u16, Vec<u8>) {
         )
     } else {
         success(path)
+    }
+}
+
+#[test]
+fn concurrent_portraits_share_cache_space_without_evicting_either_profile() {
+    let cache = tempfile::tempdir().unwrap();
+    let limit = jpeg().len() + 2 * ID.len();
+    for cached in [false, true] {
+        let tmp = tempfile::tempdir().unwrap();
+        profiles(tmp.path(), 2);
+        let mut first = None;
+        let (out, paths) = run_with_cache(
+            tmp.path(),
+            PHOTOS,
+            Some((cache.path(), limit)),
+            |path, stream| {
+                if let Some(track) = path.strip_prefix("/embed/track/") {
+                    let name = track.parse::<usize>().unwrap().to_string();
+                    let artist = json!({"name":name,"uri":format!("spotify:artist:{ID}")});
+                    send(stream, (200, embed(json!({"artists":[artist]}))));
+                } else if path.starts_with("/embed/artist/") {
+                    // Both workers must miss before either can store the portrait.
+                    if let Some(other) = first.take() {
+                        send(other, success(path));
+                        send(stream, success(path));
+                    } else {
+                        first = Some(stream);
+                    }
+                } else {
+                    send(stream, success(path));
+                }
+            },
+        );
+        assert!(out.status.success(), "{out:?}");
+        for i in 0..2 {
+            assert_eq!(
+                fs::read(tmp.path().join(format!("photos/{i:016x}.jpg"))).unwrap(),
+                jpeg()
+            );
+        }
+        if cached {
+            assert!(paths.is_empty(), "{paths:?}");
+        } else {
+            assert_eq!(paths.iter().filter(|p| **p == format!("/{ID}")).count(), 2);
+        }
     }
 }
 

@@ -13,9 +13,10 @@ fn write(out: &Path, title: &str, limit: usize, script: &str) -> Result<()> {
 
 pub(super) fn overall(
     out: &Path,
-    data: &serde_json::Value,
+    mut data: serde_json::Value,
     standings: &[super::Standing<'_>],
     audio: bool,
+    portraits: &BTreeMap<usize, String>,
 ) -> Result<()> {
     let (title, renderer) = if data.get("series").is_some() {
         (
@@ -26,19 +27,20 @@ pub(super) fn overall(
         ("All-Time Artists", include_str!("../../artists.js"))
     };
     let engine = format!("{}\n{renderer}", include_str!("../../artist_time.js"));
+    let script = format!(
+        "{engine}\nconst chartData={};\nconst standings={};\nconst changes=[];",
+        script_data(&data)?,
+        script_data(standings)?,
+    );
+    data["portraits"] = serde_json::json!(portraits);
     crate::project::write(
         &out.join("film"),
         title,
         data["duration"].as_f64().unwrap(),
         audio,
         &format!("{engine}\nconst raceChart=artistChart;"),
-        data,
+        &data,
     )?;
-    let script = format!(
-        "{engine}\nconst chartData={};\nconst standings={};\nconst changes=[];",
-        script_data(data)?,
-        script_data(standings)?,
-    );
     write(out, title, super::LIMIT, &script)
 }
 

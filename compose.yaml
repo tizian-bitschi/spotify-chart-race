@@ -1,0 +1,38 @@
+name: spotify-charts-local
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - proxy:/run/charts:ro
+      - ./web/local/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      web:
+        condition: service_started
+      authelia:
+        condition: service_healthy
+
+  authelia:
+    image: authelia/authelia:4.39.28
+    volumes:
+      - ./web/local:/config:ro
+
+  web:
+    init: true
+    environment:
+      CHART_RACE_CACHE: /media-cache
+      CHART_RACE_CACHE_BYTES: ${CHART_RACE_CACHE_BYTES:-10000000000}
+      PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    volumes:
+      - proxy:/run/charts
+      - jobs:/jobs
+      - media:/media-cache
+
+volumes:
+  proxy:
+  jobs:
+  media:

@@ -1,0 +1,36 @@
+name: spotify-charts
+services:
+  web:
+    init: true
+    environment:
+      CHART_RACE_CACHE: /media-cache
+      CHART_RACE_CACHE_BYTES: ${CHART_RACE_CACHE_BYTES:-10000000000}
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    cpus: 2
+    mem_limit: 2g
+    memswap_limit: 2g
+    volumes:
+      - /run/charts:/run/charts
+      - jobs:/jobs
+      - media:/media-cache
+
+  authelia:
+    image: authelia/authelia:4.39.28
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9091:9091"
+    environment:
+      AUTHELIA_SESSION_SECRET_FILE: /private/session
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /private/storage
+    volumes:
+      - ./configuration.yml:/config/configuration.yml:ro
+      - /etc/spotify-charts:/private:ro
+      - auth:/data
+
+volumes:
+  auth:
+  jobs:
+  media:

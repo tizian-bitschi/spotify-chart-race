@@ -1,6 +1,7 @@
 // Daily cumulative history. A series contains only the dates on which listening occurred.
 function artistChart(canvas,data){
   const c=canvas.getContext('2d'), {days,names,series,step,cues}=data;
+  const portrait=leaderPortrait(c,data.portraits);
   const ink='#121125',base='#1E1C35',paper='#FFF9EA',light='#C3BFD8',lilac='#B4A3FF',lime='#DEFF60';
   const colors=[lime,'#FF866D','#6CE9FF','#FFB9EB','#FFCA56','#C5A6FF','#74E899','#F89C47','#85B0FF','#FD789B','#70DED2','#FFA88E','#D6CE76','#AFEEA6','#E193FF','#F9DBB2','#A5CEFF','#FD92CC','#9B94F8','#FFAA68','#D4F4FA','#FF706B','#8BDEBD','#FFF199','#BBA6FF','#F3B1A2','#8CCBFF','#C6F199','#FE90A6','#86FFFF'];
   const color=id=>colors[id%colors.length];
@@ -142,6 +143,7 @@ function artistChart(canvas,data){
     for(let k=0;k<4;k++)dot(127,1826,63-k*12,k%2?ink:'#38314E');
     dot(127,1826,23,color(leader));dot(127,1826,6,ink);
     dot(127+15*Math.cos(seconds*2),1826+15*Math.sin(seconds*2),3,ink);
+    portrait(leader,127,1826,63);
     label(names[leader],222,1807,40,color(leader),756,'left',true);
     label(cue?.[1]||'All-time leader',222,1854,32,paper,755);
     return i;

@@ -2,12 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { test, expect, wiedergabe } from './fixture';
+import { test, expect, overallLeaderRows, wiedergabe } from './fixture';
 
 // Mount the project's template as HyperFrames does and seek the paused timeline.
 async function mount(page: Page, folder: string, open: (path:string)=>Promise<void>, name: string) {
   await open(name + '/index.html');
-  await page.evaluate(html => {
+  await page.evaluate(({ html, leaderRows }) => {
     const host = document.createElement('div');
     host.innerHTML = html;
     const scene = host.querySelector('template')!.content;
@@ -22,11 +22,14 @@ async function mount(page: Page, folder: string, open: (path:string)=>Promise<vo
       if (text === 'TOP 10') d.labels = '';
       if (this.globalAlpha > 0) d.labels += ' ' + text;
       if (x === 720 && y === 271) d.day = text;
-      if (x === 505 || y === 1788 || y === 1807) d.leader = text;
+      if (x === 505 || leaderRows.includes(y)) d.leader = text;
       paint.apply(this,args);
     };
     document.querySelector('#race')!.append(scene,script);
-  },readFileSync(join(folder,'out',name,'compositions/race.html'),'utf8'));
+  }, {
+    html: readFileSync(join(folder, 'out', name, 'compositions/race.html'), 'utf8'),
+    leaderRows: overallLeaderRows,
+  });
   return (time:number)=>page.evaluate(t=>{
     const {race} = (window as any).__timelines;
     race.seek(t,false);

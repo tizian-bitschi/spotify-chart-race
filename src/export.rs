@@ -22,7 +22,13 @@ pub struct Export {
     allow_missing: bool,
 }
 
-fn gaps(path: &Path, data: Option<&Value>) -> Result<usize> {
+#[derive(Default)]
+pub(crate) struct Gaps {
+    count: usize,
+    pub silent_artists: std::collections::BTreeSet<String>,
+}
+
+pub(crate) fn gaps(path: &Path, data: Option<&Value>) -> Result<Gaps> {
     let mut cues = csv::ReaderBuilder::new()
         .delimiter(b';')
         .from_path(path)
@@ -35,12 +41,12 @@ fn gaps(path: &Path, data: Option<&Value>) -> Result<usize> {
             .with_context(|| format!("{name} fehlt in cues.csv"))
     };
     let status = column("status")?;
-    let mut gaps = 0;
+    let mut gaps = Gaps::default();
     let mut silent = Vec::new();
     for cue in cues.records() {
         let cue = cue?;
         match &cue[status] {
-            "missing" | "short" => gaps += 1,
+            "missing" | "short" => gaps.count += 1,
             "silence" => silent.push((
                 cue[column("start_s")?].parse::<f64>()?,
                 cue[column("end_s")?].parse::<f64>()?,
@@ -68,15 +74,37 @@ fn gaps(path: &Path, data: Option<&Value>) -> Result<usize> {
             .context("Tagesstände fehlen")?;
         let index = |s: f64| (s / step).round() as usize;
         for (start, end) in silent {
+            // Overall charts hold the last day until the end of the film.
+            let end = if data["days"].is_array() && data["duration"].as_f64() == Some(end) {
+                days.len()
+            } else {
+                index(end)
+            };
             let span = days
-                .get(index(start)..index(end))
+                .get(index(start)..end)
                 .context("Ungültiger Zeitraum in cues.csv")?;
-            if span.iter().any(|d| {
-                d.as_array()
-                    .or_else(|| d["rows"].as_array())
-                    .is_some_and(|rows| !rows.is_empty())
-            }) {
-                gaps += 1;
+            let mut leaders = span
+                .iter()
+                .filter_map(|d| {
+                    d.as_array()
+                        .or_else(|| d["rows"].as_array())
+                        .and_then(|rows| rows.first())
+                })
+                .peekable();
+            if leaders.peek().is_some() {
+                gaps.count += 1;
+            }
+            for leader in leaders {
+                let name = if let Some(id) = leader[0].as_u64() {
+                    &data["names"][id as usize]
+                } else if let Some(key) = leader["k"].as_str() {
+                    &data["tracks"][key]["artist"]
+                } else {
+                    continue;
+                };
+                if let Some(name) = name.as_str() {
+                    gaps.silent_artists.insert(name.to_owned());
+                }
             }
         }
     }
@@ -90,6 +118,11 @@ fn master(folder: &Path, media: &Path, data: &Value) -> Result<()> {
     };
     let project = crate::songs::SongProject::new(&history, media, data)?;
     project.write(folder, 0..project.days.len(), 0)
+}
+
+// Assign frames to calendar years by their start time.
+pub(crate) fn year_cut_frame(days: usize, step: f64) -> u64 {
+    (days as f64 * 30. * step - 1e-8).ceil() as u64
 }
 
 impl Export {
@@ -162,7 +195,7 @@ impl Export {
         };
         let cues = out.join("Musikeinsaetze.csv");
         fs::copy(film.join("cues.csv"), &cues)?;
-        let bad = gaps(&cues, Some(&data))?;
+        let bad = gaps(&cues, Some(&data))?.count;
         update(&format!(
             "Tonspur fertig. {bad} fehlende oder zu kurze Ausschnitte. Details in Musikeinsaetze.csv."
         ))?;
@@ -185,12 +218,11 @@ impl Export {
             );
             previous = year;
             let end = first + group.len();
-            // Assign by frame start. Only the very last boundary rounds to nearest.
-            let boundary = end as f64 * 30. * step;
             let next = if end == days.len() {
+                let boundary = end as f64 * 30. * step;
                 (boundary.round_ties_even() as u64).max(frame + 1)
             } else {
-                (boundary - 1e-8).ceil() as u64
+                year_cut_frame(end, step)
             };
             let duration = (next - frame) as f64 / 30.;
             let offset = frame as f64 / 30.;
@@ -210,7 +242,9 @@ impl Export {
             render(&job, &video, duration, false, |pct| {
                 update(&format!("{year} · {pct} %"))
             })?;
-            list.push_str(&format!("file 'video{year}.mp4'\n"));
+            // Container durations round to milliseconds. Use frame boundaries
+            // so concat preserves exactly 30 fps across year changes.
+            list.push_str(&format!("file 'video{year}.mp4'\nduration {duration:.6}\n"));
             mux(
                 &video,
                 &wav,
@@ -305,6 +339,56 @@ fn verify(path: &Path, duration: f64, audio: bool) -> Result<()> {
         "Ton-Prüfung fehlgeschlagen: {}",
         path.display()
     );
+    Ok(())
+}
+
+pub fn split_overall(root: &Path) -> Result<()> {
+    use chrono::{Datelike, NaiveDate};
+    #[derive(serde::Deserialize)]
+    struct Timeline {
+        date: NaiveDate,
+        #[serde(default)]
+        year_cuts: Vec<u64>,
+        duration: f64,
+    }
+
+    let timeline: Timeline = serde_json::from_reader(fs::File::open(root.join("artists.json"))?)?;
+    let full = root.join("full.mp4");
+    let films = root.join("films");
+    fs::create_dir(&films)?;
+    let first_year = timeline.date.year();
+    if timeline.year_cuts.is_empty() {
+        verify(&full, timeline.duration, true)?;
+        fs::hard_link(full, films.join(format!("{first_year}.mp4")))?;
+        return Ok(());
+    }
+
+    let staging = tempfile::tempdir_in(root)?;
+    let mut start = 0.;
+    // The full duration includes the final standings in the last year.
+    let ends = timeline
+        .year_cuts
+        .into_iter()
+        .map(|frame| frame as f64 / 30.)
+        .chain([timeline.duration]);
+    for (year, end) in (first_year..).zip(ends) {
+        let duration = end - start;
+        ensure!(duration > 0., "Ungültige Jahresgrenze für {year}");
+        let file = format!("{year}.mp4");
+        let temp = staging.path().join(&file);
+        run(Command::new("ffmpeg")
+            .args(["-nostdin", "-v", "error", "-ss"])
+            .arg(start.to_string())
+            .arg("-i")
+            .arg(&full)
+            .arg("-t")
+            .arg(duration.to_string())
+            .args(["-c:v", "libx264", "-c:a", "aac"])
+            .arg(&temp))?;
+        verify(&temp, duration, true)?;
+        publish(temp, &films.join(file))?;
+        start = end;
+    }
     Ok(())
 }
 
@@ -461,7 +545,7 @@ impl Render {
             let job = entry.path();
             let target = root.join(format!("{name}.mp4"));
             ensure!(
-                gaps(&job.join("cues.csv"), None)? == 0 || self.allow_missing,
+                gaps(&job.join("cues.csv"), None)?.count == 0 || self.allow_missing,
                 "Fehlende oder zu kurze Audiodateien in {name}. Siehe cues.csv."
             );
             ensure!(

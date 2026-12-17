@@ -1,0 +1,13 @@
+name: spotify-charts-test
+services:
+  web:
+    environment:
+      CHART_RACE_CACHE_BYTES: 250000
+    command: node media.mjs
+    volumes:
+      - test-jobs:/jobs
+      - test-media:/media-cache
+      - ./web/tests/media.mjs:/app/media.mjs:ro
+volumes:
+  test-jobs:
+  test-media:

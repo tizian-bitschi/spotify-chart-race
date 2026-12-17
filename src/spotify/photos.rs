@@ -1,6 +1,6 @@
 use super::{Spotify, save, valid_id, valid_ids, valid_key};
 use crate::media::{self, IMAGE};
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use serde_json::Value;
 use std::{collections::BTreeMap, fs, path::PathBuf, thread, time::Duration};
@@ -19,9 +19,21 @@ struct Profile {
 }
 
 impl Profile {
-    fn resolve(&self, spotify: &Spotify) -> Result<Option<String>> {
+    fn portrait(&self, spotify: &Spotify) -> Result<(Vec<u8>, &'static str)> {
         let name = caseless::default_case_fold_str(&self.name);
-        for id in valid_ids(&self.ids).take(3) {
+        let ids: Vec<_> = valid_ids(&self.ids).take(3).collect();
+        let key = media::artist_key(&serde_json::to_string(&(&name, &ids))?);
+        let (bytes, _) = spotify.cached(format!("profile-{key}"), || {
+            let id = Self::resolve(spotify, &name, &ids)?.context("Missing artist")?;
+            Ok((id.into_bytes(), "id"))
+        })?;
+        let id = std::str::from_utf8(&bytes)?;
+        ensure!(valid_id(id), "Invalid artist ID");
+        spotify.cached_media("artist", id, Duration::ZERO)
+    }
+
+    fn resolve(spotify: &Spotify, name: &str, ids: &[&String]) -> Result<Option<String>> {
+        for id in ids {
             if spotify.test_port.is_none() {
                 thread::sleep(Duration::from_millis(350));
             }
@@ -95,17 +107,14 @@ impl Photos {
         if media::find(&self.out, key, valid_ids(&profile.ids), IMAGE).is_some() {
             return Ok(true);
         }
-        let image = profile
-            .resolve(spotify)
-            .and_then(|id| id.map(|id| spotify.cover("artist", &id)).transpose());
+        let image = profile.portrait(spotify);
         spotify.check()?;
         match image {
-            Ok(Some((bytes, ext))) => {
+            Ok((bytes, ext)) => {
                 save(&self.out.join(format!("{key}.{ext}")), &bytes)?;
                 return Ok(true);
             }
             Err(error) => eprintln!("{key} {error}"),
-            Ok(None) => (),
         }
         println!("Missing {key} {}", profile.name);
         Ok(false)

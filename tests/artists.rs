@@ -44,6 +44,17 @@ fn wiedergabe(day: u32, name: &str, title: &str, ms: u64) -> Value {
 }
 
 #[test]
+fn overall_year_cuts_use_frame_starts_from_the_beginning_of_the_film() {
+    let mut first = wiedergabe(1, "A", "hit", 60000);
+    first["ts"] = json!("2023-12-31T12:00:00Z");
+    let mut last = first.clone();
+    last["ts"] = json!("2025-01-01T12:00:00Z");
+    let dir = run(json!([first, last]), &["--seconds-per-day", "0.07"]);
+    // 2.1 frames per day, with 366 days in 2024.
+    assert_eq!(read(&dir, "artists.json")["year_cuts"], json!([3, 771]));
+}
+
+#[test]
 fn lines_keep_every_artist_before_entry_and_through_reentry() {
     let mut records: Vec<_> = (0..30)
         .map(|i| wiedergabe(1, &format!("A{i:02}"), "hit", 120000))

@@ -90,12 +90,9 @@ impl Import {
         let mut recordings = IndexMap::new();
         for &k in &leaders {
             let track = &data.tracks[k];
-            let file = match media::find(&self.media, k, valid_ids(&track.ids), AUDIO) {
-                Some(name) => Some(self.media.join(name)),
-                None => self.download(&spotify, track, true)?,
-            };
+            let file = spotify.recording(&self.media, k, valid_ids(&track.ids))?;
             if let Some(file) = file {
-                recordings.insert(k, file);
+                recordings.insert(k, self.media.join(file));
             } else {
                 println!("Missing {k} audio");
             }
@@ -118,7 +115,9 @@ impl Import {
                 if source.is_some() {
                     break;
                 }
-                source = self.download(&spotify, &data.tracks[k], false)?;
+                source = spotify
+                    .download(&self.media, valid_ids(&data.tracks[k].ids), false)?
+                    .map(|name| self.media.join(name));
             }
             let Some(source) = source else {
                 for k in songs {
@@ -138,31 +137,6 @@ impl Import {
         }
         println!("Covers {count} / {} tracks, {covered} albums", keys.len());
         Ok(())
-    }
-
-    fn download(&self, spotify: &Spotify, track: &Track, audio: bool) -> Result<Option<PathBuf>> {
-        for id in valid_ids(&track.ids) {
-            if spotify.test_port.is_none() {
-                std::thread::sleep(Duration::from_millis(650));
-            }
-            let result = if audio {
-                spotify.preview(id)
-            } else {
-                spotify.cover("track", id)
-            };
-            match result {
-                Ok((bytes, ext)) => {
-                    let file = self.media.join(format!("{id}.{ext}"));
-                    save(&file, &bytes)?;
-                    return Ok(Some(file));
-                }
-                Err(e) => {
-                    spotify.check()?;
-                    eprintln!("{id} {e}");
-                }
-            }
-        }
-        Ok(None)
     }
 
     fn offsets(
@@ -256,4 +230,42 @@ fn steady_start(file: &std::path::Path, seconds: f64) -> Result<Option<f64>> {
         }
     }
     Ok(Some(start as f64 / 4.))
+}
+
+impl Spotify {
+    pub(crate) fn recording<'a>(
+        &self,
+        media: &std::path::Path,
+        key: &'a str,
+        ids: impl Iterator<Item = &'a String> + Clone,
+    ) -> Result<Option<String>> {
+        if let Some(file) = media::find(media, key, ids.clone(), AUDIO) {
+            return Ok(Some(file));
+        }
+        self.download(media, ids, true)
+    }
+
+    fn download<'a>(
+        &self,
+        media: &std::path::Path,
+        ids: impl Iterator<Item = &'a String>,
+        audio: bool,
+    ) -> Result<Option<String>> {
+        for id in ids {
+            let kind = if audio { "preview" } else { "track" };
+            let result = self.cached_media(kind, id, Duration::from_millis(650));
+            match result {
+                Ok((bytes, ext)) => {
+                    let file = format!("{id}.{ext}");
+                    save(&media.join(&file), &bytes)?;
+                    return Ok(Some(file));
+                }
+                Err(e) => {
+                    self.check()?;
+                    eprintln!("{id} {e}");
+                }
+            }
+        }
+        Ok(None)
+    }
 }

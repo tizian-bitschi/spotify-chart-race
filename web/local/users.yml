@@ -1,0 +1,16 @@
+users:
+  anna:
+    disabled: false
+    displayname: anna
+    email: anna@example.org
+    password: '$argon2id$v=19$m=65536,t=3,p=4$j/Mzf9ypy6SQHpAtE7z5sA$rB/Cojs7vRqrEr2Fh8Q6JMv2+6Qp+JXyaAToJgae2qs'
+  ben:
+    disabled: false
+    displayname: ben
+    email: ben@example.org
+    password: '$argon2id$v=19$m=65536,t=3,p=4$j/Mzf9ypy6SQHpAtE7z5sA$rB/Cojs7vRqrEr2Fh8Q6JMv2+6Qp+JXyaAToJgae2qs'
+  gesperrt:
+    disabled: true
+    displayname: gesperrt
+    email: gesperrt@example.org
+    password: '$argon2id$v=19$m=65536,t=3,p=4$j/Mzf9ypy6SQHpAtE7z5sA$rB/Cojs7vRqrEr2Fh8Q6JMv2+6Qp+JXyaAToJgae2qs'

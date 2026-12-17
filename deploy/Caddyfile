@@ -1,0 +1,12 @@
+spotify.bitschi.org {
+	route {
+		request_header -Remote-User
+		redir /auth /auth/
+		reverse_proxy /auth/* 127.0.0.1:9091
+		forward_auth 127.0.0.1:9091 {
+			uri /auth/api/authz/forward-auth
+			copy_headers Remote-User
+		}
+		reverse_proxy unix//run/charts/web.sock
+	}
+}

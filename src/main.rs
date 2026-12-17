@@ -5,6 +5,8 @@ use std::path::PathBuf;
 /// Evaluate Spotify Extended Streaming History locally.
 #[derive(Parser)]
 enum Cli {
+    /// List accepted values for --zone, one per line.
+    TimeZones,
     /// Check and render existing YYYY and full projects.
     Render(chart_race::export::Render),
     /// Export annual films and one continuous film from charts.json.
@@ -45,6 +47,12 @@ enum Cli {
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse() {
+        Cli::TimeZones => {
+            for zone in chrono_tz::TZ_VARIANTS {
+                println!("{zone}");
+            }
+            Ok(())
+        }
         Cli::Render(args) => args.run(),
         Cli::Export(args) => args.run(),
         Cli::SpotifyImport(args) => args.run(),

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meine Spotify-Charts</title>
+<style>
+  :root { color-scheme: dark; font: 100%/1.5 system-ui, sans-serif; background: #101413; color: #fafafa }
+  body { margin: auto; max-width: 60rem; padding: 0 6vw; overflow-wrap: anywhere }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+           gap: .75rem; padding: 1.25rem 0; border-bottom: 1px solid #33413b }
+  strong { display: flex; align-items: center; gap: .7rem }
+  svg { color: #1ed760 }
+  span { font-size: .9rem; color: #c4cfca }
+  h1 { font-size: clamp(2rem, 7vw, 4rem); line-height: 1.1; letter-spacing: -.04em }
+  form { max-width: 32rem; display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) }
+  fieldset { display: grid; min-width: 0; gap: .75rem; border: 1px solid #33413b; border-radius: .75rem }
+  input { accent-color: #1ed760 }
+  label { font-weight: 700 }
+  details { margin-left: 1.5rem; min-width: 0 }
+  summary { cursor: pointer; color: #1ed760 }
+  details label { display: grid; margin: .75rem 0; font-weight: 500; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
+  details input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #536059; min-width: 0 }
+  textarea { resize: vertical }
+  input, button, select, textarea { font: inherit; max-width: 100% }
+  button, input::file-selector-button {
+    font: inherit; font-weight: 650; color: #101413; background: #1ed760;
+    padding: .8rem 1.25rem; border: 0; border-radius: 2rem; cursor: pointer
+  }
+  input::file-selector-button { background: #d7e5df; margin-right: .75rem }
+  button:disabled { opacity: .6; cursor: not-allowed }
+  ol { padding: 0; list-style: none }
+  li { border-top: 1px solid #33413b; padding: 1rem 0 }
+  a { color: #1ed760 }
+  p { color: #c4cfca; margin: 0 }
+</style>
+<header>
+  <strong>
+    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+      <path d="M4 13v6 M12 4v24 M20 10v12 M28 7v18"/>
+    </svg>
+    Spotify-Charts
+  </strong>
+  <span>Angemeldet als {{user}}</span>
+</header>
+<main>
+  <h1>Meine Charts</h1>
+  <form>
+    <label for="history">Spotify-ZIP mit erweitertem Hörverlauf</label>
+    <input id="history" type="file" accept=".zip,application/zip" required>
+    <fieldset>
+      <legend>Ansichten</legend>
+      <label><input type="checkbox" name="view" value="songs-30" checked> Song-Top-10 · 30 Tage</label>
+      <label><input type="checkbox" name="view" value="songs-7"> Song-Top-10 · 7 Tage</label>
+      <label><input type="checkbox" name="view" value="artists-30"> Artist-Top-10 · 30 Tage</label>
+      <label><input type="checkbox" name="view" value="artists-bars"> Gesamtwertung der Artists · Balken</label>
+      <label><input type="checkbox" name="view" value="artists-lines"> Gesamtwertung der Artists · Linien</label>
+    </fieldset>
+    <fieldset id="outputs">
+      <legend>Ausgaben je Ansicht</legend>
+      <label><input type="checkbox" name="output" value="film" checked> MP4-Gesamtfilm</label>
+      <label><input type="checkbox" name="output" value="years"> MP4-Jahresfilme</label>
+      <label><input type="checkbox" name="output" value="html"> Interaktive HTML-Ansicht (offline)</label>
+      <label><input type="checkbox" name="output" value="csv"> CSV-Tabelle</label>
+    </fieldset>
+    <button>Auswertung starten</button>
+    <p role="status"></p>
+  </form>
+  <h2>Meine Aufträge</h2>
+  <p>Nach dem Upload kannst du die Seite schließen und später wiederkommen.</p>
+  <p id="offline"></p>
+  <ol aria-live="polite"></ol>
+</main>
+<template id="settings">
+  <details>
+    <summary>Einstellungen</summary>
+    <div>
+      <label>Wertung
+        <select name="ranking">
+          <option value="minutes">Zeitwertung</option>
+          <option value="plays">Anzahlwertung</option>
+        </select>
+      </label>
+      <label>Höchstens Minuten pro Wiedergabe
+        <input type="number" name="cap" min="1" max="4294967295" placeholder="Unbegrenzt">
+      </label>
+    </div>
+    <p>Zeitwertung bei mehr als 30 Sekunden Hördauer, auch bei übersprungenen Songs.</p>
+    <label>Zeitzone <input name="zone" required value="Europe/Berlin"></label>
+    <label>Plattformen ausschließen
+      <textarea name="exclude" rows="2" placeholder="Ein exakter Name pro Zeile"></textarea>
+    </label>
+  </details>
+</template>
+<script>
+  const form = document.querySelector('form');
+  const file = form.querySelector('input');
+  const button = form.querySelector('button');
+  const message = form.querySelector('[role=status]');
+  const views = form.querySelector('fieldset');
+  const outputs = form.querySelector('#outputs');
+  function validateSelection() {
+    const error = !views.querySelector('[name=view]:checked') ? 'Wähle mindestens eine Ansicht.'
+      : !outputs.querySelector(':checked') ? 'Wähle mindestens eine Ausgabe.' : '';
+    message.textContent = error;
+    button.disabled = Boolean(error);
+  }
+  outputs.onchange = validateSelection;
+  for (const choice of form.querySelectorAll('[name=view]')) {
+    const details = document.querySelector('#settings').content.firstElementChild.cloneNode(true);
+    const ranking = details.querySelector('select');
+    if (choice.value.startsWith('songs-')) {
+      const rule = details.querySelector('p');
+      const timeRule = rule.textContent;
+      ranking.onchange = () => {
+        const plays = ranking.value === 'plays';
+        details.querySelector('[name$=".cap"]').disabled = plays;
+        rule.textContent = plays ? 'Anzahlwertung ab 30 Sekunden Hördauer, ohne übersprungene Songs.' : timeRule;
+      };
+    } else {
+      details.querySelector('div').remove();
+    }
+    for (const field of details.querySelectorAll('[name]')) field.name = choice.value + '.' + field.name;
+    choice.onchange = () => {
+      if (choice.checked) choice.closest('label').after(details);
+      else details.remove();
+      validateSelection();
+    };
+    choice.onchange();
+  }
+  form.addEventListener('invalid', event => {
+    const details = event.target.closest('details');
+    if (details) details.open = true;
+  }, true);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const params = new URLSearchParams(new FormData(form));
+    button.disabled = views.disabled = outputs.disabled = file.disabled = true;
+    message.textContent = 'ZIP wird hochgeladen …';
+    try {
+      const response = await fetch('/charts?' + params, {
+        method: 'POST', headers: {'Content-Type': 'application/zip'}, body: file.files[0],
+      });
+      if (!response.ok && response.headers.get('Content-Type')?.startsWith('text/plain')) {
+        message.textContent = await response.text();
+        return;
+      }
+      if (response.status !== 202) throw new Error();
+      message.textContent = 'Auftrag angenommen.';
+      refresh();
+    } catch {
+      message.textContent = 'Upload fehlgeschlagen. Prüfe unten, ob der Auftrag angekommen ist.';
+    } finally {
+      button.disabled = views.disabled = outputs.disabled = file.disabled = false;
+    }
+  };
+
+  function show(job) {
+    const row = document.createElement('li');
+    const time = new Date(job.created).toLocaleString('de-DE');
+    const state = {
+      waiting: 'Warteschlange · Platz ' + job.position,
+      running: job.phase || 'Hörverlauf wird ausgewertet …',
+      saving: 'Auftragsstatus wird gespeichert …',
+      done: 'Fertig',
+      cancelled: 'Abgebrochen',
+      failed: job.timedOut
+        ? 'Auswertung fehlgeschlagen. Zeitlimit erreicht. Wähle weniger Ansichten oder nur HTML und CSV.'
+        : job.missingSoundtrack
+        ? 'MP4-Export fehlgeschlagen. Die gesamte Tonspur fehlt. Versuche es mit HTML oder CSV ohne Film.'
+        : 'Auswertung fehlgeschlagen. Prüfe, ob das Spotify-ZIP den erweiterten Hörverlauf und Wiedergaben über 30 Sekunden enthält. Lade das ZIP für einen neuen Versuch erneut hoch.',
+    };
+    row.textContent = time + ' · ' + state[job.state];
+    if (['waiting', 'running'].includes(job.state)) {
+      const cancel = document.createElement('button');
+      cancel.textContent = 'Abbrechen';
+      cancel.onclick = async () => {
+        cancel.disabled = true;
+        try {
+          const response = await fetch(job.url, {method: 'DELETE'});
+          if (!response.ok || response.redirected) throw new Error();
+          refresh();
+        } catch {
+          message.textContent = 'Abbruch fehlgeschlagen. Prüfe den Auftragsstatus.';
+          cancel.disabled = false;
+        }
+      };
+      row.append(' ', cancel);
+    }
+    if (job.state === 'done') {
+      const reports = Object.entries(job.warnings);
+      for (const [view, warnings] of reports) {
+        const title = document.createElement('strong');
+        title.textContent = views.querySelector('input[value="' + view + '"]').labels[0].textContent;
+        row.append(title);
+        for (const warning of warnings) {
+          const note = document.createElement('p');
+          note.textContent = warning;
+          row.append(note);
+        }
+      }
+      const link = document.createElement('a');
+      link.href = job.url + '/download';
+      link.textContent = 'ZIP herunterladen';
+      row.append(reports.length ? '' : ' · ', link);
+    }
+    return row;
+  }
+
+  let timer;
+  let request;
+  async function refresh() {
+    clearTimeout(timer);
+    request?.abort();
+    request = new AbortController();
+    const offline = document.querySelector('#offline');
+    try {
+      const response = await fetch('/jobs', {signal: request.signal});
+      if (!response.ok) throw new Error();
+      const jobs = await response.json();
+      offline.textContent = '';
+      document.querySelector('ol').replaceChildren(...jobs.map(show));
+      if (!jobs.length) return;
+      const delay = Math.min(...jobs.map(job => job.state === 'saving' ? 1500 : job.expiresInMs ?? 1500));
+      timer = setTimeout(refresh, delay);
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      offline.textContent = 'Status nicht erreichbar. Melde dich bei Bedarf erneut an.';
+    }
+    timer = setTimeout(refresh, 1500);
+  }
+  refresh();
+</script>
+</html>
