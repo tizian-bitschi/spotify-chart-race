@@ -39,15 +39,17 @@ Die Zeitwertung zählt Wiedergaben über 30 Sekunden. Bei Songs kannst du
 die Minuten pro Wiedergabe begrenzen oder zur Anzahlwertung wechseln.
 Diese zählt ab 30 Sekunden und schließt übersprungene Songs aus.
 
-Klicke auf „Charts herunterladen“ und entpacke das ZIP.
-Jeder Ordner enthält
-die offline nutzbare HTML-Ansicht und eine CSV-Tabelle mit den Spitzenreitern
-(Songs) oder dem Endstand (Artists). Die Dateien enthalten private Hörgewohnheiten.
+Klicke auf „Auswertung starten“. Sobald „Auftrag angenommen“ erscheint,
+kannst du den Browser schließen. Melde dich später wieder an und öffne
+unter „Meine Aufträge“ den Link „ZIP herunterladen“. Entpacke das ZIP.
+Jeder Ordner enthält die offline nutzbare HTML-Ansicht und eine CSV-Tabelle
+mit den Spitzenreitern (Songs) oder dem Endstand (Artists). Die Dateien
+enthalten private Hörgewohnheiten.
 
 Der Browser sendet das ZIP als `application/zip` an `POST /charts`. Die
 Antwort `202 Accepted` enthält die Adresse des Auftrags im Header `Location`.
 `GET /jobs` listet die eigenen Aufträge auf. Ein Hintergrundprozess wertet
-jeweils einen Hörverlauf mit den gew�hlten Einstellungen aus.
+jeweils einen Hörverlauf mit den gewählten Einstellungen aus.
 Platz 1 bezeichnet den nächsten wartenden Auftrag. Nach der Verarbeitung
 löscht die Anwendung die Arbeitsdateien. Ergebnisse liegen im Volume `jobs`.
 Derzeit gehen die Auftragsinformationen bei einem Neustart verloren.
