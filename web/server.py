@@ -7,7 +7,7 @@ from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
 
 from processing import build_charts
-from upload import receive
+from upload import UploadError, receive
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -40,18 +40,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         if self.headers.get_content_type() != "application/zip":
             return self.send_error(415)
-        length = self.headers.get("Content-Length", "")
-        if not length.isdecimal() or len(length) > 18:
-            return self.send_error(411)
-
         with TemporaryDirectory() as work:
             source = Path(work) / "history.zip"
             output = Path(work) / "Songcharts.zip"
             try:
-                receive(self.rfile, int(length), source)
+                receive(self.rfile, self.headers, source)
                 build_charts(source, output)
-            except ValueError as error:
-                return self.send_text(400, str(error))
+            except UploadError as error:
+                return self.send_text(error.status, str(error))
             except CalledProcessError:
                 return self.send_text(422, "Keine Songcharts möglich. Wähle das unveränderte "
                                       "Spotify-ZIP mit deinem erweiterten Hörverlauf und "

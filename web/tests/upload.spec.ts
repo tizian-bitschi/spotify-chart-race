@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { unzipSync } from 'fflate';
+import { unzipSync, zipSync } from 'fflate';
 import { expect, historyZip, songLabels, test, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
 
@@ -57,4 +57,19 @@ test('Ein ungültiges ZIP erklärt den Fehler auf dem Smartphone', async ({ page
   await expect(page.getByRole('status')).toContainText('erweiterten Hörverlauf');
   await expect(button).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test('Nach einem abgewiesenen ZIP gelingt die nächste Auswertung', async ({ page }) => {
+  await login(page, 'anna');
+  const submit = async (buffer: Buffer) => {
+    await page.getByLabel('Spotify-ZIP').setInputFiles({
+      name: 'spotify.zip', mimeType: 'application/zip', buffer,
+    });
+    await page.getByRole('button', { name: 'Songcharts herunterladen' }).click();
+  };
+  await submit(Buffer.from(zipSync({ 'video.json': new Uint8Array() })));
+  await expect(page.getByRole('status')).toContainText('Audio');
+  const download = page.waitForEvent('download');
+  await submit(historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
+  expect(Object.keys(unzipSync(readFileSync(await (await download).path())))).toEqual(['Songs.html']);
 });

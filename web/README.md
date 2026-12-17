@@ -50,3 +50,18 @@ docker compose exec authelia authelia crypto hash generate argon2
 
 Setze zum Sperren `disabled: true`. Starte nach Änderungen
 `docker compose restart authelia`, um auch bestehende Sitzungen zu beenden.
+
+## Uploadgrenzen
+
+Das ZIP darf bis zu 95 MB (95.000.000 Byte) groß sein. Der Webdienst zählt
+auch bei stückweiser Übertragung ohne Größenangabe alle Nutzdaten. Entpackt
+gilt vorläufig ein Limit von 500 MB für alle Einträge zusammen. Unterstützt
+sind unverschlüsselte ZIPs mit Deflate oder ohne Komprimierung. Der Webdienst
+schreibt ausschließlich geprüfte Audio-JSON-Dateien in ein neues ZIP für die
+Rust-Auswertung. Er entpackt keine Archivpfade ins Dateisystem.
+
+Die Grenztests laufen mit Python 3.9 oder neuer im Verzeichnis `web`.
+
+```sh
+python -m unittest discover -s tests -p test_upload.py
+```
