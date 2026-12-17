@@ -123,7 +123,7 @@ deploy-Verzeichnis `docker compose restart authelia` ausführen und mit
 Der Webcontainer teilt sich sein Budget mit allen Renderprozessen. Die CPU-Quote
 beträgt 200.000 µs je 100.000 µs, also die Rechenzeit zweier Kerne. Von den
 7,7 GiB RAM des VPS darf er 2 GiB ohne zusätzlichen Swap nutzen. Das lässt
-mehr als das Vierfache der ersten gemessenen Spitze zu. Die übrigen Dienste
+mehr als das Vierfache der gemessenen Spitze zu. Die übrigen Dienste
 haben weiterhin Zugriff auf den Großteil des Arbeitsspeichers.
 
 - Ein Auftrag läuft zur Zeit. Pro Konto sind ein wartender oder laufender
@@ -137,8 +137,7 @@ haben weiterhin Zugriff auf den Großteil des Arbeitsspeichers.
   JSON-Werte und die Auswertung zusätzlichen Speicher.
 - Ab Start der Verarbeitung gilt eine Stunde pro Auftrag einschließlich
   Medienabruf, aller Ansichten und ZIP-Erstellung. Die Wartezeit zählt separat.
-  Das lässt für längere Verläufe etwa 180-mal so viel Zeit wie beim kurzen
-  Test. Bei Überschreitung beendet der Server die Prozessgruppe und verwaiste
+  Bei Überschreitung beendet der Server die Prozessgruppe und verwaiste
   Browserprozesse. Der Auftrag schlägt fehl. Weniger Ansichten wählen oder
   zunächst nur HTML und CSV anfordern.
 - Nach Abschluss, Fehler oder Abbruch löscht die Anwendung Eingaben und
@@ -159,7 +158,7 @@ haben weiterhin Zugriff auf den Großteil des Arbeitsspeichers.
 Nur mit dem gesperrten, automatisch verwalteten Konto vor Einrichtung
 persönlicher Zugänge ausführen. Die Prüfung ersetzt vorübergehend den
 Webcontainer. Den gewünschten Commit bereitstellen und auf dem Testrechner
-neben Node.js und Chrome auch ffmpeg und ffprobe im Suchpfad bereitstellen.
+neben Node.js 24 und Chrome auch ffmpeg und ffprobe im Suchpfad bereitstellen.
 
 ```sh
 npm ci
@@ -190,21 +189,22 @@ entstand ein Auftrag mit den Songansichten für 7 und 30 Tage. Der Browser
 schloss die Seite während des Renderings. Eine neue Sitzung meldete sich
 erneut an und lud das ZIP mit sechs MP4-Dateien herunter.
 
-| VPS-Version | Desktop | Smartphone | Spitze des Webcontainers |
+Auf dem VPS lief Commit `3a270dc` mit Node.js 24.18.0 und den beiden
+Rust-Programmen `chart-web` und `chart-race`. Für beide Läufe galten zwei
+CPU-Kerne, 2 GiB RAM ohne Swap, 500 MB Entpacklimit und eine Stunde je
+Auftrag. Jeder Aufruf von `BROWSER_CHANNEL=chrome bash deploy/films.sh`
+prüfte zwölf MP4-Dateien. Beide Läufe blieben ohne Speicherabbrüche.
+
+| Lauf | Desktop | Smartphone | Spitze des Webcontainers |
 | --- | ---: | ---: | ---: |
-| 14edc17, zwei Kerne, ohne RAM- und Zeitlimit | 19,504 s | 17,920 s | 495.001.600 Byte |
-| 2bb7c65, zwei Kerne, 2 GiB, eine Stunde | 19,509 s | 16,492 s | 477.921.280 Byte |
-| 2bb7c65, gleiche Limits, zusätzliche Prüfung von Platz zwei | 21,056 s | 17,957 s | 491.307.008 Byte |
+| 1 | 17,910 s | 16,436 s | 483.614.720 Byte |
+| 2 | 19,493 s | 16,458 s | 476.708.864 Byte |
 
 Die Zeit beginnt vor dem Upload und endet beim sichtbaren Status „Fertig“.
-Sie enthält die erneute Anmeldung. Die Spitze stammt aus
-`/sys/fs/cgroup/memory.peak` nach beiden Aufträgen pro Lauf.
-`memory.events` meldete jeweils null Speicherabbrüche. Die erste Messung
-verwendete die leeren regulären Volumes. Die Testdateien wurden anschließend
-entfernt. Bei den Wiederholungen lagen Aufträge und Medien in tmpfs, dessen
-Speicher zum Budget zählt. Alle Läufe verwendeten 500 MB als Entpacklimit.
-Der kleine Test belegt den Ablauf und keine Kapazität für einen mehrjährigen
-Hörverlauf. Die Grenztests prüfen 500.000.000 und 500.000.001 Byte separat.
+Sie enthält die erneute Anmeldung. Nach beiden Aufträgen liest das Skript
+`/sys/fs/cgroup/memory.peak` und `memory.events` aus. Die Spitze umfasst
+auch den Speicher für Aufträge und Medien in tmpfs. Der Test mit zwei
+Wiedergaben erlaubt keine Aussage zum Speicherbedarf mehrjähriger Hörverläufe.
 
 FFprobe bestätigte für alle Filme 1080 × 1920 Pixel und 30 Bilder pro
 Sekunde. Der Gesamtfilm enthält 26 Bilder (0,867 s), jeder Jahresfilm
@@ -212,7 +212,7 @@ Sekunde. Der Gesamtfilm enthält 26 Bilder (0,867 s), jeder Jahresfilm
 gleichzeitig die Frequenz über 100 ms mit 10 Hz Toleranz. Im Gesamtfilm
 erschienen bei 0,2 s Rot und 440 Hz, bei 0,65 s Blau und 880 Hz.
 Die Jahresfilme zeigten bei 0,2 s jeweils das entsprechende Paar.
-Im letzten Lauf bestätigte FFmpeg für beide Bildschirmgrößen und beide
+In beiden Läufen bestätigte FFmpeg für beide Bildschirmgrößen und beide
 Zeitfenster (7 und 30 Tage) auch die Rangfolge am 01.01.2024. Unter Ost
 blieb das rote Cover von West auf Platz zwei sichtbar, im Gesamtfilm
 bei 0,7 s und im Jahresfilm 2024 bei 0,3 s.
