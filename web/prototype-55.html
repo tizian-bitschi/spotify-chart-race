@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototyp #55 · Filmabnahme</title>
+<style>
+body{max-width:54rem;margin:3rem auto;padding:0 1rem;font:1rem/1.5 system-ui;color:#192f31}
+h1,h2,p{margin:.5rem 0}h2{font-size:1.15rem;margin-top:1.5rem}
+section{background:#eff6f5;padding:1rem;border-radius:.6rem}
+dl{display:grid;grid-template-columns:1fr 2fr;gap:.45rem;margin:0}dd{margin:0;font-weight:600}
+button{color:#075e56;background:white;border:1px solid #075e56;border-radius:.35rem;margin:.2rem;padding:.55rem;font:inherit;cursor:pointer}
+button:hover,button[aria-pressed=true],#steps button:enabled{background:#075e56;color:white}
+button:disabled{opacity:.55;cursor:default}
+</style>
+<main>
+<strong>PROTOTYP · #55</strong>
+<h1>Wann ist die Filmabnahme bestanden?</h1>
+<p>Spiele einen Testlauf durch. Reicht ein erfolgreicher Export am Desktop? Was passiert bei einem Byte zu viel oder einem falschen zweiten Platz?</p>
+<p>Diese Simulation prüft eine Checkliste. Sie führt keine Exporte aus und gibt keine Konten frei.</p>
+<section aria-live="polite">
+<dl id="state"></dl>
+<p id="note"></p>
+</section>
+<h2>Frei ausprobieren</h2>
+<p>Wähle die Daten für beide Geräte. Eine neue Datenmenge löscht bisherige Prüfergebnisse. Die Wartezeit vor dem Start zählt separat.</p>
+<div id="actions"></div>
+<h2>Schritt für Schritt</h2>
+<nav id="tabs"></nav>
+<p id="description"></p>
+<div id="steps"></div>
+<p>Ein bestandener Gerätetest umfasst Anmeldung, Mehrfachauswahl, erneute Anmeldung, geschützten Download und sechs geprüfte MP4-Dateien. Die Filme für 7 und 30 Tage zeigen den Jahreswechsel mit korrekter Rangfolge und synchronem Ton bei 1080 × 1920 Pixeln und 30 Bildern pro Sekunde.</p>
+</main>
+<script>
+function initial(bytes=374){
+  return {bytes, desktop:'offen', phone:'offen', services:false, result:'offen', note:'Wähle eine Aktion oder ein Beispiel.'}
+}
+function change(state,action){
+  if(action==='reset') return initial()
+  if(action==='limit'||action==='over'){
+    const next=initial(action==='limit'?500000000:500000001)
+    next.note=next.bytes>500000000?'HTTP 413 · Das Archiv überschreitet das Entpacklimit.':'Genau 500 MB sind zulässig. Der Speicherbedarf bleibt zu prüfen.'
+    return next
+  }
+  const s={...state,result:'offen'}
+  if(action==='services') return {...s,services:true,note:'Die übrigen Dienste blieben während der Prüfung verfügbar.'}
+  if(action==='check'){
+    const ok=s.bytes<=500000000 && s.desktop==='bestanden' && s.phone==='bestanden' && s.services
+    return {...s,result:ok?'bestanden':'gesperrt',note:ok?'Alle Nachweise im Modell liegen vor.':'Beide Gerätetests und die Prüfung der übrigen Dienste müssen erfolgreich sein.'}
+  }
+  if(s.bytes>500000000) return {...s,note:'HTTP 413 · Kein Auftrag gestartet.'}
+  if(action==='phone') s.phone='bestanden'
+  else s.desktop=({desktop:'bestanden',timeout:'Zeitlimit überschritten',memory:'Speicherabbruch',rank:'Platz zwei falsch'})[action]
+  s.services=false
+  s.note='Prüfe nach dem letzten Lauf auch die Verfügbarkeit der übrigen Dienste.'
+  return s
+}
+</script>
+<script>
+const labels={reset:'Zurücksetzen',limit:'500 MB entpackt',over:'500 MB + 1 Byte',desktop:'Desktop besteht',phone:'Smartphone besteht',rank:'Desktop · falscher Rang',timeout:'Desktop · über 1 Stunde',memory:'Desktop · Speicherabbruch',services:'Dienste geprüft und verfügbar',check:'Abnahme prüfen'}
+const cases=[
+ ['Jahreswechsel','Beide Geräte liefern je sechs korrekte Filme.',['desktop','phone','services','check']],
+ ['Grenzwert','Das Archiv passt gerade noch. Der erste Desktop-Versuch dauert zu lange.',['limit','timeout','phone','services','check','desktop','services','check']],
+ ['Upload abgewiesen','Ein Byte zu viel verhindert den Start.',['over','desktop','check']],
+ ['Falscher Rang','Der Ton stimmt, doch West fehlt auf Platz zwei.',['rank','phone','services','check']],
+ ['Unvollständig','Der Nachweis vom Smartphone fehlt.',['desktop','services','check']]
+]
+const get=id=>document.getElementById(id)
+let current,selected,index
+function button(parent,label,click){
+  const b=document.createElement('button')
+  b.textContent=label
+  b.onclick=click
+  get(parent).append(b)
+  return b
+}
+function draw(){
+  const s=current
+  get('state').replaceChildren()
+  for(const [key,value] of Object.entries({
+    'Webcontainer':'2 CPU-Kerne · 2 GiB RAM · 1 Stunde pro Auftrag',
+    'ZIP':(s.bytes===374?'316 Byte':'10 MB')+' · Grenze 95 MB',
+    'Entpackt':s.bytes.toLocaleString('de-DE')+' Byte von 500.000.000',
+    'Desktop':s.desktop,'Smartphone':s.phone,'Weitere Dienste':s.services?'verfügbar':'offen','Abnahme':s.result
+  })){
+    const dt=document.createElement('dt'),dd=document.createElement('dd')
+    dt.textContent=key
+    dd.textContent=value
+    get('state').append(dt,dd)
+  }
+  get('note').textContent=s.note
+  Array.from(get('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+  get('steps').replaceChildren()
+  get('description').textContent=selected===null?'Wähle ein Beispiel für einen neuen Durchlauf.':cases[selected][1]
+  if(selected!==null) cases[selected][2].forEach((a,i)=>{
+    button('steps',(i+1)+'. '+labels[a],()=>{current=change(current,a);index++;draw()}).disabled=i!==index
+  })
+}
+for(const [a,label] of Object.entries(labels)) button('actions',label,()=>{selected=null;current=change(current,a);draw()})
+cases.forEach(([title],i)=>button('tabs',title,()=>{selected=i;index=0;current=initial();draw()}))
+get('tabs').firstChild.click()
+</script>
+</html>
+
