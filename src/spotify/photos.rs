@@ -22,9 +22,9 @@ impl Profile {
     fn portrait(&self, spotify: &Spotify) -> Result<(Vec<u8>, &'static str)> {
         let name = caseless::default_case_fold_str(&self.name);
         let ids: Vec<_> = valid_ids(&self.ids).take(3).collect();
-        let key = media::artist_key(&serde_json::to_string(&(name, ids))?);
+        let key = media::artist_key(&serde_json::to_string(&(&name, &ids))?);
         let (bytes, _) = spotify.cached(format!("profile-{key}"), || {
-            let id = self.resolve(spotify)?.context("Missing artist")?;
+            let id = Self::resolve(spotify, &name, &ids)?.context("Missing artist")?;
             Ok((id.into_bytes(), "id"))
         })?;
         let id = std::str::from_utf8(&bytes)?;
@@ -32,9 +32,8 @@ impl Profile {
         spotify.cached_media("artist", id, Duration::ZERO)
     }
 
-    fn resolve(&self, spotify: &Spotify) -> Result<Option<String>> {
-        let name = caseless::default_case_fold_str(&self.name);
-        for id in valid_ids(&self.ids).take(3) {
+    fn resolve(spotify: &Spotify, name: &str, ids: &[&String]) -> Result<Option<String>> {
+        for id in ids {
             if spotify.test_port.is_none() {
                 thread::sleep(Duration::from_millis(350));
             }
