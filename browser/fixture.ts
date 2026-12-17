@@ -54,3 +54,18 @@ export const test = base.extend<{
     expect(errors).toEqual([]);
   },
 });
+
+export async function songLabels(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => {
+    const ctx = CanvasRenderingContext2D.prototype;
+    const draw = ctx.fillText;
+    const labels: string[] = [];
+    Object.assign(window, { labels });
+    ctx.fillText = function (...args) {
+      if (args[0] === 'TOP 10') labels.length = 0;
+      if (this.globalAlpha > 0) labels.push(args[0]);
+      draw.apply(this, args);
+    };
+  });
+  return () => page.evaluate(() => (window as Window & typeof globalThis & { labels: string[] }).labels);
+}

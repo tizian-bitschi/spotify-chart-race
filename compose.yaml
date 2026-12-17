@@ -19,11 +19,11 @@ services:
       - ./web/local:/config:ro
 
   web:
-    image: python:3.12-slim
+    build:
+      context: .
+      dockerfile: web/Dockerfile
     volumes:
       - proxy:/run/charts
-      - ./web:/app:ro
-    command: python /app/server.py
 
 volumes:
   proxy:

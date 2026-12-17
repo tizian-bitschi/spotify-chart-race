@@ -4,7 +4,7 @@ Die Testumgebung verwendet öffentliche Testpasswörter und feste Testschlüssel
 Verwende sie nur lokal mit synthetischen Daten.
 
 ```sh
-docker compose up -d --wait
+docker compose up -d --build --wait
 npm ci
 npx playwright install chromium
 npm run test:web
@@ -24,6 +24,17 @@ Hostverzeichnis nach `/run/charts` im Webcontainer ein. Lege es bei jedem
 Systemstart vor dem Container mit `install -d -o root -g caddy -m 2750 /run/charts`
 an. Das gesetzte Setgid-Bit vererbt die Caddy-Gruppe an den Socket. Verwende
 im Host-Caddy nach der Authentifizierung `reverse_proxy unix//run/charts/web.sock`.
+
+## Songcharts herunterladen
+
+Wähle das ZIP mit dem erweiterten Hörverlauf und klicke auf „Songcharts
+herunterladen“. Die Anwendung verwendet die [Standardwerte der
+Rust-Auswertung](../docs/songs.md). Entpacke das Ergebnis und öffne
+`Songs.html` offline. Die Datei enthält private Hörgewohnheiten.
+
+Der Browser sendet das ZIP direkt als `application/zip` an `POST /charts`.
+Nur die Antwort auf diese Anfrage enthält den Download. Nach der Übertragung
+oder bei einem Fehler löscht die Anwendung das temporäre Arbeitsverzeichnis.
 
 ## Testzugänge verwalten
 
