@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { expect } from '@playwright/test';
+import { expect, wiedergabe } from '../../browser/fixture';
 
 export function expectFilm(path: string, frames: number) {
   const info = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0',
@@ -21,4 +21,15 @@ export function expectLeader(path: string, time: string, crop: string, leader: '
   for (let i = 2; i < samples.length; i += 2)
     if (samples.readInt16LE(i - 2) <= 0 && samples.readInt16LE(i) > 0) crossings++;
   expect(Math.abs(crossings * 10 - hz)).toBeLessThanOrEqual(10);
+}
+
+export const yearChangeHistory = [
+  wiedergabe('2023-12-31', 'West', 'Welle', 60000, 'a'.repeat(22)),
+  wiedergabe('2024-01-01', 'Ost', 'Flut', 120000, 'b'.repeat(22)),
+];
+
+export function expectYearChangeFilm(path: string, name: 'Gesamtfilm' | '2023' | '2024') {
+  expectFilm(path, name === 'Gesamtfilm' ? 26 : 13);
+  expectLeader(path, '0.2', '260:520', name === '2024' ? 'Ost' : 'West');
+  if (name === 'Gesamtfilm') expectLeader(path, '0.65', '260:520', 'Ost');
 }

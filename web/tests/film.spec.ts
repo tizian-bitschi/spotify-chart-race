@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
 import { submit, download, test } from './jobs';
-import { expectFilm, expectLeader } from './leader';
+import { expectYearChangeFilm, yearChangeHistory } from './leader';
 import { login } from './login';
 import { web } from './web';
 
@@ -37,30 +37,18 @@ for (const output of ['Gesamtfilm', 'Jahresfilme']) {
       await page.getByLabel(/Gesamtfilm/).uncheck();
       await page.getByLabel(/Jahresfilme/).check();
     }
-    const job = await submit(page, historyZip([
-      wiedergabe('2023-12-31', 'West', 'Welle', 60000, 'a'.repeat(22)),
-      wiedergabe('2024-01-01', 'Ost', 'Flut', 120000, 'b'.repeat(22)),
-    ]));
+    const job = await submit(page, historyZip(yearChangeHistory));
     const row = page.getByRole('listitem').first();
     await expect(row).toContainText('Medien', { timeout: 15000 });
     await expect(row).toContainText('Rendering', { timeout: 15000 });
     await expect(row).toContainText(/Fertig|fehlgeschlagen/, { timeout: 240_000 });
     const files = await download(page, job);
-    if (output === 'Gesamtfilm') {
-      expect(Object.keys(files)).toEqual(['songs-30/Gesamtfilm.mp4']);
-      const path = join(folder, 'film.mp4');
-      writeFileSync(path, files['songs-30/Gesamtfilm.mp4']);
-      expectFilm(path, 26);
-      expectLeader(path, '0.2', '260:520', 'West');
-      expectLeader(path, '0.65', '260:520', 'Ost');
-      return;
-    }
-    expect(Object.keys(files).sort()).toEqual(['songs-30/2023.mp4', 'songs-30/2024.mp4']);
-    for (const [year, leader] of [['2023', 'West'], ['2024', 'Ost']] as const) {
-      const path = join(folder, year + '.mp4');
-      writeFileSync(path, files['songs-30/' + year + '.mp4']);
-      expectFilm(path, 13);
-      expectLeader(path, '0.2', '260:520', leader);
+    const names = output === 'Gesamtfilm' ? ['Gesamtfilm'] as const : ['2023', '2024'] as const;
+    expect(Object.keys(files).sort()).toEqual(names.map(name => 'songs-30/' + name + '.mp4'));
+    for (const name of names) {
+      const path = join(folder, name + '.mp4');
+      writeFileSync(path, files['songs-30/' + name + '.mp4']);
+      expectYearChangeFilm(path, name);
     }
   });
 }
