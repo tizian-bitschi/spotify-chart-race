@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
+cd "$(dirname "$0")"
+image=$(docker compose config --images authelia)
 cd /etc/spotify-charts
 case "${1:-}" in
   enable|disable) ;;
@@ -11,7 +13,7 @@ if [[ -f users.yml ]] && (! grep -qx '# Managed acceptance account' users.yml ||
     exit 1
 fi
 
-values=$(docker run --rm authelia/authelia:4.39.28 authelia crypto hash generate argon2 --random --random.length 48)
+values=$(docker run --rm "$image" authelia crypto hash generate argon2 --random --random.length 48)
 digest=$(awk '/^Digest:/ {print $NF}' <<< "$values")
 password=$(awk '/^Random Password:/ {print $NF}' <<< "$values")
 [[ $digest == '$argon2id$'* && ${#password} == 48 ]]
