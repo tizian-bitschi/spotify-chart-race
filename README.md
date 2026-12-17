@@ -1,5 +1,7 @@
 # Spotify Chart Race
 
+Für die Webanwendung findest du Anleitungen zum [lokalen Start und Testen](web/README.md) und zum [Betrieb auf dem Server](deploy/README.md).
+
 [Fachlicher Zweck und Funktionen](docs/funktionen.md) · [Glossar](GLOSSARY.md) · [Umstieg und Standardwerte](docs/umstieg.md) · [Windows-Paket](docs/paket.md)
 
 Die Windows-EXE berechnet aus dem erweiterten Spotify-Hörverlauf Tagesstände und erzeugt lokale HTML-Ansichten. Kopiere `chart-race.exe` und das ZIP in einen privaten Ordner. Öffne dort PowerShell.

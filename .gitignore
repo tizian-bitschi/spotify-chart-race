@@ -19,6 +19,8 @@ artists.json
 changes.json
 profiles.json
 offsets.json
+preview-gaps.json
+silent-artists.json
 *.csv
 links.html
 30-Day-Artists.html
@@ -37,6 +39,8 @@ build/
 Fortschritt.txt
 
 # Local covers, portraits, audio and video
+spotify-profile-*.id
+spotify-*.part
 *.jpg
 *.jpeg
 *.png
