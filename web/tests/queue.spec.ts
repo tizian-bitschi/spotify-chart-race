@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
-import { download, submit, upload, advance, test } from './jobs';
+import { download, submitData, upload, advance, test } from './jobs';
 import { web } from './web';
 
 function restart() {
@@ -24,10 +24,10 @@ touch /tmp/hold`);
   let first: string;
   let second: string;
   try {
-    first = await submit(anna, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
+    first = await submitData(anna, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
     await expect(anna.getByText('Hörverlauf wird ausgewertet', { exact: false })).toBeVisible();
     await anna.close();
-    second = await submit(page, historyZip([wiedergabe('2024-01-01', 'Ost', 'Flut')]));
+    second = await submitData(page, historyZip([wiedergabe('2024-01-01', 'Ost', 'Flut')]));
     await expect(page.getByText('Warteschlange · Platz 1', { exact: false })).toBeVisible();
   } finally {
     web('rm -f /tmp/hold /usr/local/sbin/chart-race');
@@ -71,8 +71,8 @@ test('Ben bricht seinen wartenden Auftrag ab und Anna beendet die laufende Verar
   await login(page, 'ben');
   hold();
   try {
-    const running = await submit(anna, zip);
-    const waiting = await submit(page, zip);
+    const running = await submitData(anna, zip);
+    const waiting = await submitData(page, zip);
     await expect(page.getByText(/Warteschlange · Platz 1/)).toBeVisible();
     expect((await upload(page, zip)).status()).toBe(429);
     expect(await anna.evaluate(cancel, waiting)).toBe(404);
@@ -90,7 +90,7 @@ test('Ben bricht seinen wartenden Auftrag ab und Anna beendet die laufende Verar
     release();
     await anna.close();
   }
-  await download(page, await submit(page, zip));
+  await download(page, await submitData(page, zip));
 });
 
 for (const cause of ['Verarbeitungsfehler', 'Neustart']) {
@@ -98,7 +98,7 @@ for (const cause of ['Verarbeitungsfehler', 'Neustart']) {
     await login(page, 'anna');
     hold();
     try {
-      const job = await submit(page, zip);
+      const job = await submitData(page, zip);
       web('timeout 5 sh -c "until test -s /tmp/child; do sleep 0.1; done"');
       if (cause === 'Neustart') {
         restart();
@@ -112,13 +112,13 @@ for (const cause of ['Verarbeitungsfehler', 'Neustart']) {
     } finally {
       release();
     }
-    await download(page, await submit(page, zip));
+    await download(page, await submitData(page, zip));
   });
 }
 
 test('Nach einem Neustart endet die Downloadfrist weiter eine Stunde nach Abschluss', async ({ page }) => {
   await login(page, 'anna');
-  const job = await submit(page, zip);
+  const job = await submitData(page, zip);
   await download(page, job);
   web(`test ! -e ${job}/work`);
   advance(3592);
@@ -139,7 +139,7 @@ test('Nach einem Neustart endet die Downloadfrist weiter eine Stunde nach Abschl
 
 test('Nur Anna hat mit bestätigter Identität Zugriff auf ihren Auftrag', async ({ browser, page }) => {
   await login(page, 'anna');
-  const job = await submit(page, zip);
+  const job = await submitData(page, zip);
   await download(page, job);
   const other = await browser.newPage();
   try {
@@ -189,9 +189,9 @@ test('Von zwei gleichzeitigen Starts nimmt die Anwendung nur einen an', async ({
 
 test('Annas sechster Auftrag ist erst eine Stunde nach der ersten Annahme möglich', async ({ browser, page }) => {
   await login(page, 'anna');
-  await download(page, await submit(page, zip));
+  await download(page, await submitData(page, zip));
   advance(1200);
-  for (let i = 0; i < 4; i++) await download(page, await submit(page, zip));
+  for (let i = 0; i < 4; i++) await download(page, await submitData(page, zip));
   restart();
   await expect.poll(() => page.evaluate(async () => (await fetch('/jobs')).status)).toBe(200);
   expect((await upload(page, zip)).status()).toBe(429);
@@ -200,9 +200,9 @@ test('Annas sechster Auftrag ist erst eine Stunde nach der ersten Annahme mögli
   await expect(page.locator('li')).toHaveCount(5);
   const ben = await browser.newPage();
   await login(ben, 'ben');
-  await download(ben, await submit(ben, zip));
+  await download(ben, await submitData(ben, zip));
   await ben.close();
   advance(2500);
-  await download(page, await submit(page, zip));
+  await download(page, await submitData(page, zip));
   expect((await upload(page, zip)).status()).toBe(429);
 });

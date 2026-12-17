@@ -55,8 +55,13 @@
       <label><input type="checkbox" name="view" value="artists-bars"> Gesamtwertung der Artists · Balken</label>
       <label><input type="checkbox" name="view" value="artists-lines"> Gesamtwertung der Artists · Linien</label>
     </fieldset>
-    <p>Das ZIP enthält je Ansicht eine HTML-Datei zum Offline-Öffnen und eine CSV-Tabelle.</p>
-    <label><input type="checkbox" name="output" value="film"> MP4-Gesamtfilm je Ansicht</label>
+    <fieldset id="outputs">
+      <legend>Ausgaben je Ansicht</legend>
+      <label><input type="checkbox" name="output" value="film" checked> MP4-Gesamtfilm</label>
+      <label><input type="checkbox" name="output" value="years"> MP4-Jahresfilme</label>
+      <label><input type="checkbox" name="output" value="html"> Interaktive HTML-Ansicht (offline)</label>
+      <label><input type="checkbox" name="output" value="csv"> CSV-Tabelle</label>
+    </fieldset>
     <button>Auswertung starten</button>
     <p role="status"></p>
   </form>
@@ -92,6 +97,14 @@
   const button = form.querySelector('button');
   const message = form.querySelector('[role=status]');
   const views = form.querySelector('fieldset');
+  const outputs = form.querySelector('#outputs');
+  function validateSelection() {
+    const error = !views.querySelector('[name=view]:checked') ? 'Wähle mindestens eine Ansicht.'
+      : !outputs.querySelector(':checked') ? 'Wähle mindestens eine Ausgabe.' : '';
+    message.textContent = error;
+    button.disabled = Boolean(error);
+  }
+  outputs.onchange = validateSelection;
   for (const choice of form.querySelectorAll('[name=view]')) {
     const details = document.querySelector('#settings').content.firstElementChild.cloneNode(true);
     const ranking = details.querySelector('select');
@@ -110,8 +123,7 @@
     choice.onchange = () => {
       if (choice.checked) choice.closest('label').after(details);
       else details.remove();
-      button.disabled = !views.querySelector(':checked');
-      message.textContent = button.disabled ? 'Wähle mindestens eine Ansicht.' : '';
+      validateSelection();
     };
     choice.onchange();
   }
@@ -122,7 +134,7 @@
   form.onsubmit = async event => {
     event.preventDefault();
     const params = new URLSearchParams(new FormData(form));
-    button.disabled = views.disabled = file.disabled = true;
+    button.disabled = views.disabled = outputs.disabled = file.disabled = true;
     message.textContent = 'ZIP wird hochgeladen …';
     try {
       const response = await fetch('/charts?' + params, {
@@ -138,7 +150,7 @@
     } catch {
       message.textContent = 'Upload fehlgeschlagen. Prüfe unten, ob der Auftrag angekommen ist.';
     } finally {
-      button.disabled = views.disabled = file.disabled = false;
+      button.disabled = views.disabled = outputs.disabled = file.disabled = false;
     }
   };
 

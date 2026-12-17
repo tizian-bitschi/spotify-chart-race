@@ -33,9 +33,16 @@ export async function submit(page: Page, buffer: Buffer) {
   return accepted.headers().location;
 }
 
-export async function download(page: Page, job: string) {
+export async function submitData(page: Page, buffer: Buffer) {
+  await page.getByLabel(/Gesamtfilm/).uncheck();
+  await page.getByLabel(/HTML/).check();
+  await page.getByLabel(/CSV/).check();
+  return submit(page, buffer);
+}
+
+export async function download(page: Page, job: string, timeout = 5000) {
   const link = page.locator(`a[href="${job}/download"]`);
-  await expect(link).toBeVisible();
+  await expect(link).toBeVisible({ timeout });
   const result = page.waitForEvent('download');
   await link.click();
   return unzipSync(readFileSync(await (await result).path()));

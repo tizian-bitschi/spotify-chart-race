@@ -51,8 +51,13 @@ Die Zeitwertung zählt Wiedergaben über 30 Sekunden. Bei Songs kannst du
 die Minuten pro Wiedergabe begrenzen oder zur Anzahlwertung wechseln.
 Diese zählt ab 30 Sekunden und schließt übersprungene Songs aus.
 
-Mit „MP4-Gesamtfilm je Ansicht“ erhältst du zusätzlich
-`Gesamtfilm.mp4` je gewählter Ansicht. Die Anwendung lädt Cover, Artist-Porträts
+Wähle mindestens eine Ausgabe. Die Auswahl gilt für alle Ansichten.
+Nur der MP4-Gesamtfilm (`Gesamtfilm.mp4`) ist vorausgewählt. Du kannst ihn
+abwählen oder mit Jahresfilmen (z. B. `2023.mp4`, `2024.mp4`), der interaktiven
+Offline-HTML-Ansicht und einer CSV-Tabelle kombinieren. Die Tabelle enthält
+die Spitzenreiter der Songs oder den Endstand der Artists.
+
+Ohne MP4 entfällt das Rendering. Für Filme lädt die Anwendung Cover, Artist-Porträts
 und Hörproben über Spotify und zeigt den aktuellen Schritt unter „Meine Aufträge“.
 Bei der Gesamtwertung siehst du das Porträt des Spitzenreiters neben dem
 Musikeinsatz. Seine Hördauer zählt über den Jahreswechsel weiter.
@@ -60,9 +65,8 @@ Musikeinsatz. Seine Hördauer zählt über den Jahreswechsel weiter.
 Klicke auf „Auswertung starten“. Sobald „Auftrag angenommen“ erscheint,
 kannst du den Browser schließen. Melde dich später wieder an und öffne
 unter „Meine Aufträge“ den Link „ZIP herunterladen“. Entpacke das ZIP.
-Jeder Ordner enthält die offline nutzbare HTML-Ansicht und eine CSV-Tabelle
-mit den Spitzenreitern (Songs) oder dem Endstand (Artists). Die Dateien
-enthalten private Hörgewohnheiten.
+Pro Ansicht findest du einen Ordner mit den gewählten Ausgaben.
+Die Dateien enthalten private Hörgewohnheiten.
 
 Pro Konto darf höchstens ein Auftrag warten oder laufen. Innerhalb von
 60 Minuten nimmt die Anwendung pro Konto bis zu fünf Aufträge an. Auch abgebrochene und fehlgeschlagene Aufträge zählen ab der

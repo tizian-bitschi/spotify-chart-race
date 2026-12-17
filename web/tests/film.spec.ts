@@ -1,9 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
 import { submit, download, test } from './jobs';
-import { expectLeader } from './leader';
+import { expectFilm, expectLeader } from './leader';
 import { login } from './login';
 import { web } from './web';
 
@@ -13,7 +12,6 @@ test('Abbruch beim Rendering entfernt Film, Arbeitsdateien und Renderprozesse', 
   await login(page, 'anna');
   const resources = () => web('cat /proc/[0-9]*/comm; find /tmp /root /dev/shm').trim().split('\n').sort();
   const before = resources();
-  await page.getByLabel(/MP4/).check();
   const job = await submit(page, historyZip([
     wiedergabe('2024-01-01', 'West', 'Welle', 60000, 'a'.repeat(22)),
     wiedergabe('2024-01-31', 'Ost', 'Flut', 120000, 'b'.repeat(22)),
@@ -29,29 +27,40 @@ test('Abbruch beim Rendering entfernt Film, Arbeitsdateien und Renderprozesse', 
   expect(resources()).toEqual(before);
 });
 
-test('Songfilm wechselt Cover und Hörprobe zum Jahreswechsel', async ({ page, folder }) => {
-  test.setTimeout(300_000);
-  // Never send synthetic requests to Spotify.
-  web('test -f /app/media.py');
-  await login(page, 'anna');
-  await page.getByLabel(/MP4/).check({ timeout: 5000 });
-  const job = await submit(page, historyZip([
-    wiedergabe('2023-12-31', 'West', 'Welle', 60000, 'a'.repeat(22)),
-    wiedergabe('2024-01-01', 'Ost', 'Flut', 120000, 'b'.repeat(22)),
-  ]));
-  const row = page.getByRole('listitem').first();
-  await expect(row).toContainText('Medien', { timeout: 15000 });
-  await expect(row).toContainText('Rendering', { timeout: 15000 });
-  await expect(row).toContainText(/Fertig|fehlgeschlagen/, { timeout: 240_000 });
-  const files = await download(page, job);
-  const path = join(folder, 'film.mp4');
-  writeFileSync(path, files['songs-30/Gesamtfilm.mp4']);
-  // 13 frames per year. Rounded container durations must not change the frame rate.
-  const info = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0',
-    '-show_entries', 'stream=width,height,avg_frame_rate,nb_frames', '-of', 'json', path]);
-  expect(JSON.parse(info.toString()).streams[0]).toMatchObject({
-    width: 1080, height: 1920, avg_frame_rate: '30/1', nb_frames: '26',
+for (const output of ['Gesamtfilm', 'Jahresfilme']) {
+  test(output + ' · Songfilm wechselt Cover und Hörprobe zum Jahreswechsel', async ({ page, folder }) => {
+    test.setTimeout(300_000);
+    // Never send synthetic requests to Spotify.
+    web('test -f /app/media.py');
+    await login(page, 'anna');
+    if (output === 'Jahresfilme') {
+      await page.getByLabel(/Gesamtfilm/).uncheck();
+      await page.getByLabel(/Jahresfilme/).check();
+    }
+    const job = await submit(page, historyZip([
+      wiedergabe('2023-12-31', 'West', 'Welle', 60000, 'a'.repeat(22)),
+      wiedergabe('2024-01-01', 'Ost', 'Flut', 120000, 'b'.repeat(22)),
+    ]));
+    const row = page.getByRole('listitem').first();
+    await expect(row).toContainText('Medien', { timeout: 15000 });
+    await expect(row).toContainText('Rendering', { timeout: 15000 });
+    await expect(row).toContainText(/Fertig|fehlgeschlagen/, { timeout: 240_000 });
+    const files = await download(page, job);
+    if (output === 'Gesamtfilm') {
+      expect(Object.keys(files)).toEqual(['songs-30/Gesamtfilm.mp4']);
+      const path = join(folder, 'film.mp4');
+      writeFileSync(path, files['songs-30/Gesamtfilm.mp4']);
+      expectFilm(path, 26);
+      expectLeader(path, '0.2', '260:520', 'West');
+      expectLeader(path, '0.65', '260:520', 'Ost');
+      return;
+    }
+    expect(Object.keys(files).sort()).toEqual(['songs-30/2023.mp4', 'songs-30/2024.mp4']);
+    for (const [year, leader] of [['2023', 'West'], ['2024', 'Ost']] as const) {
+      const path = join(folder, year + '.mp4');
+      writeFileSync(path, files['songs-30/' + year + '.mp4']);
+      expectFilm(path, 13);
+      expectLeader(path, '0.2', '260:520', leader);
+    }
   });
-  expectLeader(path, '0.2', '260:520', 'West');
-  expectLeader(path, '0.65', '260:520', 'Ost');
-});
+}

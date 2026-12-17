@@ -1,5 +1,9 @@
+import json
+import os
 import subprocess
 from dataclasses import dataclass
+from datetime import date, timedelta
+from math import ceil
 from pathlib import Path
 from urllib.parse import parse_qs
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
@@ -30,11 +34,11 @@ SONG_NAMES = {name for name, variant in VARIANTS.items() if variant.command == "
 @dataclass(frozen=True)
 class View:
     name: str
-    film: bool
+    outputs: frozenset[str]
     options: tuple[str, ...] = ()
 
 
-def parse_view(name, params, film):
+def parse_view(name, params, outputs):
     def setting(key, default=""):
         values = params.pop(f"{name}.{key}", [default])
         if len(values) != 1 or "\0" in values[0]:
@@ -59,7 +63,7 @@ def parse_view(name, params, film):
             if ranking != "minutes" or not cap.isdecimal() or len(cap) > 10 or not 1 <= int(cap) <= 4294967295:
                 raise ValueError("Nur die Zeitwertung erlaubt eine positive ganze Minutengrenze.")
             options.append("--cap-minutes=" + str(int(cap)))
-    return View(name, film, tuple(options))
+    return View(name, outputs, tuple(options))
 
 
 def parse_views(query):
@@ -70,9 +74,12 @@ def parse_views(query):
     if len(names) != len(set(names)) or not set(names) <= VARIANTS.keys():
         raise ValueError("Ungültige Auswahl.")
     outputs = params.pop("output", [])
-    if outputs and outputs != ["film"]:
+    if not outputs:
+        raise ValueError("Wähle mindestens eine Ausgabe.")
+    selected = frozenset(outputs)
+    if len(selected) != len(outputs) or not selected <= {"film", "years", "html", "csv"}:
         raise ValueError("Ungültige Ausgabe.")
-    views = [parse_view(name, params, bool(outputs)) for name in names]
+    views = [parse_view(name, params, selected) for name in names]
     if params:
         raise ValueError("Diese Ansicht unterstützt die gewählten Einstellungen nicht.")
     return views
@@ -95,6 +102,28 @@ def run(*args):
     subprocess.run(["chart-race", *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def split_overall_film(folder, films):
+    data = json.loads((folder / "artists.json").read_text(encoding="utf-8"))
+    start = date.fromisoformat(data["date"])
+    last = start + timedelta(days=len(data["days"]) - 1)
+    full = folder / "full.mp4"
+    films.mkdir()
+    if start.year == last.year:
+        os.link(full, films / f"{start.year}.mp4")
+        return
+
+    first_frame = 0
+    for year in range(start.year, last.year + 1):
+        # Match chart-race export: assign frames by start time. Keep the final hold.
+        args = ["ffmpeg", "-v", "error", "-ss", str(first_frame / 30), "-i", full]
+        if year < last.year:
+            days = (date(year + 1, 1, 1) - start).days
+            next_frame = ceil(days * data["step"] * 30 - 1e-8)
+            args.extend(["-t", str((next_frame - first_frame) / 30)])
+            first_frame = next_frame
+        subprocess.run([*args, "-c:v", "libx264", "-c:a", "aac", films / f"{year}.mp4"], check=True)
+
+
 def build_film(folder, view, command):
     charts = folder / "charts.json"
     media = folder / "media"
@@ -114,6 +143,8 @@ def build_film(folder, view, command):
     if view.name in ("artists-bars", "artists-lines"):
         (folder / "film").rename(folder / "full")
         run("render", folder, "--allow-missing")
+        if "years" in view.outputs:
+            split_overall_film(folder, films)
         return folder / "full.mp4"
     run("export", charts, "--media", media, "--allow-missing", "--out", films)
     film, = films.glob("Chart-Race-*.mp4")
@@ -127,12 +158,18 @@ def build_charts(source, output, views):
             folder = source.parent / view.name
             write_phase(source.parent, "Hörverlauf wird ausgewertet …")
             command = (variant.command, source, *variant.flags, *view.options, "--out", folder)
-            if view.film:
-                archive.write(build_film(folder, view, command), f"{view.name}/Gesamtfilm.mp4", compress_type=ZIP_STORED)
+            if view.outputs & {"film", "years"}:
+                full = build_film(folder, view, command)
+                if "film" in view.outputs:
+                    archive.write(full, f"{view.name}/Gesamtfilm.mp4", compress_type=ZIP_STORED)
+                if "years" in view.outputs:
+                    for movie in sorted((folder / "films").glob("????.mp4")):
+                        archive.write(movie, f"{view.name}/{movie.name}", compress_type=ZIP_STORED)
             else:
                 run(*command)
-            for filename in (variant.html, variant.csv):
-                archive.write(folder / filename, f"{view.name}/{filename}")
+            for option, filename in (("html", variant.html), ("csv", variant.csv)):
+                if option in view.outputs:
+                    archive.write(folder / filename, f"{view.name}/{filename}")
 
 
 if __name__ == "__main__":
