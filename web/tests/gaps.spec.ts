@@ -27,7 +27,7 @@ test('Songfilm zeigt Ersatzcover und meldet fehlende sowie zu kurze Hörproben',
   test.setTimeout(300_000);
   await login(page, 'anna');
   const job = await submit(page, historyZip([
-    wiedergabe('2024-01-01', 'Nord', 'Schnee <b>', 60000, 'n'.repeat(22)),
+    wiedergabe('2024-01-01', '+44', "'=Schnee <b>", 60000, 'n'.repeat(22)),
     wiedergabe('2024-01-03', 'West', 'Welle', 120000, 'a'.repeat(22)),
     wiedergabe('2024-01-05', 'Ost', 'Flut', 180000, 'g'.repeat(22)),
     wiedergabe('2024-01-07', 'Ost', 'Flut', 180000, 'g'.repeat(22)),
@@ -39,8 +39,8 @@ test('Songfilm zeigt Ersatzcover und meldet fehlende sowie zu kurze Hörproben',
     await page.reload();
     await expect(row).toContainText('Fertig', { timeout: 1500 });
   }).toPass({ timeout: 15000 });
-  await expect(row).toContainText('Cover fehlt · Nord – Schnee <b>');
-  await expect(row).toContainText('Hörprobe fehlt · Nord – Schnee <b>');
+  await expect(row).toContainText("Cover fehlt · +44 – '=Schnee <b>");
+  await expect(row).toContainText("Hörprobe fehlt · +44 – '=Schnee <b>");
   await expect(row).toContainText('Hörprobe zu kurz · Ost – Flut');
   await expect(row).not.toContainText('West');
   const path = join(folder, 'film.mp4');

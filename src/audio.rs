@@ -148,7 +148,7 @@ impl Mix<'_> {
         let frame = |seconds: f64| (seconds * RATE as f64).round_ties_even() as usize;
         let at = |i: usize| frame(i as f64 * self.step);
         let half = frame(self.half_seconds.unwrap_or((self.step * 0.41).min(0.27)));
-        let mut missing = std::collections::BTreeSet::new();
+        let mut missing = std::collections::BTreeMap::new();
         let mut clips = 0;
         let mut writer = None;
         let mut pending = Clip::default();
@@ -194,7 +194,13 @@ impl Mix<'_> {
                 "ready"
             };
             if matches!(status, "short" | "missing") {
-                missing.insert(key);
+                let track = song.context("Missing song metadata for audio cue")?;
+                missing.insert(
+                    key,
+                    serde_json::json!({
+                        "status": status, "artist": track.artist, "title": track.title
+                    }),
+                );
             }
             if !body.is_empty() {
                 clips += 1;
@@ -242,6 +248,8 @@ impl Mix<'_> {
             i = j;
         }
         csv.finish()?;
+        // CSV cells carry spreadsheet protection that is ambiguous for literal apostrophes.
+        crate::output::write_json(folder.join("preview-gaps.json"), &missing)?;
         if let Some(mut wav) = writer {
             fade(&mut pending.body, false);
             pending.write(&mut wav)?;
