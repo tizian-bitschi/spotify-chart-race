@@ -5,16 +5,13 @@ import { expect, historyZip, test, wiedergabe } from '../../browser/fixture';
 import { submit, download } from './jobs';
 import { expectLeader } from './leader';
 import { login } from './login';
-
-function inspect(script: string) {
-  return execFileSync('docker', ['compose', 'exec', '-T', 'web', 'sh', '-ec', script], { encoding: 'utf8' });
-}
+import { web } from './web';
 
 test('Abbruch beim Rendering entfernt Film, Arbeitsdateien und Renderprozesse', async ({ page }) => {
   test.setTimeout(90_000);
-  inspect('test -f /app/media.py');
+  web('test -f /app/media.py');
   await login(page, 'anna');
-  const resources = () => inspect('cat /proc/[0-9]*/comm; find /tmp /root /dev/shm').trim().split('\n').sort();
+  const resources = () => web('cat /proc/[0-9]*/comm; find /tmp /root /dev/shm').trim().split('\n').sort();
   const before = resources();
   await page.getByLabel(/MP4/).check();
   const job = await submit(page, historyZip([
@@ -23,19 +20,19 @@ test('Abbruch beim Rendering entfernt Film, Arbeitsdateien und Renderprozesse', 
   ]));
   const row = page.getByRole('listitem').first();
   await expect(row).toContainText('Rendering', { timeout: 15000 });
-  await expect.poll(() => inspect(
+  await expect.poll(() => web(
     'grep -al -- "--type=[r]enderer" /proc/[0-9]*/cmdline 2>/dev/null || true'
   ), { timeout: 45000 }).not.toBe('');
   await row.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(row).toContainText('Abgebrochen');
-  expect(inspect(`ls -A ${job}`)).toBe('job.json\n');
+  expect(web(`ls -A ${job}`)).toBe('job.json\n');
   expect(resources()).toEqual(before);
 });
 
 test('Songfilm wechselt Cover und Hörprobe zum Jahreswechsel', async ({ page, folder }) => {
   test.setTimeout(300_000);
   // Never send synthetic requests to Spotify.
-  execFileSync('docker', ['compose', 'exec', '-T', 'web', 'test', '-f', '/app/media.py']);
+  web('test -f /app/media.py');
   await login(page, 'anna');
   await page.getByLabel(/MP4/).check({ timeout: 5000 });
   const job = await submit(page, historyZip([

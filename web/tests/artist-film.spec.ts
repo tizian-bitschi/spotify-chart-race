@@ -1,14 +1,14 @@
-import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip, test, wiedergabe } from '../../browser/fixture';
 import { submit, download } from './jobs';
 import { expectLeader } from './leader';
 import { login } from './login';
+import { web } from './web';
 
 test('Artist-Filme behalten die Dezemberwertung bis zum Führungswechsel im Januar', async ({ page, folder }) => {
   test.setTimeout(480_000);
-  execFileSync('docker', ['compose', 'exec', '-T', 'web', 'test', '-f', '/app/media.py']);
+  web('test -f /app/media.py');
   await login(page, 'anna');
   page.setDefaultTimeout(15000);
   await page.locator('[value=songs-30]').uncheck();

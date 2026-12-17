@@ -2,10 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, historyZip, test, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
 import { download, submit } from './jobs';
-
-function web(script: string) {
-  execFileSync('docker', ['compose', 'exec', '-T', 'web', 'sh', '-ec', script]);
-}
+import { web } from './web';
 
 test('Ben rückt nach und Anna lädt nach erneuter Anmeldung ihr Ergebnis herunter', async ({ browser, page }) => {
   const anna = await browser.newPage();

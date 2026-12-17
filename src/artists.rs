@@ -97,6 +97,36 @@ impl Command {
     }
 }
 
+#[derive(serde::Serialize)]
+struct Profile<'a> {
+    name: &'a str,
+    ids: Vec<&'a String>,
+    #[serde(skip)]
+    file: Option<String>,
+}
+
+fn portrait_manifest<'a>(
+    out: &Path,
+    portraits: &Path,
+    prepare: bool,
+    profiles: &BTreeMap<&str, indexmap::IndexSet<&'a String>>,
+    visible: BTreeMap<&'a str, String>,
+) -> Result<BTreeMap<String, Profile<'a>>> {
+    let mut manifest = BTreeMap::new();
+    for (name, key) in visible {
+        let ids: Vec<_> = profiles[name].iter().copied().collect();
+        let file = if prepare {
+            None
+        } else {
+            crate::media::find(portraits, &key, ids.iter().copied(), crate::media::IMAGE)
+        };
+        manifest.insert(key, Profile { name, ids, file });
+    }
+    fs::create_dir_all(out)?;
+    write_json(out.join("profiles.json"), &manifest)?;
+    Ok(manifest)
+}
+
 struct Recordings<'a> {
     history: &'a History,
     media: &'a Path,
@@ -225,31 +255,29 @@ fn cumulative(
                 .collect::<Vec<_>>()
         })
         .collect();
-    let profiles = crate::media::artist_profiles(history);
-    let mut manifest = BTreeMap::new();
+    let leaders = rows.iter().map(|day| day[0].0).collect::<BTreeSet<_>>();
+    let visible = leaders
+        .into_iter()
+        .map(|name| (name, crate::media::artist_key(name)))
+        .collect();
+    let manifest = portrait_manifest(
+        out,
+        portraits,
+        prepare,
+        &crate::media::artist_profiles(history),
+        visible,
+    )?;
+    if prepare {
+        return Ok(());
+    }
     let mut pictures = BTreeMap::new();
-    for name in rows.iter().map(|day| day[0].0).collect::<BTreeSet<_>>() {
-        let key = crate::media::artist_key(name);
-        let profile_ids: Vec<_> = profiles[name].iter().copied().collect();
-        if !prepare
-            && let Some(file) = crate::media::find(
-                portraits,
-                &key,
-                profile_ids.iter().copied(),
-                crate::media::IMAGE,
-            )
-        {
+    for profile in manifest.into_values() {
+        if let Some(file) = profile.file {
             let assets = out.join("film/assets");
             fs::create_dir_all(&assets)?;
             fs::copy(portraits.join(&file), assets.join(&file))?;
-            pictures.insert(ids[name], format!("assets/{file}"));
+            pictures.insert(ids[profile.name], format!("assets/{file}"));
         }
-        manifest.insert(key, json!({"name":name,"ids":profile_ids}));
-    }
-    fs::create_dir_all(out)?;
-    write_json(out.join("profiles.json"), &manifest)?;
-    if prepare {
-        return Ok(());
     }
     let clips = cumulative_music(recordings, step, &rows, &totals)?;
     let mix = Mix {
@@ -537,20 +565,17 @@ fn rolling(
         }
         weeks.push(json!({"date":date,"year":date.year(),"rows":rows}));
     }
-    let mut manifest = BTreeMap::new();
+    let manifest = portrait_manifest(out, portraits, prepare, &profiles, visible)?;
+    if prepare {
+        return Ok(());
+    }
     let mut tracks = BTreeMap::new();
     let mut photos = BTreeMap::new();
     let assets = out.join("film/assets");
-    if !prepare {
-        fs::create_dir_all(&assets)?;
-    }
-    for (name, key) in visible {
-        let ids: Vec<_> = profiles[name].iter().copied().collect();
+    fs::create_dir_all(&assets)?;
+    for (key, Profile { name, ids, file }) in manifest {
         let mut extension = String::new();
-        if !prepare
-            && let Some(file) =
-                crate::media::find(portraits, &key, ids.iter().copied(), crate::media::IMAGE)
-        {
+        if let Some(file) = file {
             use base64::{Engine, engine::general_purpose::STANDARD};
             let path = portraits.join(file);
             let bytes =
@@ -567,16 +592,10 @@ fn rolling(
                 format!("data:image/{mime};base64,{}", STANDARD.encode(bytes)),
             );
         }
-        manifest.insert(key.clone(), json!({"name":name,"ids":ids}));
         tracks.insert(
             key,
             json!({"title":name,"artist":name,"isArtist":true,"ids":ids,"film_portrait_ext":extension}),
         );
-    }
-    fs::create_dir_all(out)?;
-    write_json(out.join("profiles.json"), &manifest)?;
-    if prepare {
-        return Ok(());
     }
     let audio = Mix {
         history,

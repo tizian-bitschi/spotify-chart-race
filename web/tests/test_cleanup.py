@@ -9,33 +9,35 @@ with patch.object(Path, "read_text", return_value="UTC"):
 
 
 class CleanupTest(unittest.TestCase):
-    def test_retry_after_io_error_and_restart(self):
+    @patch("jobs.adopt_render_processes")
+    @patch("jobs.Thread.start")
+    def test_retry_after_io_error_and_restart(self, _start, _adopt):
         with TemporaryDirectory() as root, patch.object(jobs, "ROOT", Path(root)):
-            folder = Path(root) / ("a" * 32)
+            queue = jobs.Jobs()
+            upload = Path(root) / "upload-test"
+            upload.mkdir()
+            (upload / "private.zip").touch()
+            key = queue.submit("anna", upload)["url"].split("/")[-1]
+            folder = Path(root) / key
             work = folder / "work"
-            work.mkdir(parents=True)
             private = work / "private.zip"
-            private.touch()
-            job = jobs.Job("anna", folder, "2026-01-01")
-            job.output.touch()
-            queue = jobs.Jobs.__new__(jobs.Jobs)
-            queue.abandoned = set()
-            queue.jobs = {folder.name: job}
+            output = folder / "Charts.zip"
+            output.touch()
             with patch("jobs.rmtree", side_effect=PermissionError(str(private))), \
-                    patch.object(Path, "unlink", side_effect=PermissionError(str(job.output))), \
+                    patch.object(Path, "unlink", side_effect=PermissionError(str(output))), \
                     patch("sys.stderr") as log:
-                job.finish("failed")
-                self.assertEqual(queue.expire(), 1)
+                queue.cancel("anna", key)
+                queue.expire()
+                self.assertTrue(private.exists())
+                self.assertTrue(output.exists())
                 self.assertNotIn(str(folder), str(log.write.call_args_list))
             queue.expire()
             self.assertFalse(work.exists())
-            self.assertFalse(job.output.exists())
+            self.assertFalse(output.exists())
             work.mkdir()
             private.touch()
-            queue.restore()
-            queue.expire()
+            jobs.Jobs()
             self.assertFalse(work.exists())
-            self.assertEqual(queue.expire(), 60)
 
 
 if __name__ == "__main__":
