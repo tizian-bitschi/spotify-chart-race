@@ -132,42 +132,39 @@ def build_film(folder, view, command):
     media = folder / "media"
     films = folder / "films"
     if view.name in SONG_NAMES:
+        project = films / "build/master"
         run(*command)
         write_phase(folder.parent, "Medien werden geladen …")
         run("spotify-import", charts, "--weeks", "0", "--media", media)
     else:
+        project = folder / "film"
         run(*command, "--prepare")
         write_phase(folder.parent, "Medien werden geladen …")
         run("artist-photos", folder / "profiles.json", "--out", folder / "portraits")
         run(*command, "--media", media, "--import-previews")
-        if not (folder / "film/assets/mix.wav").is_file():
+        if not (project / "assets/mix.wav").is_file():
             raise MissingSoundtrack
     write_phase(folder.parent, "Rendering läuft …")
     if view.name in ("artists-bars", "artists-lines"):
-        (folder / "film").rename(folder / "full")
+        project = project.rename(folder / "full")
         run("render", folder, "--allow-missing")
         if "years" in view.outputs:
             split_overall_film(folder, films)
-        return folder / "full.mp4"
+        return folder / "full.mp4", project
     try:
         run("export", charts, "--media", media, "--allow-missing", "--out", films)
     except subprocess.CalledProcessError:
         if (view.name in SONG_NAMES and (films / "Musikeinsaetze.csv").is_file()
-                and not (films / "build/master/assets/mix.wav").is_file()):
+                and not (project / "assets/mix.wav").is_file()):
             raise MissingSoundtrack
         raise
     film, = films.glob("Chart-Race-*.mp4")
-    return film
+    return film, project
 
 
-def media_gaps(folder, view):
-    songs = view.name in SONG_NAMES
-    overall = view.name in ("artists-bars", "artists-lines")
-    project = folder / ("full" if overall else "film")
-    if songs:
-        project = folder / "films/build/master"
+def media_gaps(folder, view, project):
     images = {file.stem for file in (project / "assets").iterdir()}
-    if songs:
+    if view.name in SONG_NAMES:
         data = json.loads((folder / "charts.json").read_text(encoding="utf-8-sig"))
         visible = {row["k"] for day in data["weeks"] for row in day["rows"]}
         for key in visible - images:
@@ -202,8 +199,8 @@ def build_charts(source, output, views):
             write_phase(source.parent, "Hörverlauf wird ausgewertet …")
             command = (variant.command, source, *variant.flags, *view.options, "--out", folder)
             if view.outputs & {"film", "years"}:
-                full = build_film(folder, view, command)
-                if gaps := sorted(set(media_gaps(folder, view))):
+                full, project = build_film(folder, view, command)
+                if gaps := sorted(set(media_gaps(folder, view, project))):
                     warnings[view.name] = gaps
                 if "film" in view.outputs:
                     archive.write(full, f"{view.name}/Gesamtfilm.mp4", compress_type=ZIP_STORED)
