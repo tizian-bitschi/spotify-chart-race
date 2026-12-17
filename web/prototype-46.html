@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abbruch und Wiederanlauf · Prototyp #46</title>
+<style>
+body{font:17px/1.5 system-ui;color:#162e33;max-width:780px;margin:5vh auto;padding:0 5%}
+h1,h2{line-height:1.2;margin-bottom:.3em}h2{font-size:1.2em;margin-top:1.6em}
+section{padding:1em;background:#e8f6f2;border-left:4px solid #006955;white-space:pre-line}
+button{font:inherit;background:white;color:#006955;padding:.4em .8em;border:1px solid;border-radius:6px;margin:.2em;cursor:pointer}
+button:enabled:hover,[aria-pressed=true]{background:#006955;color:white}button:disabled{opacity:.5;cursor:default}
+strong{color:#006955}
+</style>
+<main><strong>Prototyp #46 · Simulation</strong><h1>Abbruch und Wiederanlauf</h1>
+<p>Was passiert mit Annas laufendem und Bens wartendem Auftrag bei Abbruch, Fehler oder Neustart?</p><section id="state" aria-live="polite"></section>
+<h2>Frei ausprobieren</h2><div id="actions"></div>
+<h2>Schritt für Schritt</h2><div id="tabs"></div><p id="hint"></p><div id="steps"></div></main>
+<script>
+function initial(){return {jobs:[['Anna','läuft'],['Ben','wartet']],note:'Anna belegt den Renderplatz.'}}
+function change(state,a){
+ const jobs=structuredClone(state.jobs);
+ const running=jobs.find(j=>j[1]==='läuft');
+ const anna=jobs.find(j=>j[0]==='Anna' && ['läuft','wartet'].includes(j[1]));
+ let target=a===0?anna:a===1?jobs.find(j=>j[0]==='Ben' && ['läuft','wartet'].includes(j[1])):running;
+ if(a===6)return {jobs,note:'Zugriff verweigert.'};
+ if(a===5){
+   if(anna)return {jobs,note:'Anna hat bereits einen aktiven Auftrag.'};
+   jobs.push(['Anna',running?'wartet':'läuft']);
+   return {jobs,note:'Neuer Upload angenommen.'};
+ }
+ if(!target)return {jobs,note:'Kein passender aktiver Auftrag.'};
+ const processing=target===running;
+ target[1]=a===4?'fertig':a<2?'abgebrochen':'fehlgeschlagen';
+ if(processing){const next=jobs.find(j=>j[1]==='wartet'); if(next)next[1]='läuft'}
+ return {jobs,note:target[0]+' · '+(processing?'Prozesse beendet, Arbeitsdateien gelöscht.':'Warteplatz frei, Eingabe gelöscht.')};
+}
+function describe(s){return s.jobs.map(([who,status],i)=>(i+1)+' · '+who+' · '+status+' · '+(status==='läuft'?'Arbeitsdaten und Kindprozesse aktiv':status==='wartet'?'Eingabe gespeichert':status==='fertig'?'Ergebnis bereit':'keine Dateien zur Verarbeitung')).join('\n')+'\n\n'+s.note}
+</script>
+<script>
+const labels=["Anna bricht ab","Ben bricht ab","Fehler auslösen","Dienst neu starten","Verarbeitung abschließen","Anna lädt erneut hoch","Ben versucht Annas Auftrag abzubrechen"];
+const cases=[["Warteplatz","Ben gibt seinen Platz frei. Anna arbeitet weiter.",[1,4]],["Neustart","Bens Auftrag rückt nach. Anna startet selbst neu.",[3,5,4,4]],["Fremdzugriff","Nur Anna darf ihren Auftrag abbrechen.",[6,0,4]],["Fehler","Nach dem Fehler ist ein neuer Upload möglich.",[2,5,4,4]]];
+const el=id=>document.getElementById(id);
+let current, active, pos;
+function button(id,text,click){
+  const b=document.createElement('button');
+  b.textContent=text; b.onclick=click; el(id).append(b); return b;
+}
+function start(i){
+  active=i; pos=0; current=initial(); render();
+}
+function run(a, guided){
+  current=change(current,a);
+  if(guided) pos++; else active=-1;
+  render();
+}
+function render(){
+  el('state').textContent=describe(current);
+  el('steps').replaceChildren();
+  [...el('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
+  if(active<0){el('hint').textContent='Wähle ein Beispiel, um neu zu beginnen.';return}
+  const [,hint,path]=cases[active];
+  el('hint').textContent=hint+(pos===path.length?' Beispiel abgeschlossen.':'');
+  path.forEach((a,i)=>button('steps',(i+1)+'. '+labels[a],()=>run(a,true)).disabled=i!==pos);
+}
+labels.forEach((text,a)=>button('actions',text,()=>run(a,false)));
+button('actions','Zurücksetzen',()=>start(-1));
+cases.forEach(([text],i)=>button('tabs',text,()=>start(i)));
+start(0);
+</script></html>
