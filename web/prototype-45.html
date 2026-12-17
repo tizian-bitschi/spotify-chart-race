@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototyp #45 · Aufträge</title>
+<style>
+body{max-width:52rem;margin:auto;padding:3vw;background:#121715;color:#eef6f1;font:17px/1.5 system-ui}
+strong,output{color:#65ee9d}section{padding:1rem;background:#202923;border-radius:12px}
+h1,h2,p{margin:.5rem 0}h2{font-size:1.15rem;margin-top:1.3rem}
+button{color:inherit;background:transparent;border:1px solid #718478;border-radius:7px;padding:.55rem;margin:3px;font:inherit;cursor:pointer}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:#111;background:#65ee9d}
+button:disabled{opacity:.55;cursor:default}
+</style>
+<strong>Logikprototyp #45 · Simulation</strong>
+<h1>Wer ist als Nächstes dran?</h1>
+<p>Eine Auswertung läuft, die übrigen warten in der Reihenfolge des Eingangs. Rückt Ben auch nach, wenn Anna den Browser schließt oder ihre Auswertung scheitert? Wer kann welches ZIP abrufen?</p>
+<section><div id="state"></div><output id="message"></output></section>
+<h2>Frei ausprobieren</h2>
+<div id="free"></div>
+<h2>Geführte Abläufe</h2>
+<nav id="tabs"></nav>
+<p id="description"></p><div id="steps"></div>
+<script>
+const initial = {account:'Anna', jobs:[], note:'Anna ist angemeldet.'}
+function transition({account,jobs}, action) {
+  const result = note => ({account,jobs,note})
+  if (['Anna','Ben'].includes(action)) {
+    account=action
+    return result(account+' ist angemeldet.')
+  }
+  if (action==='close') {
+    account=null
+    return result('Browser geschlossen. Der Server arbeitet weiter.')
+  }
+  if (action==='done'||action==='fail') {
+    const i=jobs.findIndex(j=>j.status==='läuft')
+    if (i<0) return result('Es läuft kein Auftrag.')
+    const status=action==='done'?'fertig':'fehlgeschlagen'
+    jobs=jobs.map((j,n)=>n===i?{...j,status}:n===i+1?{...j,status:'läuft'}:j)
+    return result('Auftrag '+(i+1)+' ist '+status+'.')
+  }
+  if (!account) return result('Bitte zuerst anmelden.')
+  if (action==='submit') {
+    const busy=jobs.some(j=>j.status==='läuft')
+    jobs=[...jobs,{owner:account,status:busy?'wartet':'läuft'}]
+    return result('Auftrag '+jobs.length+' angenommen.')
+  }
+  const i=action==='first'?0:jobs.findLastIndex(j=>j.owner===account)
+  const job=jobs[i]
+  return result(job?.owner===account && job.status==='fertig'
+    ? 'ZIP von Auftrag '+(i+1)+' abgerufen.' : 'Download nicht verfügbar.')
+}
+</script>
+<script>
+const labels={Anna:'Anna anmelden',Ben:'Ben anmelden',submit:'Auswertung starten',close:'Browser schließen',done:'Auswertung abschließen',fail:'Fehler auslösen',own:'Letztes eigenes ZIP abrufen',first:'ZIP von Auftrag 1 abrufen'}
+const cases=[
+ ['Wieder anmelden','Anna schließt den Browser. Ben wartet auf Platz 1 und rückt nach. Anna kehrt zu ihrem fertigen ZIP zurück.',['submit','close','Ben','submit','done','Anna','own']],
+ ['Fehler','Annas Auftrag scheitert. Ben kommt trotzdem an die Reihe und erhält sein ZIP.',['submit','Ben','submit','fail','done','own']],
+ ['Zugriff','Anna versucht den Abruf zu früh. Danach versucht Ben, Annas fertiges ZIP zu öffnen. Nur Anna erhält es.',['submit','first','done','Ben','first','Anna','first']]
+]
+const el=id=>document.getElementById(id)
+let model,index,step
+function add(id,text,click){
+  const button=document.createElement('button')
+  button.textContent=text
+  button.onclick=click
+  el(id).append(button)
+  return button
+}
+function start(i){
+  model=initial
+  index=i
+  step=0
+  draw()
+}
+function draw(){
+  const {jobs,account,note}=model
+  let place=0
+  const lines=jobs.map((j,i)=>(i+1)+' · '+j.owner+' · '+(j.status==='wartet'?'Platz '+(++place):j.status==='läuft'?'Hörverlauf wird ausgewertet':j.status))
+  const own=lines.filter((_,i)=>jobs[i].owner===account).reverse()
+  el('state').innerHTML='<strong>Server · alle Konten in der Simulation</strong><p>'+(lines.join('<br>')||'Keine Aufträge')+'</p><strong>'+(account?'Meine Aufträge · '+account:'Browser geschlossen')+'</strong><p>'+(account?own.join('<br>')||'Keine eigenen Aufträge':'Keine persönliche Ansicht')+'</p>'
+  el('message').textContent=note
+  el('tabs').replaceChildren()
+  cases.forEach(([title],i)=>add('tabs',title,()=>start(i)).setAttribute('aria-pressed',i===index))
+  el('steps').replaceChildren()
+  el('description').textContent=index===null?'Wähle einen Ablauf, um neu zu beginnen.':cases[index][1]
+  if(index===null)return
+  cases[index][2].forEach((a,i)=>{
+    add('steps',(i+1)+'. '+labels[a],()=>{model=transition(model,a);step++;draw()}).disabled=i!==step
+  })
+}
+for(const [a,label] of Object.entries(labels)){
+  add('free',label,()=>{model=transition(model,a);index=null;draw()})
+}
+add('free','Zurücksetzen',()=>start(null))
+start(0)
+</script>
+</html>
