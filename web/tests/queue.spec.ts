@@ -7,7 +7,7 @@ function web(script: string) {
   execFileSync('docker', ['compose', 'exec', '-T', 'web', 'sh', '-ec', script]);
 }
 
-test('Ben rückt nach und Anna lädt nach erneuter Anmeldung ihr Ergebnis herunter', async ({ browser, page }) => {
+test('Ben rÃ¼ckt nach und Anna lÃ¤dt nach erneuter Anmeldung ihr Ergebnis herunter', async ({ browser, page }) => {
   const anna = await browser.newPage();
   await login(anna, 'anna');
   await login(page, 'ben');
@@ -24,10 +24,10 @@ touch /tmp/hold`);
   let second: string;
   try {
     first = await submit(anna, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
-    await expect(anna.getByText('Hörverlauf wird ausgewertet', { exact: false })).toBeVisible();
+    await expect(anna.getByText('HÃ¶rverlauf wird ausgewertet', { exact: false })).toBeVisible();
     await anna.close();
     second = await submit(page, historyZip([wiedergabe('2024-01-01', 'Ost', 'Flut')]));
-    await expect(page.getByText('Warteschlange · Platz 1', { exact: false })).toBeVisible();
+    await expect(page.getByText('Warteschlange Â· Platz 1', { exact: false })).toBeVisible();
   } finally {
     web('rm -f /tmp/hold /usr/local/sbin/chart-race');
   }

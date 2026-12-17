@@ -8,6 +8,8 @@ import { zipSync, strToU8 } from 'fflate';
 
 export { expect };
 
+export const overallLeaderRows = [1788, 1807];
+
 export function wiedergabe(date: string, artist: string, title: string, ms = 60000, id = '') {
   return {
     ts: date + 'T12:00:00Z',

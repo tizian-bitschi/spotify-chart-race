@@ -80,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as error:
                 return self.send_text(400, str(error))
             except OSError:
-                return self.send_text(500, "Die Auswertung ist fehlgeschlagen. Versuche es sp‰ter erneut.")
+                return self.send_text(500, "Die Auswertung ist fehlgeschlagen. Versuche es sp√§ter erneut.")
             self.send_json(job, 202)
 
 

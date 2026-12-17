@@ -1,4 +1,4 @@
-import { test, expect, wiedergabe } from './fixture';
+import { test, expect, overallLeaderRows, wiedergabe } from './fixture';
 import type { Page } from '@playwright/test';
 
 const bars = 'All-Time-Artists.html';
@@ -45,7 +45,7 @@ type Frame = {
 };
 
 async function watchCanvas(page: Page) {
-  await page.addInitScript(() => {
+  await page.addInitScript((leaderRows: number[]) => {
     const ctx = CanvasRenderingContext2D.prototype;
     const paint = ctx.fillText, arc = ctx.arc;
     let frame: Frame, artist: string;
@@ -57,7 +57,7 @@ async function watchCanvas(page: Page) {
       }
       if (x === 149) artist = text;
       if (x === 956) frame.bars[artist] = Number(text);
-      if (y === 1788 || y === 1807) frame.leader = text;
+      if (leaderRows.includes(y)) frame.leader = text;
       if (x === 97 && this.textAlign === 'right') frame.ticks.push([Number(text), y]);
       if (x === 776) frame.names[text] = y;
       paint.apply(this, args);
@@ -67,7 +67,7 @@ async function watchCanvas(page: Page) {
       if (frame && x >= 112 && x <= 710 && y < 1032) frame.points.push(y);
       arc.apply(this, args);
     };
-  });
+  }, overallLeaderRows);
 
   return async (seconds: number) => {
     await page.getByRole('slider').fill(String(seconds));

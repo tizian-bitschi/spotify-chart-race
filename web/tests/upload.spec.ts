@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
 import { submit, download } from './jobs';
-import { expect, historyZip, songLabels, test, wiedergabe } from '../../browser/fixture';
+import { expect, historyZip, overallLeaderRows, songLabels, test, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
 
 const smartphone = { width: 360, height: 800 };
@@ -24,7 +24,7 @@ for (const [device, viewport] of [
     const files = await download(page, await submit(page, historyZip(history)));
     expect(Object.keys(files)).toEqual(['songs-30/Songs.html', 'songs-30/winners.csv']);
 
-    writeFileSync(join(folder, 'Songs.html'), files['songs-30/Songs.html', 'songs-30/winners.csv']);
+    writeFileSync(join(folder, 'Songs.html'), files['songs-30/Songs.html']);
     const labels = await songLabels(page);
     await page.context().setOffline(true);
     await page.goto(pathToFileURL(join(folder, 'Songs.html')).href);
@@ -41,7 +41,7 @@ for (const [device, viewport] of [
   });
 }
 
-test('Ein ungültiges ZIP erklärt den Fehler auf dem Smartphone', async ({ page }) => {
+test('Ein ungÃ¼ltiges ZIP erklÃ¤rt den Fehler auf dem Smartphone', async ({ page }) => {
   await page.setViewportSize(smartphone);
   await login(page, 'ben');
   await page.getByLabel('Spotify-ZIP').setInputFiles({
@@ -49,12 +49,12 @@ test('Ein ungültiges ZIP erklärt den Fehler auf dem Smartphone', async ({ page }
   });
   const button = page.getByRole('button', { name: 'Auswertung starten' });
   await button.click();
-  await expect(page.getByRole('status')).toContainText('erweiterten Hörverlauf');
+  await expect(page.getByRole('status')).toContainText('erweiterten HÃ¶rverlauf');
   await expect(button).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
-test('Nach einem abgewiesenen ZIP gelingt die nächste Auswertung', async ({ page }) => {
+test('Nach einem abgewiesenen ZIP gelingt die nÃ¤chste Auswertung', async ({ page }) => {
   await login(page, 'anna');
   await page.getByLabel('Spotify-ZIP').setInputFiles({
     name: 'spotify.zip', mimeType: 'application/zip',
@@ -66,7 +66,7 @@ test('Nach einem abgewiesenen ZIP gelingt die nächste Auswertung', async ({ page
   expect(Object.keys(await download(page, job))).toEqual(['songs-30/Songs.html', 'songs-30/winners.csv']);
 });
 
-test('Alle fünf Ansichten liefern HTML und CSV getrennt im selben ZIP', async ({ page, folder }) => {
+test('Alle fÃ¼nf Ansichten liefern HTML und CSV getrennt im selben ZIP', async ({ page, folder }) => {
   await login(page, 'anna');
   const history = historyZip([wiedergabe('2023-12-31', 'West', 'Welle', 120000),
       wiedergabe('2024-01-01', 'Ost', 'Flut')]);
@@ -81,13 +81,13 @@ test('Alle fünf Ansichten liefern HTML und CSV getrennt im selben ZIP', async ({
     'artists-bars/All-Time-Artists.html', 'artists-bars/Top-30.csv',
     'artists-lines/All-Time-Artists-Lines.html', 'artists-lines/Top-30.csv',
   ].sort());
-  await page.addInitScript(() => {
+  await page.addInitScript((leaderRows: number[]) => {
     const draw = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (...args) {
-      if (args[2] === 1788 || args[2] === 1807) this.canvas.dataset.leader = args[0];
+      if (leaderRows.includes(args[2])) this.canvas.dataset.leader = args[0];
       draw.apply(this, args);
     };
-  });
+  }, overallLeaderRows);
   for (const [name, html] of [
     ['artists-bars', 'All-Time-Artists.html'], ['artists-lines', 'All-Time-Artists-Lines.html'],
   ]) {
@@ -104,7 +104,7 @@ test('Alle fünf Ansichten liefern HTML und CSV getrennt im selben ZIP', async ({
   }
 });
 
-test('Songfilter gelten nur für die gewählte Ansicht', async ({ page }) => {
+test('Songfilter gelten nur fÃ¼r die gewÃ¤hlte Ansicht', async ({ page }) => {
   await page.setViewportSize(smartphone);
   await login(page, 'ben');
   const short = { ...wiedergabe('2024-01-01', 'West', 'Welle', 30000), ts: '2023-12-31T23:30:00Z' };
@@ -116,11 +116,11 @@ test('Songfilter gelten nur für die gewählte Ansicht', async ({ page }) => {
   await settings.first().click();
   await expect(page.getByLabel('Zeitzone').first()).toHaveValue('Europe/Berlin');
   await page.getByRole('combobox', { name: 'Wertung' }).first().selectOption('plays');
-  await expect(page.getByLabel('Höchstens')).toBeDisabled();
-  await page.getByLabel('Plattformen ausschließen').first().fill('web');
+  await expect(page.getByLabel('HÃ¶chstens')).toBeDisabled();
+  await page.getByLabel('Plattformen ausschlieÃŸen').first().fill('web');
   await page.getByRole('checkbox', { name: /Song.*7/ }).check();
   await settings.last().click();
-  await page.getByLabel('Höchstens').last().fill('1');
+  await page.getByLabel('HÃ¶chstens').last().fill('1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   const files = await download(page, await submit(page, history));
   const winners = (name: string) => new TextDecoder().decode(files[name + '/winners.csv']);
@@ -129,7 +129,7 @@ test('Songfilter gelten nur für die gewählte Ansicht', async ({ page }) => {
   expect(winners('songs-7')).toContain(';Nord;Wind;');
 });
 
-test('Ohne Ansicht ist kein Upload möglich', async ({ page }) => {
+test('Ohne Ansicht ist kein Upload mÃ¶glich', async ({ page }) => {
   await login(page, 'anna');
   await page.getByRole('checkbox', { name: /Song.*30/ }).uncheck();
   await expect(page.getByRole('button', { name: 'Auswertung starten' })).toBeDisabled();
@@ -138,7 +138,7 @@ test('Ohne Ansicht ist kein Upload möglich', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Auswertung starten' })).toBeEnabled();
 });
 
-test('Der Server lehnt unzulässige Kombinationen ab', async ({ page }) => {
+test('Der Server lehnt unzulÃ¤ssige Kombinationen ab', async ({ page }) => {
   await login(page, 'ben');
   for (const query of ['', 'view=artists-7', 'view=songs-7&view=songs-7',
     'view=artists-bars&artists-bars.ranking=plays', 'view=songs-7&songs-7.ranking=plays&songs-7.cap=1']) {

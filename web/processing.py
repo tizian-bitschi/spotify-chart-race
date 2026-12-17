@@ -34,7 +34,7 @@ def parse_view(name, params):
     def setting(key, default=""):
         values = params.pop(f"{name}.{key}", [default])
         if len(values) != 1 or "\0" in values[0]:
-            raise ValueError("Ungültige Einstellungen.")
+            raise ValueError("UngÃ¼ltige Einstellungen.")
         return values[0]
 
     options = ["--zone=" + setting("zone", "Europe/Berlin")]
@@ -45,7 +45,7 @@ def parse_view(name, params):
     if VARIANTS[name].command == "songs":
         ranking = setting("ranking", "minutes")
         if ranking not in ("minutes", "plays"):
-            raise ValueError("Ungültige Wertung.")
+            raise ValueError("UngÃ¼ltige Wertung.")
         options.append("--ranking=" + ranking)
         cap = setting("cap")
         if cap:
@@ -59,12 +59,12 @@ def parse_views(query):
     params = parse_qs(query, keep_blank_values=True)
     names = params.pop("view", [])
     if not names:
-        raise ValueError("Wähle mindestens eine Ansicht.")
+        raise ValueError("WÃ¤hle mindestens eine Ansicht.")
     if len(names) != len(set(names)) or not set(names) <= VARIANTS.keys():
-        raise ValueError("Ungültige Auswahl.")
+        raise ValueError("UngÃ¼ltige Auswahl.")
     views = [parse_view(name, params) for name in names]
     if params:
-        raise ValueError("Diese Ansicht unterstützt die gewählten Einstellungen nicht.")
+        raise ValueError("Diese Ansicht unterstÃ¼tzt die gewÃ¤hlten Einstellungen nicht.")
     return views
 
 
