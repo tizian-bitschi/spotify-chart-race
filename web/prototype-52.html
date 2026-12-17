@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototyp #52 · Medienlücken</title>
+<style>
+body{font:1rem/1.5 system-ui;background:#111714;color:#f5faf7;max-width:52rem;margin:auto;padding:1rem}
+article{background:#1e2823;padding:1rem;border-radius:1rem;white-space:pre-line;overflow-wrap:anywhere}
+h1,h2{line-height:1.15;margin-bottom:.6rem}h2{font-size:1.17rem}
+strong,small{color:#7fe8af}
+button{color:inherit;background:transparent;border:1px solid #87978f;padding:.6rem .8rem;font:inherit;border-radius:.6rem;margin:.2rem .35rem .2rem 0;cursor:pointer}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:#111714;background:#7fe8af}
+button:disabled{opacity:.5;cursor:default}
+</style>
+<small>PROTOTYP #52 · MP4</small>
+<h1>Wann bleibt der Film verfügbar?</h1>
+<p>Welche Lücken meldet der Auftrag vor dem Download und wann scheitert der Export? Probiere drei Musikeinsätze aus. Die Simulation erzeugt weder Ton noch Dateien.</p>
+<article aria-live="polite"><strong id="status"></strong><div id="media"></div><p id="notes"></p><b id="last"></b></article>
+<h2>Frei ausprobieren</h2>
+<div id="actions"></div>
+<h2>Schritt für Schritt</h2>
+<nav id="tabs"></nav>
+<p id="guide"></p>
+<div id="steps"></div>
+<script>
+function initial() {
+  return {artists:false, picture:true, first:true, short:false, west:true, phase:'Vorbereitung', message:''}
+}
+function report(s) {
+  const names = s.artists ? ['+44','West','Ost'] : ["+44 – '=Schnee <b>",'West – Welle','Ost – Flut']
+  return names.map((name,i) => ({
+    name,
+    image:i===0 && !s.picture ? (s.artists?'Porträt fehlt':'Cover fehlt') : '',
+    audio:[!s.first && 'Hörprobe fehlt',!s.west && 'Hörprobe fehlt',s.short && 'Hörprobe zu kurz'][i]
+  }))
+}
+function act(s,key) {
+  if(key==='reset') return initial()
+  if(key==='download') return {...s,message:s.phase==='Fertig'?'Download simuliert.':'Kein ZIP verfügbar.'}
+  if(s.phase!=='Vorbereitung') return {...s,message:'Auftrag abgeschlossen. Starte einen neuen Versuch.'}
+  if(key==='export') return report(s).some(m=>!m.audio)
+    ? {...s,phase:'Fertig',message:'ZIP verfügbar.'}
+    : {...s,phase:'MP4-Export fehlgeschlagen',message:'Die gesamte Tonspur fehlt. Versuche es mit HTML oder CSV ohne Film.'}
+  return {...s,[key]:!s[key],message:''}
+}
+</script>
+<script>
+const labels = {
+  artists:['Artist-Film wählen','Songfilm wählen'],
+  picture:['Bild ergänzen','Bild für +44 entfernen'],
+  first:['Hörprobe für +44 ergänzen','Hörprobe für +44 entfernen'],
+  short:['Hörprobe für Ost kürzen','Volle Hörprobe für Ost verwenden'],
+  west:['Hörprobe für West ergänzen','Hörprobe für West entfernen'],
+  export:'MP4 exportieren',download:'Download versuchen',reset:'Neuer Versuch'
+}
+const scenarios = [
+  ['Vollständig','Alle drei Musikeinsätze haben Ton. Prüfe die Freigabe des Downloads.',['export','download']],
+  ['Einzelne Lücken','Nur West bleibt hörbar. Achte auf die Schreibweise von +44 und den vollständigen Songtitel.',['picture','first','short','export','download']],
+  ['Artist-Film','Prüfe, wie sich Bildhinweis und Namen in der Artist-Ansicht ändern.',['artists','picture','short','export']],
+  ['Ohne Tonspur','Entferne auch die letzte nutzbare Hörprobe. Versuche danach, das ZIP abzurufen.',['first','short','west','export','download']]
+]
+let state=initial(), selected=0, step=0
+const el=id=>document.getElementById(id)
+function button(parent,label,click) {
+  const b=document.createElement('button')
+  b.textContent=label
+  b.onclick=click
+  el(parent).append(b)
+  return b
+}
+function draw() {
+  const rows=report(state)
+  el('status').textContent=(state.artists?'Artist-Film':'Songfilm')+' · '+state.phase
+  el('media').textContent=rows.map(m=>[m.name,m.image?'Ersatzgrafik':'Originalbild',m.audio?m.audio+' (still)':'Ton'].join(' · ')).join('\n')
+  const warnings=rows.flatMap(m=>[m.image,m.audio].filter(Boolean).map(reason=>reason+' · '+m.name))
+  el('notes').textContent=state.phase==='Fertig' ? warnings.join('\n') || 'Keine Medienlücken.' : ''
+  el('last').textContent=state.message
+  for(const id of ['actions','tabs','steps']) el(id).replaceChildren()
+  for(const [key,name] of Object.entries(labels)) {
+    button('actions',Array.isArray(name)?name[Number(state[key])]:name,()=>{
+      state=act(state,key)
+      selected=-1
+      draw()
+    })
+  }
+  scenarios.forEach(([title],i)=>{
+    button('tabs',title,()=>{selected=i;step=0;state=initial();draw()}).setAttribute('aria-pressed',i===selected)
+  })
+  el('guide').textContent=scenarios[selected]?.[1] ?? 'Wähle ein Beispiel, um von vorn zu beginnen.'
+  scenarios[selected]?.[2].forEach((key,i)=>{
+    const label=labels[key]
+    button('steps',(i+1)+'. '+(Array.isArray(label)?label[Number(initial()[key])]:label),()=>{
+      state=act(state,key)
+      step++
+      draw()
+    }).disabled=i!==step
+  })
+}
+draw()
+</script>
+</html>
