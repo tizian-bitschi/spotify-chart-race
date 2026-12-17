@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototyp 41 · Zugang</title>
+<style>
+ body {background:#121916;color:#edf6f1;margin:4vh auto;max-width:48rem;padding:0 5%;font:16px/1.5 system-ui}
+ h2 {font-size:1.1rem;margin-top:1.5rem}
+ small,output {color:#81e7ac;font-weight:600}
+ section {background:#20332a;padding:1rem;border-radius:.75rem}
+ button {color:inherit;background:transparent;border:1px solid #799a86;font:inherit;border-radius:.5rem;padding:.45rem .75rem;margin:.2rem;cursor:pointer}
+ button:hover,button[aria-selected=true] {color:#121916;background:#81e7ac}
+</style>
+<small>PROTOTYP · #41</small>
+<h1>Wer sieht Annas Charts?</h1>
+<p>Welche Identität übernimmt die Startseite, wenn jemand einen fremden Namen mitsendet oder der Betreiber Annas Konto sperrt? Das Modell simuliert die Sperre mit Neustart von Authelia.</p>
+<section aria-live="polite">
+ Konto von Anna · <b id="account"></b><br>
+ Aktive Sitzung · <b id="session"></b><br>
+ Letzter Schritt · <b id="request"></b><br>
+ <output id="result"></output>
+</section>
+<h2>Frei ausprobieren</h2>
+<div id="actions"></div>
+<h2>Schritt für Schritt</h2>
+<nav role="tablist" id="tabs"></nav>
+<p id="info"></p>
+<div id="steps"></div>
+<script>
+function transition(state, action) {
+  const view = state.signed ? 'Startseite von Anna' : 'Anmeldung erforderlich'
+  switch(action) {
+    case 'login': return {...state, signed: !state.locked, result:state.locked ? 'Anmeldung abgelehnt' : 'Startseite von Anna'}
+    case 'visit': return {...state, result:view}
+    case 'fake': return {...state, result:'Caddy verwirft den fremden Namen. ' + view}
+    case 'lock': return {signed:false, locked:true, result:'Alle Sitzungen beendet'}
+    case 'direct': return {...state, result:'Verbindung abgelehnt. Nur Caddy erreicht den Webdienst über den Socket.'}
+    case 'reset': return {signed:false,locked:false,result:'Noch keine Anfrage'}
+  }
+}
+</script>
+<script>
+const labels = {visit:'Seite öffnen',login:'Als Anna anmelden',fake:'Ben als Namen mitsenden',lock:'Sperren und neu starten',direct:'Direkt per IP öffnen',reset:'Zurücksetzen'}
+const cases = [
+ ['Anmeldung','Anna meldet sich an und öffnet die Seite erneut.',['visit','login','visit']],
+ ['Sperre','Nach der Sperre mit Neustart verliert Anna auch ihre laufende Sitzung.',['login','lock','visit','login']],
+ ['Fremder Name','Der selbst gesetzte Name hat vor und nach der Anmeldung keine Wirkung.',['fake','login','fake']],
+ ['Umgehung','Auch mit gültiger Sitzung ist die Container-IP kein Eingang zur Anwendung.',['direct','login','direct']]
+]
+const get = id => document.getElementById(id)
+let model
+function run(action) {
+  model = transition(model,action)
+  get('account').textContent = model.locked ? 'Gesperrt' : 'Freigegeben'
+  get('session').textContent = model.signed ? 'Anna' : 'Keine'
+  get('request').textContent = labels[action]
+  get('result').textContent = model.result
+}
+function button(area,label,click) {
+  const b = document.createElement('button')
+  b.textContent = label
+  b.onclick = click
+  get(area).append(b)
+  return b
+}
+function choose(index) {
+  run('reset')
+  const [,text,actions] = cases[index]
+  Array.from(get('tabs').children).forEach((tab,i)=>tab.setAttribute('aria-selected',i===index))
+  get('info').textContent = text
+  get('steps').replaceChildren()
+  actions.forEach((action,i)=>button('steps',(i+1)+'. '+labels[action],()=>run(action)))
+}
+Object.entries(labels).forEach(([action,label])=>button('actions',label,()=>run(action)))
+cases.forEach(([name],i)=>button('tabs',name,()=>choose(i)).setAttribute('role','tab'))
+choose(0)
+</script>
+</html>
