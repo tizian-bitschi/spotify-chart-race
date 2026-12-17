@@ -8,7 +8,7 @@ import { web } from './web';
 
 test('Artist-Filme behalten die Dezemberwertung bis zum Führungswechsel im Januar', async ({ page, folder }) => {
   test.setTimeout(480_000);
-  web('test -f /app/media.py');
+  web('test -f /app/media.mjs');
   await login(page, 'anna');
   page.setDefaultTimeout(15000);
   await page.locator('[value=songs-30]').uncheck();

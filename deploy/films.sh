@@ -23,15 +23,15 @@ services:
       - |
         grep -q ' /jobs tmpfs ' /proc/mounts
         grep -q ' /media-cache tmpfs ' /proc/mounts
-        exec python media.py
+        exec node media.mjs
     volumes: !override
       - /run/charts:/run/charts
-      - ../web/tests/media.py:/app/media.py:ro
+      - ../web/tests/media.mjs:/app/media.mjs:ro
       - type: tmpfs
         target: /jobs
       - type: tmpfs
         target: /media-cache
 EOF
-remote 'docker compose exec -T web sh -ec "test -f /app/media.py; cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max; df -T /jobs /media-cache; grep -q \" /jobs tmpfs \" /proc/mounts; grep -q \" /media-cache tmpfs \" /proc/mounts"'
+remote 'docker compose exec -T web sh -ec "test -f /app/media.mjs; cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max; df -T /jobs /media-cache; grep -q \" /jobs tmpfs \" /proc/mounts; grep -q \" /media-cache tmpfs \" /proc/mounts"'
 remote 'bash account.sh enable' | node deploy/login.cjs --films
 remote 'docker compose exec -T web cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events'

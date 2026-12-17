@@ -151,7 +151,7 @@ test('Ohne Ansicht ist kein Upload möglich', async ({ page }) => {
 test('Der Server lehnt unzulässige Kombinationen ab', async ({ page }) => {
   await login(page, 'ben');
   for (const query of ['output=csv', 'view=songs-7', 'view=songs-7&output=unknown',
-    'view=artists-7&output=csv', 'view=songs-7&view=songs-7&output=csv',
+    'view=artists-7&output=csv', 'view=toString&output=csv', 'view=songs-7&view=songs-7&output=csv',
     'view=artists-bars&output=csv&artists-bars.ranking=plays', 'view=songs-7&output=csv&songs-7.ranking=plays&songs-7.cap=1']) {
     const data = [...historyZip([wiedergabe('2024-01-01', 'West', 'Welle')])];
     const status = await page.evaluate(async ({ query, data }) => {

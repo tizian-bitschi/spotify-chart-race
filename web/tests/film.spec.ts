@@ -8,7 +8,7 @@ import { web } from './web';
 
 test('Abbruch beim Rendering entfernt Film, Arbeitsdateien und Renderprozesse', async ({ page }) => {
   test.setTimeout(90_000);
-  web('test -f /app/media.py');
+  web('test -f /app/media.mjs');
   await login(page, 'anna');
   const resources = () => web('cat /proc/[0-9]*/comm; find /tmp /root /dev/shm').trim().split('\n').sort();
   const before = resources();
@@ -31,7 +31,7 @@ for (const output of ['Gesamtfilm', 'Jahresfilme']) {
   test(output + ' · Songfilm wechselt Cover und Hörprobe zum Jahreswechsel', async ({ page, folder }) => {
     test.setTimeout(300_000);
     // Never send synthetic requests to Spotify.
-    web('test -f /app/media.py');
+    web('test -f /app/media.mjs');
     await login(page, 'anna');
     if (output === 'Jahresfilme') {
       await page.getByLabel(/Gesamtfilm/).uncheck();

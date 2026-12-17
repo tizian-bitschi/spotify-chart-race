@@ -7,7 +7,7 @@ import { web } from './web';
 for (const [device, viewport] of Object.entries(layouts)) {
   test(device + ' · mehrere Filme nach erneuter Anmeldung nur für Anna', async ({ browser, page, folder }) => {
     test.setTimeout(660000);
-    web('test -f /app/media.py');
+    web('test -f /app/media.mjs');
     const job = await exportFilms(async () => {
       const anna = await browser.newPage({ viewport });
       await login(anna, 'anna');

@@ -3,11 +3,11 @@ services:
   web:
     environment:
       CHART_RACE_CACHE_BYTES: 250000
-    command: python media.py
+    command: node media.mjs
     volumes:
       - test-jobs:/jobs
       - test-media:/media-cache
-      - ./web/tests/media.py:/app/media.py:ro
+      - ./web/tests/media.mjs:/app/media.mjs:ro
 volumes:
   test-jobs:
   test-media:

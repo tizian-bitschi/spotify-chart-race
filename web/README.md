@@ -140,9 +140,13 @@ sind unverschlüsselte ZIPs mit Deflate oder ohne Komprimierung. Der Webdienst
 schreibt ausschließlich geprüfte Audio-JSON-Dateien in ein neues ZIP für die
 Rust-Auswertung. Er entpackt keine Archivpfade ins Dateisystem.
 
-Die Grenztests und der Test der Dateibereinigung laufen mit Python 3.9
-oder neuer im Verzeichnis `web`.
+Node.js 24 nimmt die Uploads entgegen, verwaltet die Warteschlange und
+startet pro Auftrag die Auswertung. Das Rust-Programm `chart-web` prüft
+die ZIP-Einträge, erstellt das Ergebnisarchiv und überwacht unter Linux
+die Prozesse des Auftrags. Die Tests für Uploadgrenzen, ZIP-Verarbeitung
+und Dateibereinigung laufen im Projektstamm.
 
 ```sh
-python -m unittest discover -s tests
+node --test web/tests/*.test.mjs
+cargo test --locked --test web
 ```

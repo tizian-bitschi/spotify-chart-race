@@ -178,7 +178,7 @@ bash account.sh disable
 docker compose up -d --wait --force-recreate web
 grep 'disabled:' /etc/spotify-charts/users.yml
 docker compose ps
-docker compose exec web test ! -f /app/media.py
+docker compose exec web test ! -f /app/media.mjs
 ```
 
 ### Messergebnisse vom 17.12.2026
@@ -204,7 +204,7 @@ verwendete die leeren regulären Volumes. Die Testdateien wurden anschließend
 entfernt. Bei den Wiederholungen lagen Aufträge und Medien in tmpfs, dessen
 Speicher zum Budget zählt. Alle Läufe verwendeten 500 MB als Entpacklimit.
 Der kleine Test belegt den Ablauf und keine Kapazität für einen mehrjährigen
-Hörverlauf. Die Python-Tests prüfen 500.000.000 und 500.000.001 Byte separat.
+Hörverlauf. Die Grenztests prüfen 500.000.000 und 500.000.001 Byte separat.
 
 FFprobe bestätigte für alle Filme 1080 × 1920 Pixel und 30 Bilder pro
 Sekunde. Der Gesamtfilm enthält 26 Bilder (0,867 s), jeder Jahresfilm
@@ -219,7 +219,7 @@ bei 0,7 s und im Jahresfilm 2024 bei 0,3 s.
 
 Während des Renderings waren Caddy, SSH und Docker aktiv. Authelia meldete
 einen gesunden Zustand. map.bitschi.org lieferte bereits vor dem Deployment
-HTTP 502 und blieb unverändert. Nach der Prüfung lief wieder server.py mit
+HTTP 502 und blieb unverändert. Nach der Prüfung lief wieder der Webdienst mit
 leeren Auftrags- und Medienvolumes. Der unangemeldete Aufruf lieferte HTTP
 302 zur Anmeldung. Das Testkonto blieb gesperrt. Es gibt keine Freigabe für
 weitere Konten.

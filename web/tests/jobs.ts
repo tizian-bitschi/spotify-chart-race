@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
 
 export function advance(seconds: number) {
-  web(`test -f /app/media.py
+  web(`test -f /app/media.mjs
     echo $(($(cat /jobs/clock-offset) + ${seconds})) > /jobs/next-offset
     mv /jobs/next-offset /jobs/clock-offset`);
 }
@@ -14,7 +14,7 @@ export function advance(seconds: number) {
 export const test = base.extend({
   page: async ({ page }, use) => {
     advance(3601);
-    web('test -f /app/media.py && rm -f /media-cache/spotify-* && : > /media-requests');
+    web('test -f /app/media.mjs && rm -f /media-cache/spotify-* && : > /media-requests');
     await use(page);
   },
 });

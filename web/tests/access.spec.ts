@@ -27,14 +27,12 @@ test('Ein gesperrtes Konto bleibt trotz richtigem Passwort ausgesperrt', async (
 });
 
 test('Die Container-IP erlaubt keinen direkten Zugriff auf die Webanwendung', () => {
-  execFileSync('docker', ['compose', 'exec', '-T', 'web', 'python', '-c', `
-import socket
-
-try:
-    socket.create_connection((socket.gethostname(), 8000), timeout=2).close()
-except ConnectionRefusedError:
-    pass
-else:
-    raise SystemExit("Direkter TCP-Zugriff auf Port 8000 möglich")
-`]);
+  execFileSync('docker', ['compose', 'exec', '-T', 'web', 'node', '-e', `
+    const socket = require('node:net').connect(8000, require('node:os').hostname());
+    socket.setTimeout(2000, () => process.exit(1));
+    socket.on('connect', () => process.exit(1));
+    socket.on('error', error => {
+      if (error.code !== 'ECONNREFUSED') throw error;
+    });
+  `]);
 });

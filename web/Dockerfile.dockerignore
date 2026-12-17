@@ -10,5 +10,5 @@
 !artists.js
 !gsap.min.js
 !race.js
-!web/*.py
+!web/*.mjs
 !web/index.html
