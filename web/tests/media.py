@@ -21,7 +21,7 @@ class Media(BaseHTTPRequestHandler):
         with open("/media-requests", "a") as log:
             print(self.path, file=log)
         key = self.path.split("/")[-1]
-        if key not in ("a" * 22, "b" * 22):
+        if key not in ("a" * 22, "b" * 22, "g" * 22):
             return self.send_error(404)
         if self.path.startswith("/embed/"):
             time.sleep(0.6)  # Keep media acquisition visible across a status refresh.
@@ -35,7 +35,8 @@ class Media(BaseHTTPRequestHandler):
             body = f'<script id="__NEXT_DATA__">{json.dumps(data)}</script>'.encode()
         elif self.path.startswith("/mp3-preview/"):
             hz = 440 if key.startswith("a") else 880
-            body = generate(f"sine=frequency={hz}:duration=12", "-f", "mp3")
+            duration = 0.3 if key.startswith("g") else 12
+            body = generate(f"sine=frequency={hz}:duration={duration}", "-f", "mp3")
         else:
             color = "red" if key.startswith("a") else "blue"
             body = generate(f"color={color}:s=300x300", "-frames:v", "1", "-f", "mjpeg")

@@ -17,7 +17,8 @@ docker compose -p spotify-charts-test -f compose.yaml -f web/compose.test.yaml d
 ```
 
 Die Testkonfiguration startet einen lokalen Medienserver im Webcontainer.
-Er liefert für die beiden Test-IDs rote und blaue Cover, Porträts und Prüftöne.
+Er liefert rote und blaue Cover, Porträts und Prüftöne. Für die Tests mit
+Medienlücken gibt er auch eine kurze Hörprobe und HTTP 404 zurück.
 Der Filmtest prüft das heruntergeladene MP4 mit FFmpeg und FFprobe auf
 dem Testrechner. Für echte Medien starte die Anwendung ohne Testkonfiguration
 mit `docker compose up -d --build --wait`.
@@ -61,6 +62,13 @@ Ohne MP4 entfällt das Rendering. Für Filme lädt die Anwendung Cover, Artist-P
 und Hörproben über Spotify und zeigt den aktuellen Schritt unter „Meine Aufträge“.
 Bei der Gesamtwertung siehst du das Porträt des Spitzenreiters neben dem
 Musikeinsatz. Seine Hördauer zählt über den Jahreswechsel weiter.
+
+Bei fehlenden Covern und Porträts zeigt der Film Ersatzgrafiken. Fehlt eine
+Hörprobe oder endet sie zu früh, bleibt der fehlende Abschnitt still.
+Unter „Meine Aufträge“ siehst du vor dem Download je Ansicht die betroffenen
+Songs und Artists. Die Hinweise gehören zum privaten Auftragsstatus und
+verfallen zusammen mit dem Ergebnis. Fehlt die gesamte Tonspur, scheitert
+der MP4-Export. Starte dann einen neuen Auftrag mit HTML oder CSV ohne Film.
 
 Klicke auf „Auswertung starten“. Sobald „Auftrag angenommen“ erscheint,
 kannst du den Browser schließen. Melde dich später wieder an und öffne

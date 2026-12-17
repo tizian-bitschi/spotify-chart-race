@@ -162,7 +162,9 @@
       running: job.phase || 'Hörverlauf wird ausgewertet …',
       done: 'Fertig',
       cancelled: 'Abgebrochen',
-      failed: 'Auswertung fehlgeschlagen. Prüfe, ob das Spotify-ZIP den erweiterten Hörverlauf und Wiedergaben über 30 Sekunden enthält. Lade das ZIP für einen neuen Versuch erneut hoch.',
+      failed: job.missingSoundtrack
+        ? 'MP4-Export fehlgeschlagen. Die gesamte Tonspur fehlt. Versuche es mit HTML oder CSV ohne Film.'
+        : 'Auswertung fehlgeschlagen. Prüfe, ob das Spotify-ZIP den erweiterten Hörverlauf und Wiedergaben über 30 Sekunden enthält. Lade das ZIP für einen neuen Versuch erneut hoch.',
     };
     row.textContent = time + ' · ' + state[job.state];
     if (['waiting', 'running'].includes(job.state)) {
@@ -182,10 +184,21 @@
       row.append(' ', cancel);
     }
     if (job.state === 'done') {
+      const reports = Object.entries(job.warnings);
+      for (const [view, warnings] of reports) {
+        const title = document.createElement('strong');
+        title.textContent = views.querySelector('input[value="' + view + '"]').labels[0].textContent;
+        row.append(title);
+        for (const warning of warnings) {
+          const note = document.createElement('p');
+          note.textContent = warning;
+          row.append(note);
+        }
+      }
       const link = document.createElement('a');
       link.href = job.url + '/download';
       link.textContent = 'ZIP herunterladen';
-      row.append(' · ', link);
+      row.append(reports.length ? '' : ' · ', link);
     }
     return row;
   }

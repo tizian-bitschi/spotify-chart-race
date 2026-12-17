@@ -68,8 +68,14 @@ fn gaps(path: &Path, data: Option<&Value>) -> Result<usize> {
             .context("Tagesstände fehlen")?;
         let index = |s: f64| (s / step).round() as usize;
         for (start, end) in silent {
+            // Overall charts hold the last day until the end of the film.
+            let end = if data["days"].is_array() && data["duration"].as_f64() == Some(end) {
+                days.len()
+            } else {
+                index(end)
+            };
             let span = days
-                .get(index(start)..index(end))
+                .get(index(start)..end)
                 .context("Ungültiger Zeitraum in cues.csv")?;
             if span.iter().any(|d| {
                 d.as_array()

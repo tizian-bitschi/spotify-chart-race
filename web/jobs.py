@@ -4,7 +4,7 @@ import os
 import re
 import signal
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from shutil import rmtree
@@ -13,7 +13,7 @@ from threading import Condition, Thread
 from typing import Optional
 from uuid import uuid4
 
-from processing import read_phase
+from processing import NO_SOUNDTRACK, WARNINGS, read_phase
 
 RETENTION = timedelta(hours=1)
 ROOT = Path("/jobs")
@@ -61,10 +61,13 @@ class Job:
     state: str = "waiting"
     finished: Optional[str] = None
     cleanup_pending: bool = True
+    missing_soundtrack: bool = False
+    warnings: dict[str, list[str]] = field(default_factory=dict)
 
     def save(self):
         temporary = self.folder / "job.tmp"
-        metadata = dict(owner=self.owner, created=self.created, state=self.state, finished=self.finished)
+        metadata = dict(owner=self.owner, created=self.created, state=self.state, finished=self.finished,
+                        missing_soundtrack=self.missing_soundtrack, warnings=self.warnings)
         temporary.write_text(json.dumps(metadata), encoding="utf-8")
         temporary.replace(self.folder / "job.json")
 
@@ -102,6 +105,7 @@ class Job:
         remaining = (self.expires - datetime.now(timezone.utc)) if self.finished else None
         return dict(url=f"/jobs/{self.folder.name}", created=self.created, state=self.state,
                     expiresInMs=max(0, remaining.total_seconds() * 1000) if remaining is not None else None,
+                    missingSoundtrack=self.missing_soundtrack, warnings=self.warnings,
                     phase=read_phase(self.folder / "work") if self.state == "running" else None,
                     position=waiting.index(self) + 1 if self.state == "waiting" else None)
 
@@ -246,8 +250,14 @@ class Jobs:
             with self.changed:
                 # Also stop descendants left behind by a crashed worker.
                 os.killpg(self.process.pid, signal.SIGKILL)
-                success = self.process.wait() == 0
+                code = self.process.wait()
+                job.missing_soundtrack = code == NO_SOUNDTRACK and not self.cancel_requested
                 stop_render_processes()
-                state = "done" if success else "failed"
+                state = "done" if code == 0 else "failed"
+                if state == "done" and not self.cancel_requested:
+                    try:
+                        job.warnings = json.loads((work / WARNINGS).read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        state = "failed"
                 job.finish("cancelled" if self.cancel_requested else state)
                 self.changed.notify_all()
