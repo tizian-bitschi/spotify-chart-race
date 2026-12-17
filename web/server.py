@@ -7,6 +7,7 @@ from socketserver import ThreadingUnixStreamServer
 from tempfile import TemporaryDirectory
 
 from jobs import INPUT_ARCHIVE, ROOT, Jobs
+from processing import SETTINGS, parse_views
 from upload import UploadError, receive
 
 
@@ -62,19 +63,24 @@ class Handler(BaseHTTPRequestHandler):
         user = self.headers.get("Remote-User")
         if not user:
             return self.send_error(403)
-        if self.path != "/charts":
+        path, _, query = self.path.partition("?")
+        if path != "/charts":
             return self.send_error(404)
         if self.headers.get_content_type() != "application/zip":
             return self.send_error(415)
 
         with TemporaryDirectory(dir=ROOT) as work:
             try:
+                parse_views(query)
+                (Path(work) / SETTINGS).write_text(query, encoding="utf-8")
                 receive(self.rfile, self.headers, Path(work) / INPUT_ARCHIVE)
                 job = jobs.submit(user, Path(work))
             except UploadError as error:
                 return self.send_text(error.status, str(error))
+            except ValueError as error:
+                return self.send_text(400, str(error))
             except OSError:
-                return self.send_text(500, "Die Auswertung ist fehlgeschlagen. Versuche es sp√§ter erneut.")
+                return self.send_text(500, "Die Auswertung ist fehlgeschlagen. Versuche es sp‰ter erneut.")
             self.send_json(job, 202)
 
 

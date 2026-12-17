@@ -13,14 +13,21 @@
   span { font-size: .9rem; color: #c4cfca }
   h1 { font-size: clamp(2rem, 7vw, 4rem); line-height: 1.1; letter-spacing: -.04em }
   form { max-width: 32rem; display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) }
+  fieldset { display: grid; min-width: 0; gap: .75rem; border: 1px solid #33413b; border-radius: .75rem }
+  input { accent-color: #1ed760 }
   label { font-weight: 700 }
-  input, button { font: inherit; max-width: 100% }
+  details { margin-left: 1.5rem; min-width: 0 }
+  summary { cursor: pointer; color: #1ed760 }
+  details label { display: grid; margin: .75rem 0; font-weight: 500; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
+  details input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #536059; min-width: 0 }
+  textarea { resize: vertical }
+  input, button, select, textarea { font: inherit; max-width: 100% }
   button, input::file-selector-button {
     font: inherit; font-weight: 650; color: #101413; background: #1ed760;
     padding: .8rem 1.25rem; border: 0; border-radius: 2rem; cursor: pointer
   }
   input::file-selector-button { background: #d7e5df; margin-right: .75rem }
-  button:disabled { opacity: .6; cursor: wait }
+  button:disabled { opacity: .6; cursor: not-allowed }
   ol { padding: 0; list-style: none }
   li { border-top: 1px solid #33413b; padding: 1rem 0 }
   a { color: #1ed760 }
@@ -38,10 +45,17 @@
 <main>
   <h1>Meine Charts</h1>
   <form>
-    <p>Deine Song-Top-10 zeigt für jeden Tag die Songs mit der längsten Hördauer
-      in den letzten 30 Tagen. Öffne Songs.html nach dem Entpacken offline im Browser.</p>
     <label for="history">Spotify-ZIP mit erweitertem Hörverlauf</label>
     <input id="history" type="file" accept=".zip,application/zip" required>
+    <fieldset>
+      <legend>Ansichten</legend>
+      <label><input type="checkbox" name="view" value="songs-30" checked> Song-Top-10 · 30 Tage</label>
+      <label><input type="checkbox" name="view" value="songs-7"> Song-Top-10 · 7 Tage</label>
+      <label><input type="checkbox" name="view" value="artists-30"> Artist-Top-10 · 30 Tage</label>
+      <label><input type="checkbox" name="view" value="artists-bars"> Gesamtwertung der Artists · Balken</label>
+      <label><input type="checkbox" name="view" value="artists-lines"> Gesamtwertung der Artists · Linien</label>
+    </fieldset>
+    <p>Das ZIP enthält je Ansicht eine HTML-Datei zum Offline-Öffnen und eine CSV-Tabelle.</p>
     <button>Auswertung starten</button>
     <p role="status"></p>
   </form>
@@ -50,17 +64,67 @@
   <p id="offline"></p>
   <ol aria-live="polite"></ol>
 </main>
+<template id="settings">
+  <details>
+    <summary>Einstellungen</summary>
+    <div>
+      <label>Wertung
+        <select name="ranking">
+          <option value="minutes">Zeitwertung</option>
+          <option value="plays">Anzahlwertung</option>
+        </select>
+      </label>
+      <label>Höchstens Minuten pro Wiedergabe
+        <input type="number" name="cap" min="1" max="4294967295" placeholder="Unbegrenzt">
+      </label>
+    </div>
+    <p>Zeitwertung bei mehr als 30 Sekunden Hördauer, auch bei übersprungenen Songs.</p>
+    <label>Zeitzone <input name="zone" required value="Europe/Berlin"></label>
+    <label>Plattformen ausschließen
+      <textarea name="exclude" rows="2" placeholder="Ein exakter Name pro Zeile"></textarea>
+    </label>
+  </details>
+</template>
 <script>
   const form = document.querySelector('form');
   const file = form.querySelector('input');
   const button = form.querySelector('button');
   const message = form.querySelector('[role=status]');
+  const views = form.querySelector('fieldset');
+  for (const choice of form.querySelectorAll('[name=view]')) {
+    const details = document.querySelector('#settings').content.firstElementChild.cloneNode(true);
+    const ranking = details.querySelector('select');
+    if (choice.value.startsWith('songs-')) {
+      const rule = details.querySelector('p');
+      const timeRule = rule.textContent;
+      ranking.onchange = () => {
+        const plays = ranking.value === 'plays';
+        details.querySelector('[name$=".cap"]').disabled = plays;
+        rule.textContent = plays ? 'Anzahlwertung ab 30 Sekunden Hördauer, ohne übersprungene Songs.' : timeRule;
+      };
+    } else {
+      details.querySelector('div').remove();
+    }
+    for (const field of details.querySelectorAll('[name]')) field.name = choice.value + '.' + field.name;
+    choice.onchange = () => {
+      if (choice.checked) choice.closest('label').after(details);
+      else details.remove();
+      button.disabled = !views.querySelector(':checked');
+      message.textContent = button.disabled ? 'Wähle mindestens eine Ansicht.' : '';
+    };
+    choice.onchange();
+  }
+  form.addEventListener('invalid', event => {
+    const details = event.target.closest('details');
+    if (details) details.open = true;
+  }, true);
   form.onsubmit = async event => {
     event.preventDefault();
-    button.disabled = file.disabled = true;
+    const params = new URLSearchParams(new FormData(form));
+    button.disabled = views.disabled = file.disabled = true;
     message.textContent = 'ZIP wird hochgeladen …';
     try {
-      const response = await fetch('/charts', {
+      const response = await fetch('/charts?' + params, {
         method: 'POST', headers: {'Content-Type': 'application/zip'}, body: file.files[0],
       });
       if (!response.ok && response.headers.get('Content-Type')?.startsWith('text/plain')) {
@@ -73,7 +137,7 @@
     } catch {
       message.textContent = 'Upload fehlgeschlagen. Prüfe unten, ob der Auftrag angekommen ist.';
     } finally {
-      button.disabled = file.disabled = false;
+      button.disabled = views.disabled = file.disabled = false;
     }
   };
 

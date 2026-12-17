@@ -22,9 +22,9 @@ for (const [device, viewport] of [
       wiedergabe('2024-01-31', 'Ost', 'Flut', 90000),
     ];
     const files = await download(page, await submit(page, historyZip(history)));
-    expect(Object.keys(files)).toEqual(['Songs.html']);
+    expect(Object.keys(files)).toEqual(['songs-30/Songs.html', 'songs-30/winners.csv']);
 
-    writeFileSync(join(folder, 'Songs.html'), files['Songs.html']);
+    writeFileSync(join(folder, 'Songs.html'), files['songs-30/Songs.html', 'songs-30/winners.csv']);
     const labels = await songLabels(page);
     await page.context().setOffline(true);
     await page.goto(pathToFileURL(join(folder, 'Songs.html')).href);
@@ -41,7 +41,7 @@ for (const [device, viewport] of [
   });
 }
 
-test('Ein ungÃ¼ltiges ZIP erklÃ¤rt den Fehler auf dem Smartphone', async ({ page }) => {
+test('Ein ungültiges ZIP erklärt den Fehler auf dem Smartphone', async ({ page }) => {
   await page.setViewportSize(smartphone);
   await login(page, 'ben');
   await page.getByLabel('Spotify-ZIP').setInputFiles({
@@ -49,12 +49,12 @@ test('Ein ungÃ¼ltiges ZIP erklÃ¤rt den Fehler auf dem Smartphone', async ({ page
   });
   const button = page.getByRole('button', { name: 'Auswertung starten' });
   await button.click();
-  await expect(page.getByRole('status')).toContainText('erweiterten HÃ¶rverlauf');
+  await expect(page.getByRole('status')).toContainText('erweiterten Hörverlauf');
   await expect(button).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
-test('Nach einem abgewiesenen ZIP gelingt die nÃ¤chste Auswertung', async ({ page }) => {
+test('Nach einem abgewiesenen ZIP gelingt die nächste Auswertung', async ({ page }) => {
   await login(page, 'anna');
   await page.getByLabel('Spotify-ZIP').setInputFiles({
     name: 'spotify.zip', mimeType: 'application/zip',
@@ -63,5 +63,92 @@ test('Nach einem abgewiesenen ZIP gelingt die nÃ¤chste Auswertung', async ({ pag
   await page.getByRole('button', { name: 'Auswertung starten' }).click();
   await expect(page.getByRole('status')).toContainText('Audio');
   const job = await submit(page, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
-  expect(Object.keys(await download(page, job))).toEqual(['Songs.html']);
+  expect(Object.keys(await download(page, job))).toEqual(['songs-30/Songs.html', 'songs-30/winners.csv']);
+});
+
+test('Alle fünf Ansichten liefern HTML und CSV getrennt im selben ZIP', async ({ page, folder }) => {
+  await login(page, 'anna');
+  const history = historyZip([wiedergabe('2023-12-31', 'West', 'Welle', 120000),
+      wiedergabe('2024-01-01', 'Ost', 'Flut')]);
+  await expect(page.getByRole('checkbox', { name: /Song.*30/ })).toBeChecked();
+  for (const name of [/Song.*7/, /Artist.*30 Tage/, /Balken/, /Linien/]) {
+    await page.getByRole('checkbox', { name }).check();
+  }
+  const files = await download(page, await submit(page, history));
+  expect(Object.keys(files).sort()).toEqual([
+    'songs-7/Songs.html', 'songs-7/winners.csv', 'songs-30/Songs.html', 'songs-30/winners.csv',
+    'artists-30/30-Day-Artists.html', 'artists-30/Top-10.csv',
+    'artists-bars/All-Time-Artists.html', 'artists-bars/Top-30.csv',
+    'artists-lines/All-Time-Artists-Lines.html', 'artists-lines/Top-30.csv',
+  ].sort());
+  await page.addInitScript(() => {
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (...args) {
+      if (args[2] === 1788 || args[2] === 1807) this.canvas.dataset.leader = args[0];
+      draw.apply(this, args);
+    };
+  });
+  for (const [name, html] of [
+    ['artists-bars', 'All-Time-Artists.html'], ['artists-lines', 'All-Time-Artists-Lines.html'],
+  ]) {
+    expect(new TextDecoder().decode(files[name + '/Top-30.csv'])).toContain('1;West;2,00;1;1');
+    const file = join(folder, html);
+    writeFileSync(file, files[name + '/' + html]);
+    await page.goto(pathToFileURL(file).href);
+    await page.getByRole('slider').fill('0');
+    await expect(page.locator('#date')).toHaveText('31.12.2023');
+    await expect(page.locator('canvas')).toHaveAttribute('data-leader', 'West');
+    await page.getByRole('slider').press('End');
+    await expect(page.locator('#date')).toHaveText('01.01.2024');
+    await expect(page.locator('canvas')).toHaveAttribute('data-leader', 'West');
+  }
+});
+
+test('Songfilter gelten nur für die gewählte Ansicht', async ({ page }) => {
+  await page.setViewportSize(smartphone);
+  await login(page, 'ben');
+  const short = { ...wiedergabe('2024-01-01', 'West', 'Welle', 30000), ts: '2023-12-31T23:30:00Z' };
+  const long = wiedergabe('2024-01-01', 'Ost', 'Flut', 240000);
+  const history = historyZip([short, short, long, ...Array(3).fill({
+      ...wiedergabe('2024-01-01', 'Nord', 'Wind'), platform: 'web',
+    })]);
+  const settings = page.getByText('Einstellungen', { exact: true });
+  await settings.first().click();
+  await expect(page.getByLabel('Zeitzone').first()).toHaveValue('Europe/Berlin');
+  await page.getByRole('combobox', { name: 'Wertung' }).first().selectOption('plays');
+  await expect(page.getByLabel('Höchstens')).toBeDisabled();
+  await page.getByLabel('Plattformen ausschließen').first().fill('web');
+  await page.getByRole('checkbox', { name: /Song.*7/ }).check();
+  await settings.last().click();
+  await page.getByLabel('Höchstens').last().fill('1');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  const files = await download(page, await submit(page, history));
+  const winners = (name: string) => new TextDecoder().decode(files[name + '/winners.csv']);
+  expect(winners('songs-30')).toContain(';West;Welle;');
+  expect(winners('songs-30')).not.toContain(';Nord;Wind;');
+  expect(winners('songs-7')).toContain(';Nord;Wind;');
+});
+
+test('Ohne Ansicht ist kein Upload möglich', async ({ page }) => {
+  await login(page, 'anna');
+  await page.getByRole('checkbox', { name: /Song.*30/ }).uncheck();
+  await expect(page.getByRole('button', { name: 'Auswertung starten' })).toBeDisabled();
+  await expect(page.getByRole('status')).toContainText('mindestens eine Ansicht');
+  await page.getByRole('checkbox', { name: /Linien/ }).check();
+  await expect(page.getByRole('button', { name: 'Auswertung starten' })).toBeEnabled();
+});
+
+test('Der Server lehnt unzulässige Kombinationen ab', async ({ page }) => {
+  await login(page, 'ben');
+  for (const query of ['', 'view=artists-7', 'view=songs-7&view=songs-7',
+    'view=artists-bars&artists-bars.ranking=plays', 'view=songs-7&songs-7.ranking=plays&songs-7.cap=1']) {
+    const data = [...historyZip([wiedergabe('2024-01-01', 'West', 'Welle')])];
+    const status = await page.evaluate(async ({ query, data }) => {
+      const response = await fetch('/charts?' + query, {
+        method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: new Uint8Array(data),
+      });
+      return response.status;
+    }, { query, data });
+    expect(status, query).toBe(400);
+  }
 });

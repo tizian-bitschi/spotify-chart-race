@@ -25,18 +25,29 @@ Systemstart vor dem Container mit `install -d -o root -g caddy -m 2750 /run/char
 an. Das gesetzte Setgid-Bit vererbt die Caddy-Gruppe an den Socket. Verwende
 im Host-Caddy nach der Authentifizierung `reverse_proxy unix//run/charts/web.sock`.
 
-## Songcharts herunterladen
+## Charts herunterladen
 
-Wähle das ZIP mit dem erweiterten Hörverlauf und klicke auf „Auswertung
-starten“. Sobald „Auftrag angenommen“ erscheint, kannst du den Browser
-schließen. Melde dich später wieder an und öffne unter „Meine Aufträge“
-den Link „ZIP herunterladen“. Entpacke das Ergebnis und öffne `Songs.html`
-offline. Die Datei enthält private Hörgewohnheiten.
+Wähle das ZIP mit dem erweiterten Hörverlauf und mindestens eine Ansicht.
+Die Song-Top-10 über 30 Tage ist vorausgewählt. Zusätzlich stehen die
+Song-Top-10 über 7 Tage, die Artist-Top-10 über 30 Tage und die Gesamtwertung
+der Artists als Balken oder Linien zur Auswahl.
+
+Unter „Einstellungen“ legst du pro Ansicht die Zeitzone (Standard
+`Europe/Berlin`) und die ausgeschlossenen Plattformen fest. Trage je Zeile
+einen exakten Wert des Spotify-Felds `platform` ein. Ohne Eintrag zählen alle.
+Die Zeitwertung zählt Wiedergaben über 30 Sekunden. Bei Songs kannst du
+die Minuten pro Wiedergabe begrenzen oder zur Anzahlwertung wechseln.
+Diese zählt ab 30 Sekunden und schließt übersprungene Songs aus.
+
+Klicke auf „Charts herunterladen“ und entpacke das ZIP.
+Jeder Ordner enthält
+die offline nutzbare HTML-Ansicht und eine CSV-Tabelle mit den Spitzenreitern
+(Songs) oder dem Endstand (Artists). Die Dateien enthalten private Hörgewohnheiten.
 
 Der Browser sendet das ZIP als `application/zip` an `POST /charts`. Die
 Antwort `202 Accepted` enthält die Adresse des Auftrags im Header `Location`.
 `GET /jobs` listet die eigenen Aufträge auf. Ein Hintergrundprozess wertet
-jeweils einen Hörverlauf mit den [Standardwerten](../docs/songs.md) aus.
+jeweils einen Hörverlauf mit den gew�hlten Einstellungen aus.
 Platz 1 bezeichnet den nächsten wartenden Auftrag. Nach der Verarbeitung
 löscht die Anwendung die Arbeitsdateien. Ergebnisse liegen im Volume `jobs`.
 Derzeit gehen die Auftragsinformationen bei einem Neustart verloren.

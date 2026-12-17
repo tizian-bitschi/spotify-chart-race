@@ -20,7 +20,7 @@ class Job:
 
     @property
     def output(self):
-        return self.folder / "Songcharts.zip"
+        return self.folder / "Charts.zip"
 
     def status(self, waiting):
         return dict(url=f"/jobs/{self.folder.name}", created=self.created, state=self.state,
