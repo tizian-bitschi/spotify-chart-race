@@ -2,6 +2,7 @@ import ctypes
 import json
 import os
 import re
+import select
 import signal
 import sys
 from dataclasses import dataclass, field
@@ -19,6 +20,10 @@ RETENTION = timedelta(hours=1)
 ROOT = Path("/jobs")
 UPLOAD_PREFIX = "upload-"
 INPUT_ARCHIVE = "history.zip"
+
+
+def timeout_seconds():
+    return 3600
 
 
 def remove_tree(folder):
@@ -61,13 +66,14 @@ class Job:
     state: str = "waiting"
     finished: Optional[str] = None
     cleanup_pending: bool = True
+    timed_out: bool = False
     missing_soundtrack: bool = False
     warnings: dict[str, list[str]] = field(default_factory=dict)
 
     def save(self):
         temporary = self.folder / "job.tmp"
         metadata = dict(owner=self.owner, created=self.created, state=self.state, finished=self.finished,
-                        missing_soundtrack=self.missing_soundtrack, warnings=self.warnings)
+                        timed_out=self.timed_out, missing_soundtrack=self.missing_soundtrack, warnings=self.warnings)
         temporary.write_text(json.dumps(metadata), encoding="utf-8")
         temporary.replace(self.folder / "job.json")
 
@@ -105,7 +111,7 @@ class Job:
         remaining = (self.expires - datetime.now(timezone.utc)) if self.finished else None
         return dict(url=f"/jobs/{self.folder.name}", created=self.created, state=self.state,
                     expiresInMs=max(0, remaining.total_seconds() * 1000) if remaining is not None else None,
-                    missingSoundtrack=self.missing_soundtrack, warnings=self.warnings,
+                    timedOut=self.timed_out, missingSoundtrack=self.missing_soundtrack, warnings=self.warnings,
                     phase=read_phase(self.folder / "work") if self.state == "running" else None,
                     position=waiting.index(self) + 1 if self.state == "waiting" else None)
 
@@ -246,14 +252,21 @@ class Jobs:
                     continue
 
             # Reserve the process group ID until cancellation can no longer signal it.
-            os.waitid(os.P_PID, self.process.pid, os.WEXITED | os.WNOWAIT)
+            pidfd = os.pidfd_open(self.process.pid)
+            try:
+                poller = select.poll()
+                poller.register(pidfd, select.POLLIN)
+                ready = poller.poll(timeout_seconds() * 1000)
+            finally:
+                os.close(pidfd)
             with self.changed:
                 # Also stop descendants left behind by a crashed worker.
                 os.killpg(self.process.pid, signal.SIGKILL)
                 code = self.process.wait()
                 job.missing_soundtrack = code == NO_SOUNDTRACK and not self.cancel_requested
                 stop_render_processes()
-                state = "done" if code == 0 else "failed"
+                job.timed_out = not ready and not self.cancel_requested
+                state = "done" if code == 0 and ready else "failed"
                 if state == "done" and not self.cancel_requested:
                     try:
                         job.warnings = json.loads((work / WARNINGS).read_text(encoding="utf-8"))

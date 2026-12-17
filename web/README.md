@@ -128,7 +128,7 @@ Compose die maximale Summe der Dateigrößen. Ohne Angabe gelten 10 GB.
 
 Das ZIP darf bis zu 95 MB (95.000.000 Byte) groß sein. Der Webdienst zählt
 auch bei stückweiser Übertragung ohne Größenangabe alle Nutzdaten. Entpackt
-gilt vorläufig ein Limit von 500 MB für alle Einträge zusammen. Unterstützt
+gilt ein Limit von 500 MB für alle Einträge zusammen. Unterstützt
 sind unverschlüsselte ZIPs mit Deflate oder ohne Komprimierung. Der Webdienst
 schreibt ausschließlich geprüfte Audio-JSON-Dateien in ein neues ZIP für die
 Rust-Auswertung. Er entpackt keine Archivpfade ins Dateisystem.

@@ -61,4 +61,6 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Media) as server:
             return super().now(tz) + timedelta(seconds=int(offset.read_text()))
 
     jobs.datetime = Clock
+    normal_timeout = jobs.timeout_seconds
+    jobs.timeout_seconds = lambda: 2 if Path("/tmp/short-timeout").exists() else normal_timeout()
     runpy.run_path("server.py", run_name="__main__")
