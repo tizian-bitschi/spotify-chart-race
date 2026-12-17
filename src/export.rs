@@ -22,7 +22,13 @@ pub struct Export {
     allow_missing: bool,
 }
 
-fn gaps(path: &Path, data: Option<&Value>) -> Result<usize> {
+#[derive(Default)]
+pub(crate) struct Gaps {
+    count: usize,
+    pub silent_artists: std::collections::BTreeSet<String>,
+}
+
+pub(crate) fn gaps(path: &Path, data: Option<&Value>) -> Result<Gaps> {
     let mut cues = csv::ReaderBuilder::new()
         .delimiter(b';')
         .from_path(path)
@@ -35,12 +41,12 @@ fn gaps(path: &Path, data: Option<&Value>) -> Result<usize> {
             .with_context(|| format!("{name} fehlt in cues.csv"))
     };
     let status = column("status")?;
-    let mut gaps = 0;
+    let mut gaps = Gaps::default();
     let mut silent = Vec::new();
     for cue in cues.records() {
         let cue = cue?;
         match &cue[status] {
-            "missing" | "short" => gaps += 1,
+            "missing" | "short" => gaps.count += 1,
             "silence" => silent.push((
                 cue[column("start_s")?].parse::<f64>()?,
                 cue[column("end_s")?].parse::<f64>()?,
@@ -77,12 +83,28 @@ fn gaps(path: &Path, data: Option<&Value>) -> Result<usize> {
             let span = days
                 .get(index(start)..end)
                 .context("Ungültiger Zeitraum in cues.csv")?;
-            if span.iter().any(|d| {
-                d.as_array()
-                    .or_else(|| d["rows"].as_array())
-                    .is_some_and(|rows| !rows.is_empty())
-            }) {
-                gaps += 1;
+            let mut leaders = span
+                .iter()
+                .filter_map(|d| {
+                    d.as_array()
+                        .or_else(|| d["rows"].as_array())
+                        .and_then(|rows| rows.first())
+                })
+                .peekable();
+            if leaders.peek().is_some() {
+                gaps.count += 1;
+            }
+            for leader in leaders {
+                let name = if let Some(id) = leader[0].as_u64() {
+                    &data["names"][id as usize]
+                } else if let Some(key) = leader["k"].as_str() {
+                    &data["tracks"][key]["artist"]
+                } else {
+                    continue;
+                };
+                if let Some(name) = name.as_str() {
+                    gaps.silent_artists.insert(name.to_owned());
+                }
             }
         }
     }
@@ -173,7 +195,7 @@ impl Export {
         };
         let cues = out.join("Musikeinsaetze.csv");
         fs::copy(film.join("cues.csv"), &cues)?;
-        let bad = gaps(&cues, Some(&data))?;
+        let bad = gaps(&cues, Some(&data))?.count;
         update(&format!(
             "Tonspur fertig. {bad} fehlende oder zu kurze Ausschnitte. Details in Musikeinsaetze.csv."
         ))?;
@@ -473,7 +495,7 @@ impl Render {
             let job = entry.path();
             let target = root.join(format!("{name}.mp4"));
             ensure!(
-                gaps(&job.join("cues.csv"), None)? == 0 || self.allow_missing,
+                gaps(&job.join("cues.csv"), None)?.count == 0 || self.allow_missing,
                 "Fehlende oder zu kurze Audiodateien in {name}. Siehe cues.csv."
             );
             ensure!(

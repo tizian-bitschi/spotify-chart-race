@@ -80,6 +80,7 @@ impl Command {
                 .then(crate::spotify::Spotify::new)
                 .transpose()?,
             attempted: BTreeSet::new(),
+            short: BTreeSet::new(),
         };
         if self.import_previews {
             fs::create_dir_all(&self.media)?;
@@ -134,9 +135,27 @@ struct Recordings<'a> {
     report: crate::media::Report<'a>,
     spotify: Option<crate::spotify::Spotify>,
     attempted: BTreeSet<&'a str>,
+    short: BTreeSet<String>,
 }
 
 impl<'a> Recordings<'a> {
+    fn write_silent_artists(&self, out: &Path, data: &serde_json::Value) -> Result<()> {
+        if self.spotify.is_none() {
+            return Ok(());
+        }
+        let gaps = crate::export::gaps(&out.join("film/cues.csv"), Some(data))?;
+        let mut reasons = BTreeMap::new();
+        for artist in gaps.silent_artists {
+            let status = if self.short.contains(&artist) {
+                "short"
+            } else {
+                "missing"
+            };
+            reasons.insert(artist, status);
+        }
+        write_json(out.join("silent-artists.json"), &reasons)
+    }
+
     fn find(&mut self, key: &'a str) -> Result<Option<PathBuf>> {
         let Some(song) = self.report.songs.get_mut(key) else {
             return Ok(None);
@@ -322,6 +341,7 @@ fn cumulative(
     }
     write_json(out.join("standings.json"), &standings)?;
     write_json(out.join("artists.json"), &data)?;
+    recordings.write_silent_artists(out, &data)?;
     view::overall(out, data, &standings, audio, &pictures)?;
     write_csv(
         &out.join("Top-30.csv"),
@@ -360,6 +380,8 @@ fn cumulative_music<'a>(
                 if recordings.len() == 18 {
                     break;
                 }
+            } else {
+                sources.short.insert(artist.to_owned());
             }
         }
         let mut recent = std::collections::VecDeque::new();
@@ -615,6 +637,7 @@ fn rolling(
     .write(&out.join("film"), &clips, 0)?;
     let charts = json!({"window_days":30,"days_per_sample":1,"ranking":"minutes","weeks":weeks,"tracks":tracks,"step":step,"artist_mode":true});
     write_json(out.join("charts.json"), &charts)?;
+    recordings.write_silent_artists(out, &charts)?;
     view::window(out, &charts, &changes, &photos)?;
     let duration = crate::project::duration(step, clips.len())?;
     crate::project::race(

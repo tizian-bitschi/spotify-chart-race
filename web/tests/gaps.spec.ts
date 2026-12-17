@@ -55,6 +55,22 @@ test('Songfilm zeigt Ersatzcover und meldet fehlende sowie zu kurze Hörproben',
   expect(strip[55]).toBeLessThan(55);
 });
 
+test('Beide Gesamtwertungen melden eine zu kurze Hörprobe des letzten Spitzenreiters', async ({ page }) => {
+  test.setTimeout(300_000);
+  await login(page, 'anna');
+  await page.locator('[value=songs-30]').uncheck();
+  await page.getByLabel(/Balken/).check();
+  await page.getByLabel(/Linien/).check();
+  await submit(page, historyZip([
+    wiedergabe('2024-01-01', 'West', 'Welle', 60000, 'a'.repeat(22)),
+    wiedergabe('2024-01-02', 'Ost', 'Flut', 120000, 'g'.repeat(22)),
+  ]));
+  const row = page.getByRole('listitem').first();
+  await expect(row).toContainText('Fertig', { timeout: 240_000 });
+  await expect(row.getByText('Hörprobe zu kurz · Ost')).toHaveCount(2);
+  await expect(row).not.toContainText('Hörprobe fehlt');
+});
+
 test('Artist-Filme nennen alle Spitzenreiter eines stillen Musikeinsatzes', async ({ page }) => {
   test.setTimeout(300_000);
   await login(page, 'anna');

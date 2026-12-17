@@ -160,20 +160,6 @@ def build_film(folder, view, command):
     return film
 
 
-def silent_leaders(data, cue):
-    # A silent cue can span several leaders, empty days and the final hold.
-    start = round(float(cue["start_s"]) / data["step"])
-    end = round(float(cue["end_s"]) / data["step"])
-    if "days" in data:
-        for day in data["days"][start:end]:
-            if day:
-                yield data["names"][day[0][0]]
-    else:
-        for day in data["weeks"][start:end]:
-            if day["rows"]:
-                yield data["tracks"][day["rows"][0]["k"]]["artist"]
-
-
 def media_gaps(folder, view):
     songs = view.name in SONG_NAMES
     overall = view.name in ("artists-bars", "artists-lines")
@@ -181,9 +167,8 @@ def media_gaps(folder, view):
     if songs:
         project = folder / "films/build/master"
     images = {file.stem for file in (project / "assets").iterdir()}
-    charts = folder / ("artists.json" if overall else "charts.json")
-    data = json.loads(charts.read_text(encoding="utf-8-sig"))
     if songs:
+        data = json.loads((folder / "charts.json").read_text(encoding="utf-8-sig"))
         visible = {row["k"] for day in data["weeks"] for row in day["rows"]}
         for key in visible - images:
             song = data["tracks"][key]
@@ -193,14 +178,19 @@ def media_gaps(folder, view):
         for key in profiles.keys() - images:
             yield f"Porträt fehlt · {profiles[key]['name']}"
 
+        silent = json.loads((folder / "silent-artists.json").read_text(encoding="utf-8"))
+        for artist, status in silent.items():
+            yield preview_warning(status, artist)
+
     with (project / "cues.csv").open(encoding="utf-8-sig", newline="") as stream:
         for cue in csv.DictReader(stream, delimiter=";"):
             if cue["status"] in ("missing", "short"):
-                reason = "fehlt" if cue["status"] == "missing" else "zu kurz"
-                yield f"Hörprobe {reason} · {cue['artist']} – {cue['title']}"
-            elif not songs and cue["status"] == "silence":
-                for artist in silent_leaders(data, cue):
-                    yield f"Hörprobe fehlt · {artist}"
+                yield preview_warning(cue["status"], f"{cue['artist']} – {cue['title']}")
+
+
+def preview_warning(status, name):
+    reason = "fehlt" if status == "missing" else "zu kurz"
+    return f"Hörprobe {reason} · {name}"
 
 
 def build_charts(source, output, views):
