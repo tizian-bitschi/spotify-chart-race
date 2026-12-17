@@ -117,3 +117,104 @@ durch die gewünschten Konten ersetzen, etwa mit `subject: ["user:beispiel"]`.
 `disabled: true` setzen. Nach jeder manuellen Änderung auf dem VPS im aktuellen
 deploy-Verzeichnis `docker compose restart authelia` ausführen und mit
 `docker compose ps` den Zustand prüfen.
+
+## Ressourcen und Fehlerbehandlung
+
+Der Webcontainer teilt sich sein Budget mit allen Renderprozessen. Die CPU-Quote
+beträgt 200.000 µs je 100.000 µs, also die Rechenzeit zweier Kerne. Von den
+7,7 GiB RAM des VPS darf er 2 GiB ohne zusätzlichen Swap nutzen. Das lässt
+mehr als das Vierfache der ersten gemessenen Spitze zu. Die übrigen Dienste
+haben weiterhin Zugriff auf den Großteil des Arbeitsspeichers.
+
+- Ein Auftrag läuft zur Zeit. Pro Konto sind ein wartender oder laufender
+  Auftrag und fünf Annahmen innerhalb von 60 Minuten erlaubt. Bei HTTP 429
+  das Ende des laufenden Auftrags oder das Ende der Frist abwarten.
+- Das ZIP darf 95 MB groß sein. Der Webdienst zählt beim Entpacken alle
+  Einträge zusammen und bricht über 500 MB mit HTTP 413 ab. Beide Werte sind
+  dezimal. Das Entpacklimit bleibt bei knapp einem Viertel des RAM-Budgets
+  und erlaubt stark komprimierte JSON-Dateien. Die Größe des Archivs allein
+  sagt wenig über den RAM-Bedarf aus. Rust benötigt für die eingelesenen
+  JSON-Werte und die Auswertung zusätzlichen Speicher.
+- Ab Start der Verarbeitung gilt eine Stunde pro Auftrag einschließlich
+  Medienabruf, aller Ansichten und ZIP-Erstellung. Die Wartezeit zählt separat.
+  Das lässt für längere Verläufe etwa 180-mal so viel Zeit wie beim kurzen
+  Test. Bei Überschreitung beendet der Server die Prozessgruppe und verwaiste
+  Browserprozesse. Der Auftrag schlägt fehl. Weniger Ansichten wählen oder
+  zunächst nur HTML und CSV anfordern.
+- Nach Abschluss, Fehler oder Abbruch löscht die Anwendung Eingaben und
+  Arbeitsdateien sofort. Status und erfolgreiche Ergebnisse verfallen eine
+  Stunde nach Abschluss. Bei Löschfehlern versucht die Anwendung es erneut.
+  Nach einem Neustart scheitert der unterbrochene Auftrag, wartende Aufträge
+  behalten ihre Reihenfolge. Der gemeinsame Mediencache bleibt erhalten.
+- Bei fehlender Tonspur die Hinweise zum Export beachten. Bei anderen Fehlern
+  zuerst ZIP und Filter prüfen. Bei unerwarteten Neustarts auf dem VPS unter
+  /opt/spotify-charts/current/deploy mit `docker compose ps`,
+  `docker compose logs --tail 50 web`, `df -h` und
+  `docker compose exec web cat /sys/fs/cgroup/memory.events` die Ursache
+  eingrenzen. Ein Anstieg von oom_kill zeigt vom Kernel beendete Prozesse.
+  Protokolle enthalten potenziell private Angaben. Keine Rohdaten weitergeben.
+
+## Filmabnahme vor der Freigabe
+
+Nur mit dem gesperrten, automatisch verwalteten Konto vor Einrichtung
+persönlicher Zugänge ausführen. Die Prüfung ersetzt vorübergehend den
+Webcontainer. Den gewünschten Commit bereitstellen und auf dem Testrechner
+neben Node.js und Chrome auch ffmpeg und ffprobe im Suchpfad bereitstellen.
+
+```sh
+npm ci
+BROWSER_CHANNEL=chrome bash deploy/films.sh
+```
+
+Der Test nutzt die geschützte Domain, Playwright und synthetische Antworten
+eines lokalen Medienservers im Container. Er prüft die temporären Dateisysteme
+für /jobs und /media-cache vor der Aktivierung. Beim Beenden sperrt er das
+Konto und startet den Webcontainer wieder mit den regulären Volumes. Bei
+Verbindungsabbruch auf dem VPS die Sperre und Rückkehr kontrollieren.
+
+```sh
+cd /opt/spotify-charts/current/deploy
+bash account.sh disable
+docker compose up -d --wait --force-recreate web
+grep 'disabled:' /etc/spotify-charts/users.yml
+docker compose ps
+docker compose exec web test ! -f /app/media.py
+```
+
+### Messergebnisse vom 17.12.2026
+
+Playwright prüfte Chrome mit 1280 × 720 und 360 × 800 Pixeln. Das
+synthetische ZIP enthielt 316 Byte, entpackt 374 Byte. Am 31.12.2023 führt
+West mit 60 Sekunden, am 01.01.2024 Ost mit 120 Sekunden. Pro Anmeldung
+entstand ein Auftrag mit den Songansichten für 7 und 30 Tage. Der Browser
+schloss die Seite während des Renderings. Eine neue Sitzung meldete sich
+erneut an und lud das ZIP mit sechs MP4-Dateien herunter.
+
+| VPS-Version | Desktop | Smartphone | Spitze des Webcontainers |
+| --- | ---: | ---: | ---: |
+| 14edc17, zwei Kerne, ohne RAM- und Zeitlimit | 19,504 s | 17,920 s | 495.001.600 Byte |
+| 2bb7c65, zwei Kerne, 2 GiB, eine Stunde | 19,509 s | 16,492 s | 477.921.280 Byte |
+
+Die Zeit beginnt vor dem Upload und endet beim sichtbaren Status „Fertig“.
+Sie enthält die erneute Anmeldung. Die Spitze stammt aus
+`/sys/fs/cgroup/memory.peak` nach beiden Aufträgen pro Lauf.
+`memory.events` meldete jeweils null Speicherabbrüche. Die erste Messung
+verwendete die leeren regulären Volumes. Die Testdateien wurden anschließend
+entfernt. Bei der Wiederholung lagen Aufträge und Medien in tmpfs, dessen
+Speicher zum Budget zählt. Beide Läufe verwendeten 500 MB als Entpacklimit.
+Der kleine Test belegt den Ablauf und keine Kapazität für einen mehrjährigen
+Hörverlauf. Die Python-Tests prüfen 500.000.000 und 500.000.001 Byte separat.
+
+FFprobe bestätigte für alle Filme 1080 × 1920 Pixel und 30 Bilder pro
+Sekunde. Der Gesamtfilm enthält 26 Bilder (0,867 s), jeder Jahresfilm
+13 Bilder (0,433 s). FFmpeg prüfte die Coverfarbe auf Platz eins und
+gleichzeitig die Frequenz über 100 ms mit 10 Hz Toleranz. Im Gesamtfilm
+erschienen bei 0,2 s Rot und 440 Hz, bei 0,65 s Blau und 880 Hz.
+Die Jahresfilme zeigten bei 0,2 s jeweils das entsprechende Paar.
+
+Während des Renderings waren Caddy, SSH und Docker aktiv. Authelia meldete
+einen gesunden Zustand. map.bitschi.org lieferte bereits vor dem Deployment
+HTTP 502 und blieb unverändert. Nach der Prüfung lief wieder server.py mit
+leeren Auftrags- und Medienvolumes. Der unangemeldete Aufruf lieferte HTTP
+302 zur Anmeldung. Das Testkonto blieb gesperrt. Es gibt keine Freigabe für
+weitere Konten.

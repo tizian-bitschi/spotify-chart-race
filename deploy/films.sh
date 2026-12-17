@@ -8,14 +8,22 @@ remote() {
 }
 remote 'grep -qx "# Managed acceptance account" /etc/spotify-charts/users.yml && grep -q "disabled: true" /etc/spotify-charts/users.yml'
 cleanup() {
-    remote 'bash account.sh disable' || { echo "Sperre prüfen!" >&2; return 1; }
-    remote 'docker compose up -d --wait --force-recreate web && grep "disabled: true" /etc/spotify-charts/users.yml'
+    local failed=0
+    remote 'bash account.sh disable' || failed=1
+    remote 'docker compose up -d --wait --force-recreate web && grep "disabled: true" /etc/spotify-charts/users.yml' || failed=1
+    if (( failed )); then echo "Sperre und Webcontainer prüfen!" >&2; exit 1; fi
 }
 trap cleanup EXIT
-remote 'docker compose -f compose.yaml -f - up --force-recreate -d --wait web' <<'EOF'
+remote 'docker compose -f compose.yaml -f - up --renew-anon-volumes --force-recreate -d --wait web' <<'EOF'
 services:
   web:
-    command: python media.py
+    command:
+      - sh
+      - -ec
+      - |
+        grep -q ' /jobs tmpfs ' /proc/mounts
+        grep -q ' /media-cache tmpfs ' /proc/mounts
+        exec python media.py
     volumes: !override
       - /run/charts:/run/charts
       - ../web/tests/media.py:/app/media.py:ro
