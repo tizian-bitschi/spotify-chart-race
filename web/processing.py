@@ -10,3 +10,13 @@ def build_charts(source, output):
     )
     with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
         archive.write(folder / "Songs.html", "Songs.html")
+
+
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    try:
+        build_charts(Path(sys.argv[1]), Path(sys.argv[2]))
+    except subprocess.CalledProcessError:
+        sys.exit(1)
