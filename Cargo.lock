@@ -222,6 +222,7 @@ dependencies = [
  "hound",
  "image",
  "indexmap",
+ "libc",
  "reqwest",
  "scraper",
  "serde",
