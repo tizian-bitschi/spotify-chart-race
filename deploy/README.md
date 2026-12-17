@@ -35,6 +35,22 @@ Caddy-Gruppe dürfen den Socket nutzen. Schlüssel und Konten liegen ausschließ
 auf dem VPS unter /etc/spotify-charts. Das Compose-Volume auth enthält die
 Authelia-Datenbank. Schlüssel und Datenbank zusammen sichern.
 
+## Nach einem Caddy-Fehler zur vorigen Version zurückkehren
+
+Vor jeder Aktualisierung die Commit-ID des letzten erfolgreichen Deployments
+festhalten. Schlägt die Validierung oder der Reload von Caddy fehl, stellt
+das Skript die gesicherten Caddy-Dateien wieder her. Der Link `current` zeigt
+weiter auf das vorige Release. Compose hat die neuen Container zu diesem
+Zeitpunkt bereits gestartet. Sie laufen weiter.
+
+Für die Rückkehr zur vorigen Version im lokalen Repository mit sauberem
+Arbeitsverzeichnis die festgehaltene Commit-ID einsetzen und erneut deployen.
+
+```sh
+git switch --detach COMMIT_ID && bash deploy/deploy.sh
+git switch -
+```
+
 ## Abnahme
 
 Bis zur Freigabe erlaubt die Authelia-Regel ausschließlich das Konto abnahme.
