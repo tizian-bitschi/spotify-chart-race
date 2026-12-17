@@ -1,8 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source deploy/ssh.sh
 account() {
-    ssh -o StrictHostKeyChecking=yes -o BatchMode=yes root@87.106.30.44 \
+    deploy_ssh \
         bash /opt/spotify-charts/current/deploy/account.sh "$1"
 }
 trap 'account disable' EXIT
