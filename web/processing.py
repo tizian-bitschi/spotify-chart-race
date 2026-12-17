@@ -24,6 +24,7 @@ VARIANTS = {
     "artists-bars": Variant("artists", (), "All-Time-Artists.html", "Top-30.csv"),
     "artists-lines": Variant("artists", ("--lines",), "All-Time-Artists-Lines.html", "Top-30.csv"),
 }
+SONG_NAMES = {name for name, variant in VARIANTS.items() if variant.command == "songs"}
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,7 @@ def parse_view(name, params, film):
         if platform:
             options.append("--exclude-platform=" + platform)
 
-    if VARIANTS[name].command == "songs":
+    if name in SONG_NAMES:
         ranking = setting("ranking", "minutes")
         if ranking not in ("minutes", "plays"):
             raise ValueError("Ungültige Wertung.")
@@ -68,10 +69,11 @@ def parse_views(query):
         raise ValueError("Wähle mindestens eine Ansicht.")
     if len(names) != len(set(names)) or not set(names) <= VARIANTS.keys():
         raise ValueError("Ungültige Auswahl.")
+    selected_songs = SONG_NAMES.intersection(names)
     outputs = params.pop("output", [])
-    if outputs and (outputs != ["film"] or not any(name.startswith("songs-") for name in names)):
+    if outputs and (outputs != ["film"] or not selected_songs):
         raise ValueError("Für den Gesamtfilm ist eine Song-Top-10 erforderlich.")
-    views = [parse_view(name, params, bool(outputs) and name.startswith("songs-")) for name in names]
+    views = [parse_view(name, params, bool(outputs) and name in selected_songs) for name in names]
     if params:
         raise ValueError("Diese Ansicht unterstützt die gewählten Einstellungen nicht.")
     return views
