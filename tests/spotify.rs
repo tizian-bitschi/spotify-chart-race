@@ -210,6 +210,17 @@ fn least_recently_used_cover_is_evicted() {
 }
 
 #[test]
+fn zero_limit_evicts_all_covers_and_keeps_new_downloads_out_of_the_cache() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path();
+    let limit = 2 * jpeg().len();
+    assert_eq!(cached_cover(cache, limit, "a"), 2);
+    assert_eq!(cached_cover(cache, limit, "b"), 2);
+    assert_eq!(cached_cover(cache, 0, "b"), 2);
+    assert!(fs::read_dir(cache).unwrap().next().is_none());
+}
+
+#[test]
 fn lower_limit_applies_even_on_a_hit_and_oversize_previews_stay_private() {
     let dir = tempfile::tempdir().unwrap();
     let cache = dir.path();

@@ -1,5 +1,5 @@
 use anyhow::Result;
-use indexmap::IndexMap;
+use std::collections::{BTreeMap, HashMap};
 use std::{env, fs, io::Write, path::PathBuf, sync::Mutex, time::SystemTime};
 
 type Media = (Vec<u8>, &'static str);
@@ -9,7 +9,9 @@ pub(super) struct Cache {
     folder: PathBuf,
     limit: u64,
     used: u64,
-    files: IndexMap<PathBuf, u64>,
+    sequence: u64,
+    last_access: HashMap<PathBuf, u64>,
+    by_access: BTreeMap<u64, (PathBuf, u64)>,
 }
 
 impl Cache {
@@ -43,22 +45,36 @@ impl Cache {
         let mut cache = Self {
             folder: folder.into(),
             limit,
-            used: entries.iter().map(|e| e.2).sum(),
-            files: entries
-                .into_iter()
-                .map(|(_, path, size)| (path, size))
-                .collect(),
+            used: 0,
+            sequence: 0,
+            last_access: HashMap::with_capacity(entries.len()),
+            by_access: BTreeMap::new(),
         };
+        for (_, path, size) in entries {
+            cache.record_access(path, size);
+        }
         cache.make_room(0)?;
         Ok(Some(Mutex::new(cache)))
     }
 
+    fn record_access(&mut self, path: PathBuf, size: u64) {
+        self.sequence += 1;
+        if let Some(previous) = self.last_access.insert(path.clone(), self.sequence) {
+            self.by_access.remove(&previous);
+        } else {
+            self.used += size;
+        }
+        self.by_access.insert(self.sequence, (path, size));
+    }
+
     fn make_room(&mut self, size: u64) -> Result<()> {
         while self.used + size > self.limit {
-            let (path, len) = self.files.first().unwrap();
+            let oldest = self.by_access.first_entry().unwrap();
+            let (path, len) = oldest.get();
             fs::remove_file(path)?;
             self.used -= len;
-            self.files.shift_remove_index(0);
+            self.last_access.remove(path);
+            oldest.remove();
         }
         Ok(())
     }
@@ -66,14 +82,13 @@ impl Cache {
     fn get(&mut self, key: &str) -> Result<Option<Media>> {
         for ext in ["jpg", "png", "webp", "mp3", "id"] {
             let path = self.folder.join(format!("spotify-{key}.{ext}"));
-            if let Some(&size) = self.files.get(&path) {
+            if let Some(access) = self.last_access.get(&path) {
                 let bytes = fs::read(&path)?;
                 fs::File::options()
                     .write(true)
                     .open(&path)?
                     .set_modified(SystemTime::now())?;
-                self.files.shift_remove(&path);
-                self.files.insert(path, size);
+                self.record_access(path, self.by_access[access].1);
                 return Ok(Some((bytes, ext)));
             }
         }
@@ -87,7 +102,7 @@ impl Cache {
         }
         let path = self.folder.join(format!("spotify-{key}.{ext}"));
         // Another worker may have stored the same response during the download.
-        if self.files.contains_key(&path) {
+        if self.last_access.contains_key(&path) {
             return Ok(());
         }
         self.make_room(size)?;
@@ -97,8 +112,7 @@ impl Cache {
             .tempfile_in(&self.folder)?;
         file.write_all(bytes)?;
         file.persist(&path)?;
-        self.files.insert(path, size);
-        self.used += size;
+        self.record_access(path, size);
         Ok(())
     }
 }
