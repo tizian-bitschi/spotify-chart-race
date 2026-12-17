@@ -3,11 +3,12 @@ services:
   web:
     build:
       context: ..
-      dockerfile: ${WEB_DOCKERFILE:-deploy/Dockerfile}
+      dockerfile: web/Dockerfile
     restart: unless-stopped
     cpus: 2
     volumes:
       - /run/charts:/run/charts
+      - jobs:/jobs
 
   authelia:
     image: authelia/authelia:4.39.28
@@ -24,3 +25,4 @@ services:
 
 volumes:
   auth:
+  jobs:

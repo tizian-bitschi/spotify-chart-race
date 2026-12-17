@@ -11,7 +11,6 @@ if [[ ! -e /etc/spotify-charts/users.yml ]]; then bash account.sh disable; fi
 echo 'd /run/charts 2750 root caddy -' > /etc/tmpfiles.d/spotify-charts.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/spotify-charts.conf
 
-if [[ -f ../web/Dockerfile ]]; then export WEB_DOCKERFILE=web/Dockerfile; fi
 docker compose build web
 docker compose up -d --wait --wait-timeout 120
 curl -fsS --retry 5 --retry-connrefused --unix-socket /run/charts/web.sock -H 'Remote-User: abnahme' http://localhost/ >/dev/null
