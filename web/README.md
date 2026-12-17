@@ -27,14 +27,23 @@ im Host-Caddy nach der Authentifizierung `reverse_proxy unix//run/charts/web.soc
 
 ## Songcharts herunterladen
 
-Wähle das ZIP mit dem erweiterten Hörverlauf und klicke auf „Songcharts
-herunterladen“. Die Anwendung verwendet die [Standardwerte der
-Rust-Auswertung](../docs/songs.md). Entpacke das Ergebnis und öffne
-`Songs.html` offline. Die Datei enthält private Hörgewohnheiten.
+Wähle das ZIP mit dem erweiterten Hörverlauf und klicke auf „Auswertung
+starten“. Sobald „Auftrag angenommen“ erscheint, kannst du den Browser
+schließen. Melde dich später wieder an und öffne unter „Meine Aufträge“
+den Link „ZIP herunterladen“. Entpacke das Ergebnis und öffne `Songs.html`
+offline. Die Datei enthält private Hörgewohnheiten.
 
-Der Browser sendet das ZIP direkt als `application/zip` an `POST /charts`.
-Nur die Antwort auf diese Anfrage enthält den Download. Nach der Übertragung
-oder bei einem Fehler löscht die Anwendung das temporäre Arbeitsverzeichnis.
+Der Browser sendet das ZIP als `application/zip` an `POST /charts`. Die
+Antwort `202 Accepted` enthält die Adresse des Auftrags im Header `Location`.
+`GET /jobs` listet die eigenen Aufträge auf. Ein Hintergrundprozess wertet
+jeweils einen Hörverlauf mit den [Standardwerten](../docs/songs.md) aus.
+Platz 1 bezeichnet den nächsten wartenden Auftrag. Nach der Verarbeitung
+löscht die Anwendung die Arbeitsdateien. Ergebnisse liegen im Volume `jobs`.
+Derzeit gehen die Auftragsinformationen bei einem Neustart verloren.
+Lösche lokale Testergebnisse mit `docker compose down -v`.
+
+Der Warteschlangentest hält die Rust-Auswertung kurz im Webcontainer an.
+Die Webtests laufen deshalb nacheinander in einer eigenen lokalen Umgebung.
 
 ## Testzugänge verwalten
 

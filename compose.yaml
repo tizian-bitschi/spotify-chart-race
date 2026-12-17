@@ -19,11 +19,15 @@ services:
       - ./web/local:/config:ro
 
   web:
+    environment:
+      PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     build:
       context: .
       dockerfile: web/Dockerfile
     volumes:
       - proxy:/run/charts
+      - jobs:/jobs
 
 volumes:
   proxy:
+  jobs:

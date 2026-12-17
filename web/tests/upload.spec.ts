@@ -1,7 +1,7 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { unzipSync } from 'fflate';
+import { submit, download } from './jobs';
 import { expect, historyZip, songLabels, test, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
 
@@ -20,13 +20,7 @@ for (const [device, viewport] of [
       wiedergabe('2024-01-02', 'Ost', 'Flut'),
       wiedergabe('2024-01-31', 'Ost', 'Flut', 90000),
     ];
-    await page.getByLabel('Spotify-ZIP').setInputFiles({
-      name: 'spotify.zip', mimeType: 'application/zip',
-      buffer: historyZip(history),
-    });
-    const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Songcharts herunterladen' }).click();
-    const files = unzipSync(readFileSync(await (await download).path()));
+    const files = await download(page, await submit(page, historyZip(history)));
     expect(Object.keys(files)).toEqual(['Songs.html']);
 
     writeFileSync(join(folder, 'Songs.html'), files['Songs.html']);
@@ -52,9 +46,9 @@ test('Ein ungültiges ZIP erklärt den Fehler auf dem Smartphone', async ({ page
   await page.getByLabel('Spotify-ZIP').setInputFiles({
     name: 'defekt.zip', mimeType: 'application/zip', buffer: Buffer.from('kaputt'),
   });
-  const button = page.getByRole('button', { name: 'Songcharts herunterladen' });
+  const button = page.getByRole('button', { name: 'Auswertung starten' });
   await button.click();
-  await expect(page.getByRole('status')).toContainText('erweiterten Hörverlauf');
+  await expect(page.getByRole('listitem').first()).toContainText('erweiterten Hörverlauf');
   await expect(button).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });

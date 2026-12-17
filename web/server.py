@@ -1,12 +1,12 @@
+import json
 from html import escape
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from shutil import copyfileobj
 from socketserver import ThreadingUnixStreamServer
-from subprocess import CalledProcessError
 from tempfile import TemporaryDirectory
 
-from processing import build_charts
+from jobs import ROOT, Jobs
 from upload import receive
 
 
@@ -18,15 +18,40 @@ class Handler(BaseHTTPRequestHandler):
         user = self.headers.get("Remote-User")
         if not user:
             return self.send_error(403)
-        if self.path != "/":
-            return self.send_error(404)
+        if self.path == "/":
+            template = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+            return self.send_text(200, template.replace("{{user}}", escape(user)), "text/html")
+        if self.path == "/jobs":
+            return self.send_json(jobs.personal(user))
+        match self.path.split("/"):
+            case ["", "jobs", key, *rest]:
+                owned = jobs.find(user, key)
+                if owned:
+                    status, output = owned
+                    if not rest:
+                        return self.send_json(status)
+                    if rest == ["download"] and status["state"] == "done":
+                        return self.download(output)
+        self.send_error(404)
 
-        template = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-        self.send_text(200, template.replace("{{user}}", escape(user)), "text/html")
+    def download(self, output):
+        with output.open("rb") as archive:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", f'attachment; filename="{output.name}"')
+            self.send_header("Content-Length", str(output.stat().st_size))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            copyfileobj(archive, self.wfile)
 
-    def send_text(self, status, message, content_type="text/plain"):
+    def send_json(self, data, status=200):
+        self.send_text(status, json.dumps(data), "application/json", data["url"] if status == 202 else None)
+
+    def send_text(self, status, message, content_type="text/plain", location=None):
         body = message.encode()
         self.send_response(status)
+        if location:
+            self.send_header("Location", location)
         self.send_header("Content-Type", f"{content_type}; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -34,7 +59,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if not self.headers.get("Remote-User"):
+        user = self.headers.get("Remote-User")
+        if not user:
             return self.send_error(403)
         if self.path != "/charts":
             return self.send_error(404)
@@ -44,31 +70,19 @@ class Handler(BaseHTTPRequestHandler):
         if not length.isdecimal() or len(length) > 18:
             return self.send_error(411)
 
-        with TemporaryDirectory() as work:
-            source = Path(work) / "history.zip"
-            output = Path(work) / "Songcharts.zip"
+        with TemporaryDirectory(dir=ROOT) as work:
             try:
-                receive(self.rfile, int(length), source)
-                build_charts(source, output)
+                receive(self.rfile, int(length), Path(work) / "history.zip")
+                job = jobs.submit(user, Path(work))
             except ValueError as error:
                 return self.send_text(400, str(error))
-            except CalledProcessError:
-                return self.send_text(422, "Keine Songcharts möglich. Wähle das unveränderte "
-                                      "Spotify-ZIP mit deinem erweiterten Hörverlauf und "
-                                      "Wiedergaben über 30 Sekunden.")
             except OSError:
                 return self.send_text(500, "Die Auswertung ist fehlgeschlagen. Versuche es später erneut.")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/zip")
-            self.send_header("Content-Disposition", f'attachment; filename="{output.name}"')
-            self.send_header("Content-Length", str(output.stat().st_size))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            with output.open("rb") as archive:
-                copyfileobj(archive, self.wfile)
+            self.send_json(job, 202)
 
 
 if __name__ == "__main__":
+    jobs = Jobs()
     socket_path = Path("/run/charts/web.sock")
     socket_path.unlink(missing_ok=True)
     with ThreadingUnixStreamServer(str(socket_path), Handler) as server:
