@@ -2,13 +2,17 @@
 
 Die Testumgebung verwendet öffentliche Testpasswörter und feste Testschlüssel.
 Verwende sie nur lokal mit synthetischen Daten.
+Das Compose-Projekt `spotify-charts-test` verwendet für die simulierte Uhr
+ein eigenes Auftragsvolume. Stoppe vor dem Test die lokale Anwendung mit
+`docker compose stop`, damit Port 8443 frei ist. Der letzte Befehl löscht
+die Container und Volumes des Testprojekts.
 
 ```sh
-docker compose -f compose.yaml -f web/compose.test.yaml up -d --build --wait
+docker compose -p spotify-charts-test -f compose.yaml -f web/compose.test.yaml up -d --build --wait
 npm ci
 npx playwright install chromium
 npm run test:web
-docker compose down
+docker compose -p spotify-charts-test -f compose.yaml -f web/compose.test.yaml down -v
 ```
 
 Die Testkonfiguration startet einen lokalen Medienserver im Webcontainer.
@@ -72,7 +76,6 @@ Das Volume enthält dazu pro Auftrag Konto, Zeitstempel und Status.
 Eine Stunde nach Abschluss, Fehler oder Abbruch löscht die Anwendung den
 Auftragsordner einschließlich Ergebnis und Status. Die Frist gilt auch
 nach einem Neustart. Beim Start entfernt die Anwendung abgelaufene Aufträge.
-Lösche lokale Testergebnisse mit `docker compose down -v`.
 
 Der Warteschlangentest hält die Rust-Auswertung kurz im Webcontainer an.
 Die Webtests laufen deshalb nacheinander in einer eigenen lokalen Umgebung.
@@ -101,8 +104,9 @@ sind unverschlüsselte ZIPs mit Deflate oder ohne Komprimierung. Der Webdienst
 schreibt ausschließlich geprüfte Audio-JSON-Dateien in ein neues ZIP für die
 Rust-Auswertung. Er entpackt keine Archivpfade ins Dateisystem.
 
-Die Grenztests laufen mit Python 3.9 oder neuer im Verzeichnis `web`.
+Die Grenztests und der Test der Dateibereinigung laufen mit Python 3.9
+oder neuer im Verzeichnis `web`.
 
 ```sh
-python -m unittest discover -s tests -p test_upload.py
+python -m unittest discover -s tests
 ```

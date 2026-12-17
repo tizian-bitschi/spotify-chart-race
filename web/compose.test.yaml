@@ -1,5 +1,9 @@
+name: spotify-charts-test
 services:
   web:
     command: python media.py
     volumes:
+      - test-jobs:/jobs
       - ./web/tests/media.py:/app/media.py:ro
+volumes:
+  test-jobs:

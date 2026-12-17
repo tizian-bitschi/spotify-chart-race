@@ -21,6 +21,20 @@ UPLOAD_PREFIX = "upload-"
 INPUT_ARCHIVE = "history.zip"
 
 
+def remove_tree(folder):
+    try:
+        rmtree(folder)
+    except FileNotFoundError as error:
+        if error.filename is not None and Path(error.filename) == folder:
+            return True
+    except OSError:
+        pass
+    else:
+        return True
+    print("Cannot remove job directory, retrying", file=sys.stderr)
+    return False
+
+
 def adopt_render_processes():
     # Puppeteer starts Chromium in a separate session. Linux must reparent
     # orphaned browsers to this server so we can wait for their last writes.
@@ -46,6 +60,7 @@ class Job:
     created: str
     state: str = "waiting"
     finished: Optional[str] = None
+    cleanup_pending: bool = True
 
     def save(self):
         temporary = self.folder / "job.tmp"
@@ -57,12 +72,19 @@ class Job:
     def output(self):
         return self.folder / "Charts.zip"
 
+    def clean_files(self):
+        self.cleanup_pending = not remove_tree(self.folder / "work")
+        if self.state != "done":
+            try:
+                self.output.unlink(missing_ok=True)
+            except OSError:
+                print("Cannot remove incomplete output, retrying", file=sys.stderr)
+                self.cleanup_pending = True
+
     def finish(self, state):
-        rmtree(self.folder / "work", ignore_errors=True)
-        if state != "done":
-            self.output.unlink(missing_ok=True)
         self.state = state
         self.finished = datetime.now(timezone.utc).isoformat()
+        self.clean_files()
         try:
             self.save()
         except OSError:
@@ -77,7 +99,9 @@ class Job:
         return self.owner == owner and (not self.finished or datetime.now(timezone.utc) < self.expires)
 
     def status(self, waiting):
+        remaining = (self.expires - datetime.now(timezone.utc)) if self.finished else None
         return dict(url=f"/jobs/{self.folder.name}", created=self.created, state=self.state,
+                    expiresInMs=max(0, remaining.total_seconds() * 1000) if remaining is not None else None,
                     phase=read_phase(self.folder / "work") if self.state == "running" else None,
                     position=waiting.index(self) + 1 if self.state == "waiting" else None)
 
@@ -87,6 +111,7 @@ class Jobs:
         adopt_render_processes()
         ROOT.mkdir(exist_ok=True)
         self.changed = Condition()
+        self.abandoned = set()
         self.restore()
         self.expire()
         Thread(target=self.cleanup, daemon=True).start()
@@ -100,7 +125,7 @@ class Jobs:
             metadata = folder / "job.json"
             if not metadata.is_file():
                 # Interrupted uploads and uncommitted submissions have no owner.
-                rmtree(folder, ignore_errors=True)
+                self.abandoned.add(folder)
                 continue
             job = Job(folder=folder, **json.loads(metadata.read_text(encoding="utf-8")))
             if job.state == "running" or (job.state == "waiting" and not (folder / "work").is_dir()):
@@ -113,18 +138,21 @@ class Jobs:
     def expire(self):
         now = datetime.now(timezone.utc)
         next_check = 60
+        self.abandoned = {folder for folder in self.abandoned if not remove_tree(folder)}
+        if self.abandoned:
+            next_check = 1
         for key, job in list(self.jobs.items()):
             deadline = job.expires
             if deadline is None:
                 continue
             if deadline > now:
+                if job.cleanup_pending:
+                    job.clean_files()
+                    if job.cleanup_pending:
+                        next_check = min(next_check, 1)
                 next_check = min(next_check, (deadline - now).total_seconds())
                 continue
-            try:
-                rmtree(job.folder)
-            except FileNotFoundError:
-                pass
-            except OSError:
+            if not remove_tree(job.folder):
                 next_check = min(next_check, 1)
                 continue
             del self.jobs[key]
@@ -144,7 +172,9 @@ class Jobs:
                 work.rename(folder / "work")
                 job.save()
             except OSError:
-                rmtree(folder, ignore_errors=True)
+                if not remove_tree(folder):
+                    self.abandoned.add(folder)
+                    self.changed.notify_all()
                 raise
             self.jobs[folder.name] = job
             self.waiting.append(job)
@@ -172,6 +202,7 @@ class Jobs:
             if job.state == "waiting":
                 self.waiting.remove(job)
                 job.finish("cancelled")
+                self.changed.notify_all()
             elif job.state == "running":
                 self.cancel_requested = True
                 os.killpg(self.process.pid, signal.SIGKILL)
@@ -195,6 +226,7 @@ class Jobs:
                     )
                 except OSError:
                     job.finish("failed")
+                    self.changed.notify_all()
                     continue
 
             # Reserve the process group ID until cancellation can no longer signal it.

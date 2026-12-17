@@ -125,6 +125,10 @@ test('Nach einem Neustart endet die Downloadfrist weiter eine Stunde nach Abschl
     restart();
     const get = (url: string) => page.evaluate(async path => (await fetch(path)).status, url);
     await expect.poll(() => get(job + '/download')).toBe(200);
+    await page.reload();
+    const link = page.locator(`a[href="${job}/download"]`);
+    await expect(link).toBeVisible();
+    await expect(link).toHaveCount(0, { timeout: 10000 });
     web(`timeout 10 sh -c 'while test -e ${job}; do sleep 0.1; done'`);
     expect(await get(job + '/download')).toBe(404);
     expect(await get(job)).toBe(404);
