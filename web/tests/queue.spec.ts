@@ -93,23 +93,26 @@ test('Ben bricht seinen wartenden Auftrag ab und Anna beendet die laufende Verar
   await download(page, await submitData(page, zip));
 });
 
-for (const cause of ['Verarbeitungsfehler', 'Neustart']) {
+for (const cause of ['Verarbeitungsfehler', 'Neustart', 'Zeitlimit']) {
   test(cause + ' erlaubt nach der Bereinigung einen neuen Auftrag', async ({ page }) => {
     await login(page, 'anna');
     hold();
     try {
+      if (cause === 'Zeitlimit') web('touch /tmp/short-timeout');
       const job = await submitData(page, zip);
       web('timeout 5 sh -c "until test -s /tmp/child; do sleep 0.1; done"');
       if (cause === 'Neustart') {
         restart();
         await expect.poll(() => page.evaluate(async url => (await fetch(url)).status, job)).toBe(200);
         await page.reload();
-      } else {
+      } else if (cause === 'Verarbeitungsfehler') {
         web('kill $(cat /tmp/child)');
       }
+      if (cause === 'Zeitlimit') await expect(page.locator('li').first()).toContainText('Zeitlimit');
       await expect(page.locator('li').first()).toContainText('fehlgeschlagen');
       cleaned(job);
     } finally {
+      if (cause === 'Zeitlimit') web('rm -f /tmp/short-timeout');
       release();
     }
     await download(page, await submitData(page, zip));
