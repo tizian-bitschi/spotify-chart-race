@@ -1,0 +1,26 @@
+theme: dark
+server:
+  address: tcp://:9091/auth
+authentication_backend:
+  password_reset:
+    disable: true
+  file:
+    path: /private/users.yml
+    watch: true
+access_control:
+  default_policy: deny
+  rules:
+    - domain: spotify.bitschi.org
+      subject: "user:abnahme"
+      policy: one_factor
+session:
+  cookies:
+    - domain: spotify.bitschi.org
+      authelia_url: https://spotify.bitschi.org/auth
+      default_redirection_url: https://spotify.bitschi.org/
+storage:
+  local:
+    path: /data/db.sqlite3
+notifier:
+  filesystem:
+    filename: /data/notifications.txt
