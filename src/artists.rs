@@ -165,8 +165,7 @@ impl<'a> Recordings<'a> {
             && self.attempted.insert(key)
         {
             let ids = &self.history.tracks[key].ids;
-            client.download(self.media, ids.iter(), true)?;
-            song.recording = crate::media::find(self.media, key, ids, crate::media::AUDIO);
+            song.recording = client.recording(self.media, key, ids.iter())?;
         }
         Ok(song.recording.as_ref().map(|name| self.media.join(name)))
     }

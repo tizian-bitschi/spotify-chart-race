@@ -160,6 +160,7 @@
     const state = {
       waiting: 'Warteschlange · Platz ' + job.position,
       running: job.phase || 'Hörverlauf wird ausgewertet …',
+      saving: 'Auftragsstatus wird gespeichert …',
       done: 'Fertig',
       cancelled: 'Abgebrochen',
       failed: job.timedOut
@@ -219,7 +220,7 @@
       offline.textContent = '';
       document.querySelector('ol').replaceChildren(...jobs.map(show));
       if (!jobs.length) return;
-      const delay = Math.min(...jobs.map(job => job.expiresInMs ?? 1500));
+      const delay = Math.min(...jobs.map(job => job.state === 'saving' ? 1500 : job.expiresInMs ?? 1500));
       timer = setTimeout(refresh, delay);
       return;
     } catch (error) {

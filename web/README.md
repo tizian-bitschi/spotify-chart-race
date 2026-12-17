@@ -97,6 +97,13 @@ Eine Stunde nach Abschluss, Fehler oder Abbruch löscht die Anwendung den
 Auftragsordner einschließlich Ergebnis und Status. Die Frist gilt auch
 nach einem Neustart. Beim Start entfernt die Anwendung abgelaufene Aufträge.
 
+Bei einem Schreibfehler zeigt die Seite „Auftragsstatus wird gespeichert …“.
+Die Anwendung wiederholt den Schreibversuch jede Sekunde. Sie gibt das ZIP
+erst frei, wenn sie den Abschluss gespeichert hat. Die Stunde zählt ab dem
+ursprünglichen Abschluss. Startet der Dienst vor dem Speichern neu, verwirft
+er das unbestätigte Ergebnis. Fehlen die Arbeitsdateien und der Abschlusszeitpunkt,
+gilt für die Löschfrist der Zeitpunkt der Auftragsannahme.
+
 Der Warteschlangentest hält die Rust-Auswertung kurz im Webcontainer an.
 Die Webtests laufen deshalb nacheinander in einer eigenen lokalen Umgebung.
 

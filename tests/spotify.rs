@@ -9,6 +9,35 @@ use std::{
 };
 
 const ID: &str = "aaaaaaaaaaaaaaaaaaaaaa";
+mod common;
+
+#[test]
+fn artist_songs_with_different_titles_share_one_preview() {
+    let cache = tempfile::tempdir().unwrap();
+    for requests in [2, 0] {
+        let dir = tempfile::tempdir().unwrap();
+        let history = ["First", "Second"].map(|title| {
+            json!({
+                "ts":"2024-01-01T12:00:00Z", "ms_played":60000,
+                "master_metadata_album_artist_name":"West", "master_metadata_track_name":title,
+                "spotify_track_uri":format!("spotify:track:{ID}")
+            })
+        });
+        common::write_history(dir.path().join("history.zip"), &json!(history));
+        let (out, paths) = run_with_cache(
+            dir.path(),
+            &["artists", "history.zip", "--import-previews"],
+            Some((cache.path(), 10000)),
+            |path, stream| send(stream, success(path)),
+        );
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(paths.len(), requests);
+        assert_eq!(
+            fs::read(dir.path().join(format!("media/{ID}.mp3"))).unwrap(),
+            mp3(ID)
+        );
+    }
+}
 
 fn jpeg() -> Vec<u8> {
     let mut data = Vec::new();
@@ -603,6 +632,51 @@ fn artist_response(path: &str) -> (u16, Vec<u8>) {
         )
     } else {
         success(path)
+    }
+}
+
+#[test]
+fn concurrent_portraits_share_cache_space_without_evicting_either_profile() {
+    let cache = tempfile::tempdir().unwrap();
+    let limit = jpeg().len() + 2 * ID.len();
+    for cached in [false, true] {
+        let tmp = tempfile::tempdir().unwrap();
+        profiles(tmp.path(), 2);
+        let mut first = None;
+        let (out, paths) = run_with_cache(
+            tmp.path(),
+            PHOTOS,
+            Some((cache.path(), limit)),
+            |path, stream| {
+                if let Some(track) = path.strip_prefix("/embed/track/") {
+                    let name = track.parse::<usize>().unwrap().to_string();
+                    let artist = json!({"name":name,"uri":format!("spotify:artist:{ID}")});
+                    send(stream, (200, embed(json!({"artists":[artist]}))));
+                } else if path.starts_with("/embed/artist/") {
+                    // Both workers must miss before either can store the portrait.
+                    if let Some(other) = first.take() {
+                        send(other, success(path));
+                        send(stream, success(path));
+                    } else {
+                        first = Some(stream);
+                    }
+                } else {
+                    send(stream, success(path));
+                }
+            },
+        );
+        assert!(out.status.success(), "{out:?}");
+        for i in 0..2 {
+            assert_eq!(
+                fs::read(tmp.path().join(format!("photos/{i:016x}.jpg"))).unwrap(),
+                jpeg()
+            );
+        }
+        if cached {
+            assert!(paths.is_empty(), "{paths:?}");
+        } else {
+            assert_eq!(paths.iter().filter(|p| **p == format!("/{ID}")).count(), 2);
+        }
     }
 }
 

@@ -25,7 +25,7 @@ pub(crate) fn valid_id(id: &str) -> bool {
     id.len() == 22 && id.bytes().all(|c| c.is_ascii_alphanumeric())
 }
 
-fn valid_ids(ids: &[Value]) -> impl Iterator<Item = &String> {
+fn valid_ids(ids: &[Value]) -> impl Iterator<Item = &String> + Clone {
     ids.iter().filter_map(|v| match v {
         Value::String(id) if valid_id(id) => Some(id),
         _ => None,

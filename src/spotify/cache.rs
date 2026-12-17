@@ -103,23 +103,6 @@ impl Cache {
     }
 }
 
-#[test]
-fn duplicate_worker_result_counts_only_once() {
-    let dir = tempfile::tempdir().unwrap();
-    let mut cache = Cache {
-        folder: dir.path().to_owned(),
-        limit: 6,
-        used: 0,
-        files: IndexMap::new(),
-    };
-    let image = (vec![1, 2, 3], "jpg");
-    cache.put("portrait", &image).unwrap();
-    cache.put("portrait", &image).unwrap();
-    cache.put("cover", &image).unwrap();
-    assert_eq!(cache.used, 6);
-    assert_eq!(cache.files.len(), 2);
-}
-
 impl super::Spotify {
     pub(super) fn cached(
         &self,

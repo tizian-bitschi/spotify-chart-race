@@ -119,6 +119,34 @@ for (const cause of ['Verarbeitungsfehler', 'Neustart', 'Zeitlimit']) {
   });
 }
 
+test('Schreibfehler verzögert die Freigabe und verlängert die Downloadfrist nicht', async ({ page }) => {
+  await login(page, 'anna');
+  web(`set -C
+cat > /usr/local/sbin/chart-race <<'EOF'
+#!/bin/sh
+mkdir -p "$HOME/../job.tmp"
+exec /usr/local/bin/chart-race "$@"
+EOF
+chmod +x /usr/local/sbin/chart-race`);
+  let job: string;
+  const get = (url: string) => page.evaluate(async path => (await fetch(path)).status, url);
+  try {
+    job = await submitData(page, zip);
+    await expect(page.locator('li').first()).toContainText('Auftragsstatus wird gespeichert');
+    expect(await get(job + '/download')).toBe(404);
+    web(`test ! -e ${job}/work`);
+    advance(1800);
+    web(`rmdir ${job}/job.tmp`);
+  } finally {
+    web('rm -f /usr/local/sbin/chart-race');
+  }
+  await download(page, job);
+  restart();
+  await expect.poll(() => get(job + '/download')).toBe(200);
+  advance(1801);
+  expect(await get(job + '/download')).toBe(404);
+});
+
 test('Nach einem Neustart endet die Downloadfrist weiter eine Stunde nach Abschluss', async ({ page }) => {
   await login(page, 'anna');
   const job = await submitData(page, zip);

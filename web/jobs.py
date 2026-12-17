@@ -66,6 +66,7 @@ class Job:
     state: str = "waiting"
     finished: Optional[str] = None
     cleanup_pending: bool = True
+    save_pending: bool = False
     timed_out: bool = False
     missing_soundtrack: bool = False
     warnings: dict[str, list[str]] = field(default_factory=dict)
@@ -90,14 +91,24 @@ class Job:
                 print("Cannot remove incomplete output, retrying", file=sys.stderr)
                 self.cleanup_pending = True
 
-    def finish(self, state):
+    def finish(self, state, finished=None):
         self.state = state
-        self.finished = datetime.now(timezone.utc).isoformat()
+        self.finished = finished or datetime.now(timezone.utc).isoformat()
         self.clean_files()
+        self.persist_completion()
+
+    def persist_completion(self):
         try:
             self.save()
+            self.save_pending = False
         except OSError:
-            print("Cannot persist job status", file=sys.stderr)
+            if not self.save_pending:
+                print("Cannot persist job status, retrying", file=sys.stderr)
+            self.save_pending = True
+
+    @property
+    def published_state(self):
+        return "saving" if self.save_pending else self.state
 
     @property
     def expires(self):
@@ -109,7 +120,7 @@ class Job:
 
     def status(self, waiting):
         remaining = (self.expires - datetime.now(timezone.utc)) if self.finished else None
-        return dict(url=f"/jobs/{self.folder.name}", created=self.created, state=self.state,
+        return dict(url=f"/jobs/{self.folder.name}", created=self.created, state=self.published_state,
                     expiresInMs=max(0, remaining.total_seconds() * 1000) if remaining is not None else None,
                     timedOut=self.timed_out, missingSoundtrack=self.missing_soundtrack, warnings=self.warnings,
                     phase=read_phase(self.folder / "work") if self.state == "running" else None,
@@ -142,7 +153,11 @@ class Jobs:
                 self.abandoned.add(folder)
                 continue
             job = Job(folder=folder, **json.loads(metadata.read_text(encoding="utf-8")))
-            if job.state == "running" or (job.state == "waiting" and not (folder / "work").is_dir()):
+            if job.state in ("running", "waiting") and not (folder / "work").is_dir():
+                # Cleanup ran but the final timestamp never reached disk. Use the
+                # earliest known time so a restart cannot renew retention.
+                job.finish("failed", finished=job.created)
+            elif job.state == "running":
                 job.finish("failed")
             restored.append(job)
         ordered = sorted(restored, key=lambda job: job.created)
@@ -160,10 +175,12 @@ class Jobs:
             if deadline is None:
                 continue
             if deadline > now:
+                if job.save_pending:
+                    job.persist_completion()
                 if job.cleanup_pending:
                     job.clean_files()
-                    if job.cleanup_pending:
-                        next_check = min(next_check, 1)
+                if job.cleanup_pending or job.save_pending:
+                    next_check = min(next_check, 1)
                 next_check = min(next_check, (deadline - now).total_seconds())
                 continue
             if not remove_tree(job.folder):
@@ -213,7 +230,7 @@ class Jobs:
             if job and job.visible_to(owner):
                 if not download:
                     return job.status(self.waiting)
-                if job.state == "done":
+                if job.published_state == "done":
                     return job.output.open("rb")
 
     def cancel(self, owner, key):
