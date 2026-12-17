@@ -15,7 +15,15 @@ docker compose down
 Caddy nutzt ein lokales Zertifikat. Playwright akzeptiert es für die Webtests.
 Nur Caddy veröffentlicht einen Port auf dem Loopback-Interface. Er entfernt
 `Remote-User` vor der Prüfung und setzt den Wert aus Authelias Antwort ein.
-Lass den Webdienst im eigenen Docker-Netz mit Caddy, da er diesem Header vertraut.
+Der Webdienst lauscht ausschließlich auf dem Unix-Socket `/run/charts/web.sock`
+(Modus `0660`). Nur Caddy und der Webdienst teilen das Volume `proxy`. Wer auf
+diesen Socket schreiben darf, kann die Identität setzen.
+
+Für einen Caddy auf dem Linux-Host binde statt des Volumes ein eigenes
+Hostverzeichnis nach `/run/charts` im Webcontainer ein. Lege es bei jedem
+Systemstart vor dem Container mit `install -d -o root -g caddy -m 2750 /run/charts`
+an. Das gesetzte Setgid-Bit vererbt die Caddy-Gruppe an den Socket. Verwende
+im Host-Caddy nach der Authentifizierung `reverse_proxy unix//run/charts/web.sock`.
 
 ## Testzugänge verwalten
 

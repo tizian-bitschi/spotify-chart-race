@@ -1,9 +1,13 @@
 from html import escape
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from socketserver import ThreadingUnixStreamServer
 
 
 class Handler(BaseHTTPRequestHandler):
+    def address_string(self):
+        return 'unix'
+
     def do_GET(self):
         user = self.headers.get("Remote-User")
         if not user:
@@ -22,4 +26,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("", 8000), Handler).serve_forever()
+    socket_path = Path("/run/charts/web.sock")
+    socket_path.unlink(missing_ok=True)
+    with ThreadingUnixStreamServer(str(socket_path), Handler) as server:
+        socket_path.chmod(0o660)
+        server.serve_forever()
