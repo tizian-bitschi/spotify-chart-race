@@ -185,7 +185,7 @@ docker compose exec web test ! -f /app/media.py
 
 Playwright prüfte Chrome mit 1280 × 720 und 360 × 800 Pixeln. Das
 synthetische ZIP enthielt 316 Byte, entpackt 374 Byte. Am 31.12.2023 führt
-West mit 60 Sekunden, am 01.01.2024 Ost mit 120 Sekunden. Pro Anmeldung
+West mit 60 Sekunden, am 01.01.2024 Ost mit 120 Sekunden. Pro Bildschirmgröße
 entstand ein Auftrag mit den Songansichten für 7 und 30 Tage. Der Browser
 schloss die Seite während des Renderings. Eine neue Sitzung meldete sich
 erneut an und lud das ZIP mit sechs MP4-Dateien herunter.
@@ -194,14 +194,15 @@ erneut an und lud das ZIP mit sechs MP4-Dateien herunter.
 | --- | ---: | ---: | ---: |
 | 14edc17, zwei Kerne, ohne RAM- und Zeitlimit | 19,504 s | 17,920 s | 495.001.600 Byte |
 | 2bb7c65, zwei Kerne, 2 GiB, eine Stunde | 19,509 s | 16,492 s | 477.921.280 Byte |
+| 2bb7c65, gleiche Limits, zusätzliche Prüfung von Platz zwei | 21,056 s | 17,957 s | 491.307.008 Byte |
 
 Die Zeit beginnt vor dem Upload und endet beim sichtbaren Status „Fertig“.
 Sie enthält die erneute Anmeldung. Die Spitze stammt aus
 `/sys/fs/cgroup/memory.peak` nach beiden Aufträgen pro Lauf.
 `memory.events` meldete jeweils null Speicherabbrüche. Die erste Messung
 verwendete die leeren regulären Volumes. Die Testdateien wurden anschließend
-entfernt. Bei der Wiederholung lagen Aufträge und Medien in tmpfs, dessen
-Speicher zum Budget zählt. Beide Läufe verwendeten 500 MB als Entpacklimit.
+entfernt. Bei den Wiederholungen lagen Aufträge und Medien in tmpfs, dessen
+Speicher zum Budget zählt. Alle Läufe verwendeten 500 MB als Entpacklimit.
 Der kleine Test belegt den Ablauf und keine Kapazität für einen mehrjährigen
 Hörverlauf. Die Python-Tests prüfen 500.000.000 und 500.000.001 Byte separat.
 
@@ -211,6 +212,10 @@ Sekunde. Der Gesamtfilm enthält 26 Bilder (0,867 s), jeder Jahresfilm
 gleichzeitig die Frequenz über 100 ms mit 10 Hz Toleranz. Im Gesamtfilm
 erschienen bei 0,2 s Rot und 440 Hz, bei 0,65 s Blau und 880 Hz.
 Die Jahresfilme zeigten bei 0,2 s jeweils das entsprechende Paar.
+Im letzten Lauf bestätigte FFmpeg für beide Bildschirmgrößen und beide
+Zeitfenster (7 und 30 Tage) auch die Rangfolge am 01.01.2024. Unter Ost
+blieb das rote Cover von West auf Platz zwei sichtbar, im Gesamtfilm
+bei 0,7 s und im Jahresfilm 2024 bei 0,3 s.
 
 Während des Renderings waren Caddy, SSH und Docker aktiv. Authelia meldete
 einen gesunden Zustand. map.bitschi.org lieferte bereits vor dem Deployment
