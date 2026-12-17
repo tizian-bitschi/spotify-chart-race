@@ -6,5 +6,5 @@
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["browser", "playwright.config.ts"]
+  "include": ["browser", "web", "playwright.config.ts"]
 }

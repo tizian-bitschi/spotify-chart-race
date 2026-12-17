@@ -1,7 +1,8 @@
 {
   "name": "spotify-chart-race",
   "scripts": {
-    "test": "tsc --noEmit && playwright test"
+    "test": "tsc --noEmit && playwright test",
+    "test:web": "playwright test -c web/playwright.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
