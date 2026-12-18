@@ -81,3 +81,59 @@ for (const [result, reason] of [
     await expect(page.getByLabel('Spotify-ZIP auswählen')).toHaveValue('');
   });
 }
+
+test('Nach Statusausfall und Ablauf des angenommenen Auftrags ist ein neuer Upload möglich', async ({ page }) => {
+  await page.route('**/jobs', route => route.fulfill({ json: [] }));
+  await page.goto('/');
+  await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+  await page.route('**/charts?**', route => route.fulfill({ status: 202, headers: { Location: failed.url } }));
+  await page.route('**/jobs', route => route.fulfill({ status: 503 }), { times: 1 });
+  const picker = page.getByLabel('Spotify-ZIP');
+  await picker.setInputFiles({ name: 'musik.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') });
+  const start = page.getByRole('button', { name: /starten/ });
+  await start.click();
+  await expect(start).toBeDisabled();
+  await page.getByRole('button', { name: 'Erneut prüfen' }).click();
+  await expect(page.getByText(/Lade deinen Hörverlauf erneut hoch/)).toBeVisible();
+  await expect(picker).toHaveValue('');
+  await expect(start).toBeEnabled();
+});
+
+for (const source of ['anderer Tab', 'Altauftrag bei verspäteter erster Liste']) {
+  test('Unterbrochener Upload behält die Datei bei neu sichtbarem Auftrag: ' + source, async ({ page }) => {
+    const other = source === 'anderer Tab';
+    const job = { ...failed, uploadId: other ? '20ffbb11-9291-4f61-aeb1-b186382ec401' : undefined };
+    await page.route('**/jobs', route => route.fulfill({ json: [job] }));
+    let release!: () => void;
+    const delayed = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/jobs', async route => {
+      if (!other) await delayed;
+      await route.fulfill({ json: other ? [] : [job] });
+    }, { times: 1 });
+    await page.goto('/');
+    if (other) await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+    await page.route('**/charts?**', route => route.abort());
+    const picker = page.getByLabel('Spotify-ZIP');
+    await picker.setInputFiles({ name: 'musik.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') });
+    await page.getByRole('button', { name: /starten/ }).click();
+    await expect(page.getByRole('listitem')).toContainText('fehlgeschlagen');
+    release();
+    await expect(picker).toHaveValue(/musik\.zip$/);
+    await expect(page.getByText(/Kein neuer Auftrag sichtbar/)).toBeVisible();
+  });
+}
+
+test('Bei Gruppenfehlern bleibt die fokussierte Auswahl am unteren Bildschirmrand sichtbar', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.route('**/jobs', route => route.fulfill({ json: [] }));
+  await page.goto('/');
+  for (const name of [/Song.*30 Tage/, /Gesamtfilm/]) {
+    const choice = page.getByRole('checkbox', { name });
+    await choice.focus();
+    await choice.evaluate(input => input.scrollIntoView({ block: 'end' }));
+    await page.keyboard.press('Space');
+    await expect(choice).not.toBeChecked();
+    await expect(choice).toBeFocused();
+    await expect(choice).toBeInViewport({ ratio: 1 });
+  }
+});

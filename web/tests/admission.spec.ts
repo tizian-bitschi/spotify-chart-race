@@ -111,12 +111,16 @@ for (const state of ['failed', 'cancelled']) {
     await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
     const picker = page.getByLabel('Spotify-ZIP');
     await picker.setInputFiles(file);
-    await page.route('**/charts?*', route => route.abort());
+    let uploadId: string;
+    await page.route('**/charts?*', route => {
+      uploadId = route.request().headers()['x-chart-upload'];
+      return route.abort();
+    });
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
     await page.route('**/jobs', async route => {
       await pending;
-      await route.fulfill({ json: [{ url: '/jobs/test', state, created: new Date().toISOString() }] });
+      await route.fulfill({ json: [{ url: '/jobs/test', uploadId, state, created: new Date().toISOString() }] });
     });
     await page.getByRole('button', { name: /starten/ }).click();
     await expect(page.getByText(/Ausgang ungeklärt/)).toBeVisible();

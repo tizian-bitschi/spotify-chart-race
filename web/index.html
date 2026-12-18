@@ -60,6 +60,7 @@
   button:disabled { background: #91a299; cursor: not-allowed }
   ol { padding: 0; list-style: none }
   li { border-top: 1px solid #425249; padding: 1rem 0 }
+  .deadline { margin-bottom: .5rem }
   @media (min-width: 960px) {
     form { grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 32px }
     .order { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto }
@@ -199,9 +200,10 @@
     form.querySelector('#file-error').textContent = text;
     file.setAttribute('aria-invalid', String(Boolean(text)));
   }
+  const fileTooLarge = () => file.files[0]?.size > 95_000_000;
   file.onchange = () => {
     const zip = file.files[0];
-    fileError(zip?.size > 95_000_000 ? 'Wähle eine kleinere ZIP mit höchstens 95 MB.' : '');
+    fileError(fileTooLarge() ? 'Wähle eine kleinere ZIP mit höchstens 95 MB.' : '');
     const action = zip ? 'ändern' : 'auswählen';
     file.setAttribute('aria-label', 'Spotify-ZIP ' + action);
     form.querySelector('.picker b').textContent = 'Datei ' + action;
@@ -240,9 +242,13 @@
       : 'Ohne Medienabruf und Filmproduktion.';
     button.textContent = years || (film && count > 1) ? 'Filme starten'
       : film ? 'Film starten' : 'Auswertung starten';
-    const tooLarge = file.files[0]?.size > 95_000_000;
+    const tooLarge = fileTooLarge();
     form.querySelector('#views-error').textContent = count ? '' : 'Wähle mindestens eine Ansicht.';
     form.querySelector('#outputs-error').textContent = formats.size ? '' : 'Wähle mindestens eine Ausgabe.';
+    const focused = document.activeElement;
+    if ((!count && focused.name === 'view') || (!formats.size && focused.name === 'output')) {
+      focused.labels[0].scrollIntoView({ block: 'nearest' });
+    }
     if (!acceptedUrl) message.textContent = tooLarge ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.' : '';
     button.disabled = Boolean(checking || acceptedUrl) || tooLarge || !count || !formats.size;
   }
@@ -458,7 +464,7 @@
       receipt.remove();
     }
     interruption.textContent = '';
-    const previousJobs = new Set(rows.keys());
+    const uploadId = crypto.randomUUID();
     const historyFile = file.files[0];
     const params = new URLSearchParams(new FormData(form));
     button.disabled = views.disabled = outputs.disabled = file.disabled = true;
@@ -466,7 +472,8 @@
     message.scrollIntoView({ block: 'nearest' });
     try {
       const response = await fetch('/charts?' + params, {
-        method: 'POST', redirect: 'manual', headers: {'Content-Type': 'application/zip'}, body: historyFile,
+        method: 'POST', redirect: 'manual', body: historyFile,
+        headers: { 'Content-Type': 'application/zip', 'X-Chart-Upload': uploadId },
       });
       if (!response.ok && response.headers.get('Content-Type')?.startsWith('text/plain')) {
         message.textContent = await response.text();
@@ -486,7 +493,7 @@
       message.textContent = 'Auftrag angenommen. Du kannst die Seite schließen.';
       refresh();
     } catch {
-      checking = { previousJobs, historyFile };
+      checking = { uploadId, historyFile };
       message.textContent = '';
       interruption.textContent = 'Verbindung unterbrochen. Ausgang ungeklärt. Wir prüfen deine Aufträge.';
       refresh();
@@ -678,7 +685,8 @@
     entry.row.replaceChildren(entry.heading, entry.status);
     if (focused) entry.heading.focus();
     entry.content.replaceChildren();
-    entry.status.textContent = 'Downloadfrist abgelaufen. Lade deinen Hörverlauf erneut hoch, um einen neuen Auftrag zu starten.';
+    entry.status.textContent = (entry.mode === 'done' ? 'Downloadfrist abgelaufen. ' : '') +
+      'Lade deinen Hörverlauf erneut hoch, um einen neuen Auftrag zu starten.';
     entry.mode = 'expired';
   }
 
@@ -687,19 +695,25 @@
     clearTimeout(countdown);
     const now = Date.now();
     let next = Infinity;
+    let hasDownload = false;
     for (const entry of rows.values()) {
-      if (entry.mode !== 'done') continue;
+      if (entry.mode === 'expired' || !entry.expires) continue;
       const left = entry.expires - now;
       if (left <= 0) {
         expire(entry);
         continue;
       }
+      if (entry.mode !== 'done') {
+        next = Math.min(next, left);
+        continue;
+      }
+      hasDownload = true;
       const deadline = entry.content.querySelector('.deadline');
       const text = deadlineText(entry.expires, now);
       if (deadline.textContent !== text) deadline.textContent = text;
       next = Math.min(next, left % 60_000 || 60_000);
     }
-    document.querySelector('#unpack').hidden = next === Infinity;
+    document.querySelector('#unpack').hidden = !hasDownload;
     if (next !== Infinity) countdown = setTimeout(updateDeadlines, next);
   }
 
@@ -749,9 +763,7 @@
         entry.mode = mode;
         if (focused) heading.focus();
       }
-      if (job.state === 'done') {
-        entry.expires = Date.now() + job.expiresInMs;
-      }
+      entry.expires = job.expiresInMs == null ? null : Date.now() + job.expiresInMs;
       if (list.children[index] !== row) {
         const previous = list.children[index] ?? null;
         if (row.isConnected && list.moveBefore) list.moveBefore(row, previous);
@@ -771,7 +783,7 @@
     else link.removeAttribute('href');
 
     if (checking) {
-      const arrived = jobs.some(job => !checking.previousJobs.has(job.url));
+      const arrived = jobs.some(job => job.uploadId === checking.uploadId);
       interruption.textContent = arrived
         ? 'Neuer Auftrag sichtbar. Prüfe „Meine Aufträge“, bevor du erneut startest.'
         : 'Kein neuer Auftrag sichtbar. Prüfe vor einem neuen Start noch einmal „Meine Aufträge“.';
@@ -779,8 +791,14 @@
       checking = null;
       validateSelection();
     }
+    if (!acceptedUrl) return;
     const entry = rows.get(acceptedUrl);
-    if (!entry || entry.mode === 'expired') return;
+    if (!entry || entry.mode === 'expired') {
+      acceptedUrl = null;
+      validateSelection();
+      interruption.textContent = 'Der angenommene Auftrag ist nicht mehr verfügbar. Lade deinen Hörverlauf erneut hoch.';
+      return;
+    }
     const receipt = document.createElement('p');
     receipt.id = 'receipt';
     receipt.textContent = message.textContent + ' Ab Abschluss hast du eine Stunde Zeit für den Download.';
@@ -832,8 +850,8 @@
       offline.hidden = true;
       showJobs(jobs);
       updateUpload(jobs);
-      if (!jobs.length && !acceptedUrl) return;
-      const delay = acceptedUrl ? 1500 : Math.min(...jobs.map(job => job.state === 'saving' ? 1500 : job.expiresInMs ?? 1500));
+      if (!jobs.length) return;
+      const delay = Math.min(...jobs.map(job => job.state === 'saving' ? 1500 : job.expiresInMs ?? 1500));
       timer = setTimeout(refresh, delay);
       return;
     } catch (error) {

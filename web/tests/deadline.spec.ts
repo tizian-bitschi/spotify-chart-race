@@ -95,3 +95,24 @@ test('Eine späte Antwort unterbricht die Eingabe nicht', async ({ page }) => {
   await expect(picker).toBeInViewport();
   await expect(page.getByRole('link', { name: 'ZIP herunterladen' })).not.toBeInViewport();
 });
+
+test('Fehler und Abbruch verlieren bei Statusausfall ihre Angaben und Aktionen zum Ablauf', async ({ page }) => {
+  await page.clock.install({ time: new Date('2025-01-31T12:29:00Z') });
+  await page.clock.pauseAt(new Date('2025-01-31T12:30:00Z'));
+  await page.route('**/jobs', route => route.fulfill({ status: 503 }));
+  await page.route('**/jobs', route => route.fulfill({ json: [
+    { ...result, state: 'failed', missingSoundtrack: true, expiresInMs: 1000 },
+    { ...result, url: '/jobs/b', state: 'cancelled', expiresInMs: 2000 },
+  ] }), { times: 1 });
+  await page.goto('/');
+  const rows = page.getByRole('listitem');
+  const retry = page.getByRole('button', { name: 'Ohne Film neu erstellen' });
+  await retry.focus();
+  await page.clock.fastForward(1000);
+  await expect(retry).toHaveCount(0);
+  await expect(rows.first().getByRole('heading')).toBeFocused();
+  await expect(rows.last()).toContainText('Abgebrochen');
+  await page.clock.fastForward(1000);
+  await expect(rows.getByRole('heading')).toHaveText(['Auftrag abgelaufen', 'Auftrag abgelaufen']);
+  await expect(page.getByRole('list')).not.toContainText(/CSV|Angenommen am/);
+});

@@ -63,6 +63,10 @@ async function handle(jobs, request, response) {
   try {
     const { views, outputs } = parseViews(query);
     selection = { views: views.map(view => view.name), outputs };
+    const uploadId = request.headers['x-chart-upload'];
+    if (/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(uploadId)) {
+      selection.uploadId = uploadId;
+    }
   } catch (error) {
     return send(response, 400, error.message);
   }

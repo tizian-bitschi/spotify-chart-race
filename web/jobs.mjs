@@ -76,7 +76,8 @@ class Job {
   status(waiting, now) {
     const { created, views, outputs, state, finished, timed_out, missing_soundtrack, warnings } = this.data;
     return {
-      url: '/jobs/' + this.key, created, views, outputs, state: this.savePending ? 'saving' : state,
+      url: '/jobs/' + this.key, uploadId: this.data.uploadId, created, views, outputs,
+      state: this.savePending ? 'saving' : state,
       expiresInMs: finished ? Math.max(0, this.expires - now) : null,
       timedOut: timed_out, missingSoundtrack: missing_soundtrack, warnings,
       phase: state === 'running' ? readPhase(this.work) : null,
@@ -176,12 +177,12 @@ export class Jobs {
     }
   }
 
-  submit(owner, work, { views, outputs } = {}) {
+  submit(owner, work, { views, outputs, uploadId } = {}) {
     // Keep quota checking and committing the directory in one event-loop turn.
     const now = this.now();
     this.checkQuota(owner, now);
     const job = new Job(this.root, randomUUID().replaceAll('-', ''), {
-      owner, views, outputs, sequence: this.nextSequence++, created: new Date(now).toISOString(),
+      owner, views, outputs, uploadId, sequence: this.nextSequence++, created: new Date(now).toISOString(),
       state: 'waiting', finished: null,
       timed_out: false, missing_soundtrack: false, warnings: {},
     });
