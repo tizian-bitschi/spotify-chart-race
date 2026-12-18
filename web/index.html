@@ -875,7 +875,6 @@
       details.open = false;
       resetRules();
       choice.onchange();
-      if (choice.checked) showExample();
     });
     details.oninput = updateRules;
     const preview = document.createElement('button');
@@ -1051,6 +1050,7 @@
     const formats = job.outputs?.filter(key => key === 'html' || key === 'csv') ?? [];
     if (!formats.length) formats.push('html');
     for (const reset of resetViews) reset(job.views);
+    examples.get(selection().choices[0].value)();
     for (const output of outputs.querySelectorAll('input')) output.checked = formats.includes(output.value);
     clearHistoryFile();
     const draft = form.querySelector('#draft');

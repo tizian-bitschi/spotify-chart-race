@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { zipSync } from 'fflate';
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
-import { download, submitData, test } from './jobs';
+import { download, submit, submitData, test } from './jobs';
 import { login } from './login';
 
 for (const width of [1366, 360]) {
@@ -159,4 +159,23 @@ test('Linien ansehen, auswählen und per Tastatur wieder entfernen', async ({ pa
   await expect(example.getByRole('slider')).toHaveValue('31');
   for (let i = 0; i < 6 && !(await next.evaluate(el => el.matches(':focus'))); i++) await page.keyboard.press('Tab');
   await expect(next).toBeFocused();
+});
+
+test('Wiederholung eines Song-Auftrags entfernt die Linien aus dem Beispielmenü', async ({ page }) => {
+  await login(page, 'anna');
+  await submit(page, historyZip([
+    wiedergabe('2024-01-01', 'Nord', 'Schnee', 60_000, 'n'.repeat(22)),
+    wiedergabe('2024-01-03', 'Nord', 'Schnee', 60_000, 'n'.repeat(22)),
+  ]));
+  const retry = page.getByRole('button', { name: 'Ohne Film neu erstellen' });
+  await expect(retry).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('link', { name: /Zurück zum Entwurf/ }).click();
+  await chooseZip(page);
+  await page.getByRole('checkbox', { name: /Linien/ }).check();
+  const switcher = page.getByRole('combobox', { name: 'Beispiel wechseln' });
+  await expect(switcher).toBeVisible();
+  await page.getByRole('link', { name: 'Meine Aufträge', exact: true }).click();
+  await retry.click();
+  await expect(page.getByRole('heading', { name: 'Songs · 30 Tage' })).toBeVisible();
+  await expect(switcher).toBeHidden({ timeout: 400 });
 });
