@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#81 · Tastaturwege bei Zoom</title>
+<style>
+body{max-width:940px;margin:auto;padding:1rem;background:#111119;color:#fafafa;font:16px/1.5 system-ui}
+section{padding:1rem;margin:1rem 0;background:#20202e;border-radius:12px}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(1.6rem,4vw,2.4rem)}h2{font-size:1.15rem}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:1rem}
+dt,small{color:#c3c3cf}dd{overflow-wrap:anywhere;margin:0;font-weight:600}
+button{color:inherit;background:transparent;border:1px solid #878797;padding:.55rem .8rem;border-radius:8px;font:inherit;cursor:pointer;margin:.2rem}
+button:disabled{opacity:.55;cursor:default}
+strong,output{color:#68edb4}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:#111119;background:#68edb4}
+</style>
+<small>WEGWERFPROTOTYP · #81 · Lokale Simulation ohne echte Dateien oder Netzwerk</small>
+<h1>Tastaturwege bei Zoom</h1>
+<p>Wie ändern sich die Fokusziele bei schmalen Fenstern, 200 % Zoom und reduzierter Bewegung? Dieses Modell zeigt die wichtigsten Stationen bei gewählter ZIP. Die echten Maße und die vollständige Tab-Reihenfolge prüft der Browser.</p>
+<section><h2>Aktueller Stand</h2><output id="message"></output><dl id="fields"></dl></section>
+<section><h2>Frei ausprobieren</h2><div id="actions"></div></section>
+<section><h2>Geführte Abläufe</h2><p>Ein Klick auf den Titel startet den Ablauf von vorne.</p>
+<div id="tabs"></div><p id="description"></p><div id="steps"></div></section>
+<p><strong>Ergebnis</strong> Unterhalb der Desktopbreite verbinden zwei Sprungziele Auswahl und Vorschau. Die Rückkehr und jeder Schrittwechsel führen zur Überschrift. Reduzierte Bewegung ändert die Darstellung und erhält den Tastaturweg.</p>
+<script>
+
+const sizes={desktop:[1280,720,1],zoom:[640,360,2],mobile:[360,800,1],small:[320,800,1]}
+const pages=['Hörverlauf','Charts','Ausgabe','Prüfen']
+const next=['Weiter zu den Charts','Weiter zur Ausgabe','Auswahl prüfen','Film starten']
+const initial={size:'desktop',step:0,focus:'Überschrift',reduced:false,day:24}
+function route(s){
+ const jump=s.step===1?'Beispiel ansehen':'Zur Vorschau'
+ const main=next[s.step]
+ const preview=s.step===3?['ZIP-Vorschau']:['Tagesregler']
+ return sizes[s.size][0]<=900?['Überschrift',jump,main,'Vorschau',...preview,'Zurück zur Auswahl']:['Überschrift',main,...preview]
+}
+function transition(s,a){
+ if(a==='reset') return [initial,'Neuer Durchlauf.']
+ if(a in sizes){
+  const n={...s,size:a}
+  if(!route(n).includes(n.focus)) n.focus='Überschrift'
+  return [n,'Beispielgröße geändert.']
+ }
+ if(a==='motion') return [{...s,reduced:!s.reduced},'Der Fokus bleibt am selben Ziel.']
+ if(a==='day'&&s.step!==3) return [{...s,day:Math.min(31,s.day+1),focus:'Tagesregler'},'Tagesstand aktualisiert.']
+ if(a==='tab'||a==='prev'){
+  const r=route(s)
+  return [{...s,focus:r[(r.indexOf(s.focus)+(a==='tab'?1:-1)+r.length)%r.length]},'Zur nächsten Station im Modell.']
+ }
+ if(a==='enter'){
+  if(['Beispiel ansehen','Zur Vorschau'].includes(s.focus)) return [{...s,focus:'Vorschau'},'Vorschau fokussiert.']
+  if(s.focus==='Zurück zur Auswahl') return [{...s,focus:'Überschrift'},'Zurück zur Auswahl.']
+  if(s.focus===next[s.step]) return s.step===3?[s,'Start erreichbar. Kein Upload in der Demo.']:[{...s,step:s.step+1,focus:'Überschrift'},'Nächster Schritt.']
+ }
+ return [s,'An diesem Ziel ist die Aktion nicht verfügbar.']
+}
+const actions={desktop:'Desktop',mobile:'Smartphone',small:'320 Pixel',zoom:'Desktop bei 200 %',motion:'Bewegung umschalten',tab:'Station vor',prev:'Station zurück',enter:'Enter',day:'Regler einen Tag weiter',reset:'Zurücksetzen'}
+const scenarios=[
+ ['Hin und zurück','Springe bei 320 Pixeln in die Vorschau und kehre über das letzte Ziel zurück.',['small','tab','enter','tab','tab','enter']],
+ ['Zoom','Wechsle vom Desktop zum vergrößerten Layout. Folge der Hauptaktion und öffne das Beispiel.',['zoom','tab','tab','enter','tab','enter']],
+ ['Bewegung','Ändere den Tag. Vergleiche den Fokus vor und nach dem Umschalten.',['mobile','day','motion','day','tab','enter']]
+]
+</script>
+<script>
+let state=initial, selected=-1, position=0
+const el=id=>document.getElementById(id)
+function button(id,title,click){
+ const b=document.createElement('button')
+ b.textContent=title
+ b.onclick=click
+ el(id).append(b)
+ return b
+}
+function draw(note){
+ el('message').textContent=note
+ const s=state
+
+ const [w,h,scale]=sizes[s.size]
+ const fields={'Modellfenster':w+' × '+h+' CSS-Pixel','Zoom':scale*100+' %','Aufteilung':w<=900?'Untereinander':'Nebeneinander','Schritt':pages[s.step],'Fokus im Modell':s.focus,'Hauptaktion':next[s.step],'Tagesstand':s.step===3?'ZIP-Vorschau':s.day+'. Januar','Bewegung':s.reduced?'Direkter Wechsel':'Animierter Wechsel','Stationen':route(s).join(' → ')}
+
+ el('fields').innerHTML=Object.entries(fields).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+ Array.from(el('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+ el('steps').replaceChildren()
+ const scenario=scenarios[selected]
+ el('description').textContent=scenario?.[1]??'Wähle einen Ablauf.'
+ scenario?.[2].forEach((a,i)=>{
+   button('steps',(i<position?'✓ ':i+1+'. ')+actions[a],()=>{position++;run(a)}).disabled=i!==position
+ })
+}
+function run(a){
+ const [next,note]=transition(state,a)
+ state=next
+ draw(note)
+}
+Object.entries(actions).forEach(([a,title])=>button('actions',title,()=>{selected=-1;run(a)}))
+scenarios.forEach(([title],i)=>button('tabs',title,()=>{selected=i;position=0;run('reset')}))
+el('tabs').firstChild.click()
+</script>
+</html>
