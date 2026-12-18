@@ -131,7 +131,6 @@
   #package div p { margin: 28px 0; font-weight: 600; color: inherit }
   #package div p::before { content: ''; display: inline-block; background: #bba4ff; width: 28px; height: 20px;
     border-radius: 3px; margin-right: 12px; vertical-align: middle; clip-path: polygon(0 0,40% 0,50% 15%,100% 15%,100% 100%,0 100%) }
-  #orders { margin-top: 24px }
   #orders button, .choice details button { padding: .5rem 1rem; border-radius: 10px; border: 1px solid var(--muted); margin-top: .75rem }
   #orders { max-width: 780px; margin: 40px auto }
   #orders a { text-decoration: none }
@@ -141,6 +140,9 @@
                border-bottom: 1px solid var(--line); padding: 18px 0; font-size: 15px }
   #orders li > * { grid-column: 1 }
   #orders h3 { margin: 0; font-size: 19px; text-wrap: balance }
+  #orders h3 small { display: block; color: var(--muted); font-size: 15px; font-weight: 400 }
+  #orders h3 small span { position: absolute; clip-path: inset(50%) }
+  #orders time { color: var(--muted); font-size: 13px }
   #orders li > div { display: contents }
   #orders li > div > * { grid-column: 1 / -1 }
   #orders li > div > button { color: var(--accent); font-weight: 700; font-size: 14px }
@@ -157,14 +159,20 @@
   #unpack, #empty { margin-top: 16px; font-size: 14px }
   ol section { margin-top: .75rem }
   ol section strong { color: #ffcf95 }
-  .deadline { margin-bottom: .5rem }
   dialog { max-width: min(28rem, 85vw); background: #212131; color: inherit;
            border: 1px solid var(--line); border-radius: .75rem; padding: 1.25rem }
   dialog::backdrop { background: #000a }
   @media (max-width: 900px) {
     .wrap { padding: 0 18px }
-    #orders { margin-top: 24px }
-    #orders li:is([data-state=active], [data-state=saving]) { padding: 20px 14px }
+    #orders { margin-top: 22px }
+    #orders ol { margin-top: 14px }
+    #orders li { gap: 2px 8px; padding: 14px 0 }
+    #orders h3 { font-size: 18px }
+    #orders progress { margin: 6px 0 }
+    #orders li[data-state=done] { grid-template-columns: max-content minmax(0, 1fr); font-size: 14px }
+    #orders [data-state=done] > :is(h3, time, #receipt) { grid-column: 1 / -1 }
+    #orders li[data-state=done] > div > .deadline { grid-column: 2 }
+    #orders li:is([data-state=active], [data-state=saving]) { padding: 14px }
     #orders li > div > .primary { grid-column: 1 / -1; grid-row: auto; margin-top: 12px; font-size: 14px; padding-inline: 12px }
     header .wrap { min-height: 62px; gap: 8px; flex-wrap: wrap }
     header strong { font-size: 18px; gap: 4px }
@@ -936,11 +944,14 @@
     choice => [choice.value, choiceLabel(choice)]));
   const viewLabel = key => viewLabels.get(key) ?? key;
 
-  function jobHeading(job) {
-    if (!job.views?.length || !job.outputs?.length) return null;
+  function setJobHeading(heading, job) {
     const names = job.views.map(viewLabel);
     const formats = { film: 'MP4-Gesamtfilm', years: 'MP4-Jahresfilme', html: 'HTML', csv: 'CSV' };
-    return names.join(', ') + ' · ' + job.outputs.map(output => formats[output]).join(', ');
+    const subtitle = document.createElement('small');
+    const separator = document.createElement('span');
+    separator.textContent = ' · ';
+    subtitle.append(separator, job.outputs.map(output => formats[output]).join(', '));
+    heading.append(names.join(', '), subtitle);
   }
 
   function describe(job) {
@@ -964,17 +975,19 @@
     const heading = document.createElement('h3');
     heading.tabIndex = -1;
     heading.id = job.url;
-    const title = jobHeading(job);
     const accepted = 'Angenommen am ' + new Date(job.created).toLocaleString('de-DE');
-    heading.textContent = title ?? accepted;
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     const content = document.createElement('div');
     row.append(heading);
-    if (title) {
-      const time = document.createElement('p');
+    if (job.views?.length && job.outputs?.length) {
+      setJobHeading(heading, job);
+      const time = document.createElement('time');
+      time.dateTime = job.created;
       time.textContent = accepted;
       row.append(time);
+    } else {
+      heading.textContent = accepted;
     }
     const progress = document.createElement('progress');
     progress.setAttribute('aria-label', 'Auftragsfortschritt');
