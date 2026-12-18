@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#78 · Vor dem Start prüfen</title>
+<style>
+body{max-width:940px;margin:auto;padding:1rem;background:#111119;color:#fafafa;font:16px/1.5 system-ui}
+section{padding:1rem;margin:1rem 0;background:#20202e;border-radius:12px}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(1.6rem,4vw,2.4rem)}h2{font-size:1.15rem}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:1rem}
+dt,small{color:#c3c3cf}dd{overflow-wrap:anywhere;margin:0;font-weight:600}
+button{color:inherit;background:transparent;border:1px solid #878797;padding:.55rem .8rem;border-radius:8px;font:inherit;cursor:pointer;margin:.2rem}
+button:disabled{opacity:.55;cursor:default}
+strong,output{color:#68edb4}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:#111119;background:#68edb4}
+</style>
+<small>WEGWERFPROTOTYP · #78 · Lokale Simulation ohne echte Dateien oder Netzwerk</small>
+<h1>Vor dem Start prüfen</h1>
+<p>Bleiben beim Ändern einer Ansicht die anderen Angaben erhalten und entspricht die ZIP dem geprüften Entwurf?</p>
+<section><h2>Aktueller Stand</h2><output id="message"></output><dl id="fields"></dl></section>
+<section><h2>Frei ausprobieren</h2><div id="actions"></div></section>
+<section><h2>Geführte Abläufe</h2><p>Ein Klick auf den Titel startet den Ablauf von vorne.</p>
+<div id="tabs"></div><p id="description"></p><div id="steps"></div></section>
+<p><strong>Ergebnis</strong> Die ZIP-Vorschau und der Start verwenden dieselbe Auswahl. Der erste Start sperrt weitere Klicks. Die Anzahl der Jahresfilme bleibt bis zur Auswertung offen.</p>
+<script>
+
+const initial={file:'Musik.zip',song:'Europe/Berlin',edit:null,format:'Gesamtfilm',sent:false}
+function folders(s){
+ return ['Songs','Artists'].map(name=>name+' · '+(s.format==='CSV'?(name==='Songs'?'CSV der Spitzenreiter':'CSV des Endstands'):s.format==='Jahresfilme'?'MP4 je enthaltenem Jahr':'Gesamtfilm.mp4'))
+}
+function transition(s,a){
+ if(a==='reset') return [initial,'Neuer Durchlauf.']
+ if(s.sent) return [s,'Auftrag bereits angenommen. Kein zweiter Upload.']
+ if(s.edit!==null){
+  if(a==='invalid'||a==='utc') return [{...s,edit:a==='utc'?' UTC ':'Mond'},'Zeitzone im Dialog geändert.']
+  if(a==='cancel') return [{...s,edit:null},'Änderung verworfen.']
+  if(a==='save'){
+   const song=s.edit.trim()
+   if(!['Europe/Berlin','UTC'].includes(song)) return [s,'Unbekannte Zeitzone. Korrigiere das Feld.']
+   return [{...s,song,edit:null},'Song-Regeln übernommen.']
+  }
+  return [s,'Schließe zuerst den Dialog.']
+ }
+ if(a==='file') return [{...s,file:'Neu.zip'},'Datei ersetzt.']
+ if(a==='edit') return [{...s,edit:s.song},'Song-Regeln geöffnet.']
+ if(['Gesamtfilm','Jahresfilme','CSV'].includes(a)) return [{...s,format:a},'Ausgabe für beide Ordner geändert.']
+ if(a==='start') return [{...s,sent:true},'Ein Upload und eine Annahme simuliert.']
+ return [s,'Öffne zuerst die Song-Regeln.']
+}
+const actions={edit:'Songs ändern',invalid:'Zone Mond',utc:'Zone „ UTC “',save:'Übernehmen',cancel:'Abbrechen',file:'Datei ersetzen',Gesamtfilm:'Gesamtfilm',Jahresfilme:'Jahresfilme',CSV:'Nur CSV',start:'ZIP hochladen und starten',reset:'Zurücksetzen'}
+const scenarios=[
+ ['Korrektur','Korrigiere die Zeitzone der Songs und kontrolliere die Artist-Regeln.',['edit','invalid','save','utc','save','CSV']],
+ ['Jahresfilme','Prüfe, welche Angaben schon vor dem Upload sicher sind.',['file','Jahresfilme','start']],
+ ['Doppelstart','Starte zweimal und beobachte den Zähler.',['CSV','start','start']]
+]
+</script>
+<script>
+let state=initial, selected=-1, position=0
+const el=id=>document.getElementById(id)
+function button(id,title,click){
+ const b=document.createElement('button')
+ b.textContent=title
+ b.onclick=click
+ el(id).append(b)
+ return b
+}
+function draw(note){
+ el('message').textContent=note
+ const s=state
+
+ const fields={'Datei':s.file,'Dialog':s.edit===null?'Geschlossen':'Songs · Zone „'+s.edit+'“','Songs · 30 Tage':'Zeitwertung · max. 5 Min. · '+s.song,'Artists · 30 Tage':'Zeitwertung · Europe/Berlin · unbegrenzt','Gemeinsame Ausgabe':s.format,'Spotify-Medien':s.format==='CSV'?'Kein Abruf':'Bilder und Hörproben beim Start','ZIP-Vorschau':folders(s).join(' / '),'Start':s.sent||s.edit!==null?'Gesperrt':s.format==='CSV'?'ZIP hochladen und Auswertung starten':'ZIP hochladen und Filme starten','Uploads und Annahmen':s.sent?'1 / 1':'0 / 0','Kontogrenzen':'Ein aktiver Auftrag · fünf Annahmen in 60 Minuten','Download':'Eine Stunde ab Fertigstellung'}
+
+ el('fields').innerHTML=Object.entries(fields).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+ Array.from(el('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+ el('steps').replaceChildren()
+ const scenario=scenarios[selected]
+ el('description').textContent=scenario?.[1]??'Wähle einen Ablauf.'
+ scenario?.[2].forEach((a,i)=>{
+   button('steps',(i<position?'✓ ':i+1+'. ')+actions[a],()=>{position++;run(a)}).disabled=i!==position
+ })
+}
+function run(a){
+ const [next,note]=transition(state,a)
+ state=next
+ draw(note)
+}
+Object.entries(actions).forEach(([a,title])=>button('actions',title,()=>{selected=-1;run(a)}))
+scenarios.forEach(([title],i)=>button('tabs',title,()=>{selected=i;position=0;run('reset')}))
+el('tabs').firstChild.click()
+</script>
+</html>
