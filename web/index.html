@@ -215,13 +215,19 @@
     file.value = '';
     file.onchange();
   }
-  function validateSelection() {
+  function choiceLabel(choice) {
+    return choice.labels[0].textContent.trim();
+  }
+  function selection() {
     const choices = [...views.querySelectorAll('[name=view]:checked')];
+    const formats = new Set([...outputs.querySelectorAll(':checked')].map(choice => choice.value));
+    return { choices, formats };
+  }
+  function showSelection({ choices, formats }) {
     const selected = choices.map(choice => {
       const ranking = form.elements.namedItem(choice.value + '.ranking');
-      return choice.labels[0].textContent.trim() + ' · ' + (ranking?.selectedOptions[0].textContent ?? 'Zeitwertung');
+      return choiceLabel(choice) + ' · ' + (ranking?.selectedOptions[0].textContent ?? 'Zeitwertung');
     });
-    const formats = new Set([...outputs.querySelectorAll(':checked')].map(choice => choice.value));
     const count = selected.length;
     const years = formats.has('years');
     const film = formats.has('film');
@@ -242,15 +248,22 @@
       : 'Ohne Medienabruf und Filmproduktion.';
     button.textContent = years || (film && count > 1) ? 'Filme starten'
       : film ? 'Film starten' : 'Auswertung starten';
-    const tooLarge = fileTooLarge();
-    form.querySelector('#views-error').textContent = count ? '' : 'Wähle mindestens eine Ansicht.';
+  }
+  function updateStart({ choices, formats }) {
+    button.disabled = Boolean(checking || acceptedUrl) || fileTooLarge() || !choices.length || !formats.size;
+  }
+  function validateSelection() {
+    const current = selection();
+    showSelection(current);
+    updateStart(current);
+    const { choices, formats } = current;
+    form.querySelector('#views-error').textContent = choices.length ? '' : 'Wähle mindestens eine Ansicht.';
     form.querySelector('#outputs-error').textContent = formats.size ? '' : 'Wähle mindestens eine Ausgabe.';
     const focused = document.activeElement;
-    if ((!count && focused.name === 'view') || (!formats.size && focused.name === 'output')) {
+    if ((!choices.length && focused.name === 'view') || (!formats.size && focused.name === 'output')) {
       focused.labels[0].scrollIntoView({ block: 'nearest' });
     }
-    if (!acceptedUrl) message.textContent = tooLarge ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.' : '';
-    button.disabled = Boolean(checking || acceptedUrl) || tooLarge || !count || !formats.size;
+    if (!acceptedUrl) message.textContent = fileTooLarge() ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.' : '';
   }
   outputs.onchange = validateSelection;
   const example = document.querySelector('#example');
@@ -342,7 +355,7 @@
   for (const choice of form.querySelectorAll('[name=view]')) {
     const details = settings.firstElementChild.cloneNode(true);
     const summary = details.querySelector('summary');
-    summary.setAttribute('aria-label', 'Anpassen · ' + choice.labels[0].textContent.trim());
+    summary.setAttribute('aria-label', 'Anpassen · ' + choiceLabel(choice));
     const rules = document.createElement('p');
     rules.className = 'rules';
     const ranking = details.querySelector('select');
@@ -414,11 +427,11 @@
     preview.type = 'button';
     preview.className = 'preview-button';
     preview.textContent = 'Beispiel ansehen';
-    preview.setAttribute('aria-label', 'Beispiel ansehen · ' + choice.labels[0].textContent.trim());
+    preview.setAttribute('aria-label', 'Beispiel ansehen · ' + choiceLabel(choice));
     choice.closest('label').after(preview);
     function showExample() {
       activeExample = preview;
-      example.querySelector('summary span').textContent = choice.labels[0].textContent.trim();
+      example.querySelector('summary span').textContent = choiceLabel(choice);
       example.querySelector('section').innerHTML =
         (songs ? songExample(choice.value, ranking.value === 'plays') : artistExample(choice.value)) +
         '<p>Ohne persönliche Filter und Minutengrenzen.</p>';
@@ -500,12 +513,12 @@
       refresh();
     } finally {
       views.disabled = outputs.disabled = file.disabled = false;
-      button.disabled = Boolean(checking || acceptedUrl);
+      updateStart(selection());
     }
   };
 
   const viewLabels = new Map(Array.from(views.querySelectorAll('[name=view]'),
-    choice => [choice.value, choice.labels[0].textContent.trim()]));
+    choice => [choice.value, choiceLabel(choice)]));
   const viewLabel = key => viewLabels.get(key) ?? key;
 
   function jobHeading(job) {
@@ -679,6 +692,7 @@
 
   function expire(entry) {
     const focused = entry.row.contains(document.activeElement);
+    entry.content.querySelector('dialog[open]')?.close();
     if (location.hash === '#' + entry.heading.id) history.replaceState(null, '', location.pathname);
     entry.heading.removeAttribute('id');
     entry.heading.removeAttribute('aria-describedby');
@@ -741,12 +755,7 @@
 
     const present = new Set(jobs.map(job => job.url));
     for (const [url, entry] of rows) {
-      if (!present.has(url)) {
-        if (entry.mode === 'done' || entry.mode === 'failed' || entry.mode === 'cancelled') expire(entry);
-        if (entry.mode === 'expired') continue;
-        entry.row.remove();
-        rows.delete(url);
-      }
+      if (!present.has(url) && entry.mode !== 'expired') expire(entry);
     }
     jobs.forEach((job, index) => {
       if (!rows.has(job.url)) rows.set(job.url, createRow(job));

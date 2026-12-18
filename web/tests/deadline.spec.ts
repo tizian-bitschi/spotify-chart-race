@@ -55,6 +55,19 @@ test('Beim Abschluss bleibt der Fokus beim vorher aktiven Auftrag', async ({ pag
   await expect(page.getByRole('listitem').getByRole('heading')).toBeFocused();
 });
 
+test('Nach langer Abwesenheit wechselt der Fokus vom Abbruch zum Ablaufhinweis', async ({ page }) => {
+  let running = true;
+  await page.route('**/jobs', route => route.fulfill({ json: running ? [{ ...result, state: 'running' }] : [] }));
+  await page.goto('/');
+  const cancel = page.getByRole('button', { name: 'Auftrag abbrechen' });
+  await cancel.focus();
+  running = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(cancel).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Auftrag abgelaufen' })).toBeFocused();
+  await expect(page.getByRole('listitem')).toContainText('Lade deinen Hörverlauf erneut hoch');
+});
+
 test('Aktive Aufträge stehen vor den Downloads mit der kürzesten Restdauer', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.route('**/jobs', route => route.fulfill({ json: [

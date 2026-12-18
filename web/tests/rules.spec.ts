@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Page } from '@playwright/test';
-import { expect, historyZip, wiedergabe } from '../../browser/fixture';
+import { expect, historyZip, songLabels, wiedergabe } from '../../browser/fixture';
 import { test, download, submit } from './jobs';
 import { login } from './login';
 
@@ -14,10 +14,14 @@ async function compare(page: Page) {
   return page.getByRole('button', { name: /Anpassen.*Song.*7 Tage/ });
 }
 
+function winnersCsv(files: Record<string, Uint8Array>, days: number) {
+  return new TextDecoder().decode(files['songs-' + days + '/winners.csv']);
+}
+
 async function leadersByWindow(page: Page, history: object[]) {
   const files = await download(page, await submit(page, historyZip(history)));
   expect(Object.keys(files).sort()).toEqual(['songs-30/winners.csv', 'songs-7/winners.csv']);
-  return [7, 30].map(days => new TextDecoder().decode(files['songs-' + days + '/winners.csv']));
+  return [winnersCsv(files, 7), winnersCsv(files, 30)];
 }
 
 for (const skip of [{ skipped: true }, { reason_end: 'fwdbtn' }]) {
@@ -112,6 +116,18 @@ test('Erster Fehler öffnet die betroffene Ansicht und verhindert den Upload', a
   expect(uploads).toEqual([]);
 });
 
+async function offlineCharts(page: Page, folder: string, files: Record<string, Uint8Array>) {
+  const labels = await songLabels(page);
+  await page.context().setOffline(true);
+  return async (days: number, date: string) => {
+    const file = join(folder, days + '.html');
+    writeFileSync(file, files['songs-' + days + '/Songs.html']);
+    await page.goto(pathToFileURL(file).href);
+    await expect(page.locator('output')).toHaveText(date);
+    return (await labels()).join('|');
+  };
+}
+
 test('UTC und Berlin zählen dieselbe Wiedergabe in unterschiedlichen Jahren', async ({ page, folder }) => {
   const settings = await compare(page);
   await settings.click();
@@ -120,28 +136,32 @@ test('UTC und Berlin zählen dieselbe Wiedergabe in unterschiedlichen Jahren', a
   const files = await download(page, await submit(page, historyZip([
     { ...wiedergabe('2023-12-31', 'West', 'Welle'), ts: '2023-12-31T23:30:00Z' },
   ])));
-  await page.context().setOffline(true);
+  const chart = await offlineCharts(page, folder, files);
   for (const [days, date] of [[7, '2023-12-31'], [30, '2024-01-01']] as const) {
-    const file = join(folder, days + '.html');
-    writeFileSync(file, files['songs-' + days + '/Songs.html']);
-    await page.goto(pathToFileURL(file).href);
-    await expect(page.locator('output')).toHaveText(date);
+    expect(await chart(days, date)).toContain('#1|1.0 MIN|Welle|West');
+    expect(winnersCsv(files, days)).toContain(';West;Welle;');
   }
 });
 
-test('Plattformen werden nur bei exakter Übereinstimmung ausgeschlossen', async ({ page }) => {
+test('Plattformen werden nur bei exakter Übereinstimmung ausgeschlossen', async ({ page, folder }) => {
   const settings = await compare(page);
   await settings.click();
   await page.getByLabel('Plattformen ausschließen').last().fill('web');
   await settings.click();
   await expect(page.getByText(/ohne web$/)).toBeVisible();
-  const [sevenDays, thirtyDays] = await leadersByWindow(page, [
+  await page.getByLabel(/HTML/).check();
+  const files = await download(page, await submit(page, historyZip([
     { ...wiedergabe('2024-01-01', 'West', 'Welle', 360000), platform: 'web' },
     { ...wiedergabe('2024-01-01', 'Ost', 'Flut', 180000), platform: 'web-player' },
-  ]);
-  expect(sevenDays).toContain(';Ost;Flut;');
-  expect(sevenDays).not.toContain(';West;Welle;');
-  expect(thirtyDays).toContain(';West;Welle;');
+  ])));
+  const chart = await offlineCharts(page, folder, files);
+  const filtered = await chart(7, '2024-01-01');
+  expect(filtered).toContain('#1|3.0 MIN|Flut|Ost');
+  expect(filtered).not.toContain('Welle');
+  expect(await chart(30, '2024-01-01')).toMatch(/#1\|6\.0 MIN\|Welle\|West.*\|Flut\|Ost\|3\.0/);
+  expect(winnersCsv(files, 7)).toContain(';Ost;Flut;');
+  expect(winnersCsv(files, 7)).not.toContain(';West;Welle;');
+  expect(winnersCsv(files, 30)).toContain(';West;Welle;');
 });
 
 test('Alle Artist-Ansichten verwenden ausschließlich unbegrenzte Zeitwertung', async ({ page }) => {
