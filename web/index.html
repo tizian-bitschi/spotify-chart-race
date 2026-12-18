@@ -262,11 +262,11 @@
             <h2>Filme · Spotify liefert Bilder und Hörproben</h2>
             <label class="choice"><input type="checkbox" name="output" value="film" checked>
               <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#bba4ff" d="M14 8l11 7-11 7z"/></svg>
-              <span>Gesamtfilm<small>Ein MP4 pro Ansicht</small></span>
+              <span><span class="format-name">Gesamtfilm</span><small>Ein MP4 pro Ansicht</small></span>
             </label>
             <label class="choice"><input type="checkbox" name="output" value="years">
               <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ff9977" d="M14 8l11 7-11 7zM5 0h27v2H5z"/></svg>
-              <span>Jahresfilme<small>Ein MP4 pro Jahr und Ansicht</small></span>
+              <span><span class="format-name">Jahresfilme</span><small>Ein MP4 pro Jahr und Ansicht</small></span>
             </label>
             <div class="data-formats">
               <h2>Ohne Medienabruf</h2>
@@ -274,11 +274,11 @@
             </div>
             <label class="choice"><input type="checkbox" name="output" value="html">
               <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#71dfcb" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6z"/></svg>
-              <span>Offline-HTML<small>Interaktive Charts im Browser</small></span>
+              <span><span class="format-name">Offline-HTML</span><small>Interaktive Charts im Browser</small></span>
             </label>
             <label class="choice"><input type="checkbox" name="output" value="csv">
               <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ffcf64" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6zM15 8h2v18h-2z"/></svg>
-              <span>CSV-Tabelle<small>Spitzenreiter oder Endstand</small></span>
+              <span><span class="format-name">CSV-Tabelle</span><small>Spitzenreiter oder Endstand</small></span>
             </label>
             <p class="note" id="format-list" aria-live="polite"></p>
           </fieldset>
@@ -502,8 +502,8 @@
     csv.hidden = step !== 2 || formats.size !== 1 || !formats.has('csv');
     example.hidden = step === 3 || !csv.hidden;
     if (step !== 2) return;
-    const names = { film: 'Gesamtfilm', years: 'Jahresfilme', html: 'Offline-HTML', csv: 'CSV-Tabelle' };
-    outputs.querySelector('#format-list').textContent = [...formats].map(key => names[key]).join(' · ');
+    const names = outputs.querySelectorAll('.choice:has(:checked) .format-name');
+    outputs.querySelector('#format-list').textContent = [...names].map(label => label.textContent).join(' · ');
     if (!csv.hidden) csv.querySelector('div').replaceChildren(...choices.map(csvExample));
   }
   const steps = [...form.querySelectorAll('.steps button')];

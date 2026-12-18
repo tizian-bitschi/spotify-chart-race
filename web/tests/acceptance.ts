@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip } from '../../browser/fixture';
-import { chooseFile, goToStep, submit, download } from './jobs';
+import { chooseFile, goToStep, submitDraft, download } from './jobs';
 import { expectYearChangeFilm, yearChangeHistory } from './leader';
 
 export const layouts = {
@@ -12,7 +12,8 @@ export const layouts = {
 
 export async function exportFilms(signIn: () => Promise<Page>, folder: string) {
   const page = await signIn();
-  await chooseFile(page, historyZip(yearChangeHistory));
+  const zip = historyZip(yearChangeHistory);
+  await chooseFile(page, zip);
   await goToStep(page, 'Charts');
   await page.getByRole('checkbox', { name: /Song.*7/ }).check();
   await goToStep(page, 'Ausgabe');
@@ -24,10 +25,9 @@ export async function exportFilms(signIn: () => Promise<Page>, folder: string) {
   const summary = page.getByRole('region', { name: 'Zusammenfassung' });
   await expect(summary).toContainText('2 Gesamtfilme');
   await expect(summary).toContainText('Je ein Film pro enthaltenem Jahr und Ansicht');
-  const zip = historyZip(yearChangeHistory);
   console.log(zip.length, 'Byte ZIP,', Buffer.byteLength(JSON.stringify(yearChangeHistory)), 'Byte entpackt');
   const start = Date.now();
-  const job = await submit(page, zip);
+  const job = await submitDraft(page);
   await expect(page.getByRole('listitem').first()).toContainText('Filmproduktion · Rendering läuft', { timeout: 30000 });
   await page.close();
   const again = await signIn();

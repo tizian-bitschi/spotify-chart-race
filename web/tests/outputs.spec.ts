@@ -1,7 +1,7 @@
 import { expect, historyZip } from '../../browser/fixture';
 import { layouts } from './acceptance';
 import { web } from './web';
-import { chooseFile, download, goToStep, submit, test } from './jobs';
+import { chooseFile, download, goToStep, submitDraft, test } from './jobs';
 import { yearChangeHistory } from './leader';
 import { login } from './login';
 
@@ -108,11 +108,12 @@ test('Nur CSV zeigt beide Tabellen und erstellt sie ohne Spotify-Abruf', async (
   await expect(preview.getByRole('table', { name: /Artists.*Linien/ })).toContainText('Rang');
   await page.getByLabel(/HTML/).check();
   await expect(preview.getByText('Deine Tabellen')).toBeHidden();
+  await expect(preview.getByRole('region', { name: 'Erfundenes Beispiel' })).toBeVisible();
   await page.getByLabel(/HTML/).uncheck();
   await goToStep(page, 'Charts');
   await goToStep(page, 'Ausgabe');
   await expect(page.getByLabel(/CSV/)).toBeChecked();
-  const files = await download(page, await submit(page, zip));
+  const files = await download(page, await submitDraft(page));
   expect(Object.keys(files).sort()).toEqual(['artists-lines/Top-30.csv', 'songs-30/winners.csv']);
   expect(Buffer.from(files['songs-30/winners.csv']).toString()).toContain('Welle');
   expect(Buffer.from(files['artists-lines/Top-30.csv']).toString()).toContain('Ost');

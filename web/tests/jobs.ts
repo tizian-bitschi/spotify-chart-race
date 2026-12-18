@@ -70,6 +70,10 @@ export async function submitData(page: Page, buffer: Buffer) {
   await page.getByLabel(/Gesamtfilm/).uncheck();
   await page.getByLabel(/HTML/).check();
   await page.getByLabel(/CSV/).check();
+  return submitDraft(page);
+}
+
+export async function submitDraft(page: Page) {
   return acceptedLocation(await startUpload(page));
 }
 
