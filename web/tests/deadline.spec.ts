@@ -44,6 +44,8 @@ test('Am Abend ist das Löschdatum sichtbar, bei Ablauf entfällt der Link auch 
   await expect(row.getByRole('heading')).toBeFocused();
   await expect(row).toContainText('Lade deinen Hörverlauf erneut hoch');
   await expect(row).not.toContainText(/Song-Top-10|CSV|Angenommen am/);
+  await row.getByRole('button', { name: 'Zur Dateiauswahl' }).press('Enter');
+  await expect(page.getByLabel('Spotify-ZIP auswählen')).toBeFocused();
 });
 
 test('Beim Abschluss bleibt der Fokus beim vorher aktiven Auftrag', async ({ page }) => {

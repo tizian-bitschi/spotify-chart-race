@@ -160,6 +160,9 @@ async function tryEscape(page: Page, state: string) {
   await expect(dialog.getByText('Weiterlaufen lassen')).toBeFocused();
   await expect(dialog).toContainText('Alle Ergebnisse gehen verloren');
   await expect(dialog).toContainText('Der Versuch zählt weiterhin');
+  await page.keyboard.press('Enter');
+  await expect(button).toBeFocused();
+  await button.press('Enter');
   await page.keyboard.press('Escape');
   await expect(button).toBeFocused();
   await expect(page.getByRole('listitem').first()).toContainText(state);

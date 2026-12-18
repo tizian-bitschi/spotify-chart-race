@@ -35,7 +35,7 @@ test('Während des Uploads gilt die Kontosperre, nach dem Abbruch ist der Platz 
     pending.write(Buffer.alloc(65536));
     await expect.poll(uploads).not.toBe('');
     expect((await upload(page, Buffer.from('kaputt'))).status()).toBe(429);
-    await expect(page.getByRole('status')).toContainText('Dein Upload läuft noch');
+    await expect(page.getByText(/Dein Upload läuft noch/)).toBeVisible();
   } finally {
     pending.destroy();
   }
@@ -102,20 +102,24 @@ test('Ein ungültiges ZIP erklärt den Fehler auf dem Smartphone', async ({ page
   await page.getByLabel('Spotify-ZIP').setInputFiles({
     name: 'defekt.zip', mimeType: 'application/zip', buffer: Buffer.from('kaputt'),
   });
+  await goToStep(page, 'Prüfen');
   const button = page.getByRole('button', { name: /starten/ });
   await button.click();
-  await expect(page.getByRole('status')).toContainText('erweiterten Hörverlauf');
-  await expect(button).toBeEnabled();
+  await expect(page.getByRole('alert')).toContainText('erweiterten Hörverlauf');
+  await expect(page.getByLabel('Spotify-ZIP ändern')).toBeFocused();
+  await expect(page.getByLabel('Spotify-ZIP ändern')).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
 test('Nach einem abgewiesenen ZIP gelingt die nächste Auswertung', async ({ page }) => {
   await login(page, 'anna');
   await upload(page, Buffer.from(zipSync({ 'video.json': new Uint8Array() })));
-  await expect(page.getByRole('status')).toContainText('Audio');
+  await expect(page.getByRole('alert')).toContainText('Audio');
+  await chooseFile(page, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
+  await goToStep(page, 'Ausgabe');
   await page.getByLabel(/Gesamtfilm/).uncheck();
   await page.getByLabel(/HTML/).check();
-  const job = await submit(page, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
+  const job = await submitDraft(page);
   expect(Object.keys(await download(page, job))).toEqual(['songs-30/Songs.html']);
 });
 

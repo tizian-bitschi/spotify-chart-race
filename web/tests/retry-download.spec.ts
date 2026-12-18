@@ -1,5 +1,5 @@
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
-import { download, submit, test, upload } from './jobs';
+import { chooseFile, goToStep, download, submit, submitDraft, test, upload } from './jobs';
 import { login } from './login';
 import { web } from './web';
 
@@ -19,6 +19,8 @@ for (const [extra, expected] of [
       wiedergabe('2024-01-03', 'Nord', 'Schnee', 60_000, 'n'.repeat(22)),
     ]);
     await login(page, 'anna');
+    await chooseFile(page, history);
+    await goToStep(page, 'Charts');
     const box = (name: RegExp) => page.getByRole('checkbox', { name });
     await box(/Song.*30 Tage/).uncheck();
     await box(/Song.*7 Tage/).check();
@@ -27,10 +29,11 @@ for (const [extra, expected] of [
     await settings.click();
     const ranking = page.getByRole('combobox', { name: 'Wertung' });
     await ranking.selectOption('plays');
+    await goToStep(page, 'Ausgabe');
     await box(/Jahresfilme/).check();
     if (extra.includes('CSV')) await box(/CSV/).check();
     if (extra.includes('HTML')) await box(/HTML/).check();
-    const original = await submit(page, history);
+    const original = await submitDraft(page);
     const failed = page.getByRole('listitem').filter({ hasText: 'Die gesamte Tonspur fehlt' });
     await expect(failed).toBeVisible({ timeout: 30_000 });
     await expect(failed.getByRole('link')).toHaveCount(0);
@@ -49,33 +52,35 @@ for (const [extra, expected] of [
     const picker = page.getByLabel('Spotify-ZIP auswählen');
     await expect(picker).toBeFocused();
     await expect(picker).toHaveValue('');
+    expect(starts).toBe(0);
+    await chooseFile(page, history);
+    await expect(page.getByLabel('Spotify-ZIP ändern')).toBeVisible();
+    await goToStep(page, 'Charts');
     await expect(box(/Song.*7 Tage/)).toBeChecked();
     await expect(box(/Linien/)).toBeChecked();
-    await expect(box(/Gesamtfilm/)).not.toBeChecked();
-    await expect(box(/Jahresfilme/)).not.toBeChecked();
-    await expect(box(/HTML/)).toBeChecked({ checked: extra !== 'CSV' });
-    await expect(box(/CSV/)).toBeChecked({ checked: extra.includes('CSV') });
     await settings.click();
     await expect(ranking).toHaveValue('minutes');
     await expect(page.getByRole('spinbutton')).toHaveValue('');
     await expect(page.getByRole('combobox', { name: 'Zeitzone' })).toHaveValue('Europe/Berlin');
     await expect(page.getByRole('textbox', { name: /Plattformen/ })).toHaveValue('');
-    await expect(page.getByRole('listitem')).toHaveCount(1);
+    await goToStep(page, 'Ausgabe');
+    await expect(box(/Gesamtfilm/)).not.toBeChecked();
+    await expect(box(/Jahresfilme/)).not.toBeChecked();
+    await expect(box(/HTML/)).toBeChecked({ checked: extra !== 'CSV' });
+    await expect(box(/CSV/)).toBeChecked({ checked: extra.includes('CSV') });
+
     expect(starts).toBe(0);
-    await picker.setInputFiles({ name: 'spotify.zip', mimeType: 'application/zip', buffer: history });
-    await expect(page.getByLabel('Spotify-ZIP ändern')).toBeVisible();
-    expect(starts).toBe(0);
-    const response = page.waitForResponse(r => new URL(r.url()).pathname === '/charts');
-    await page.getByRole('button', { name: 'Auswertung starten' }).click();
-    const files = await download(page, (await response).headers().location, 15_000);
+    const files = await download(page, await submitDraft(page), 15_000);
     expect(starts).toBe(1);
     expect(Object.keys(files).sort()).toEqual([...expected].sort());
     expect(web('cat /media-requests')).toBe('');
     await expect(failed).toBeVisible();
+    await expect(page.getByRole('listitem')).toHaveCount(2);
 
     if (extra === 'keine') {
       for (let i = 0; i < 3; i++) await download(page, await submit(page, history));
       expect((await upload(page, history)).status()).toBe(429);
+      await page.getByRole('link', { name: 'Meine Aufträge' }).click();
       await expect(page.getByRole('listitem')).toHaveCount(5);
       await expect(failed).toBeVisible();
     }

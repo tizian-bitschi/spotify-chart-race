@@ -151,7 +151,9 @@
   #package div p { margin: 28px 0; font-weight: 600; color: inherit }
   #package div p::before { content: ''; display: inline-block; background: #bba4ff; width: 28px; height: 20px;
     border-radius: 3px; margin-right: 12px; vertical-align: middle; clip-path: polygon(0 0,40% 0,50% 15%,100% 15%,100% 100%,0 100%) }
-  #orders button { padding: .5rem 1rem; border-radius: 10px; border: 1px solid var(--muted); margin-top: .75rem }
+  #offline { margin: 16px auto; max-width: 780px; padding: 16px; border-radius: 12px; background: #212131 }
+  #offline a { margin-left: 12px }
+  #offline button, #orders button { padding: .5rem 1rem; border-radius: 10px; border: 1px solid var(--muted); margin-top: .75rem }
   #orders { max-width: 780px; margin: 40px auto }
   #orders a { text-decoration: none }
   #jobs { text-transform: none; color: inherit }
@@ -165,12 +167,19 @@
   #orders time { color: var(--muted); font-size: 13px }
   #orders li > div { display: contents }
   #orders li > div > * { grid-column: 1 / -1 }
-  #orders li > div > button { color: var(--accent); font-weight: 700; font-size: 14px }
+  #orders li > button, #orders li > div > button { color: var(--accent); font-weight: 700; font-size: 14px }
+  @media (min-width: 901px) {
+    #orders li:is([data-state=failed], [data-state=cancelled]) > div > p { grid-column: 1 }
+    #orders li:is([data-state=failed], [data-state=cancelled]) > div > button,
+    #orders li > button { grid-column: 2; grid-row: 1 / 5; align-self: center; margin-top: 0 }
+  }
   #orders li:is([data-state=active], [data-state=saving]) { background: #1f1f2e; border: 0; border-radius: 16px; padding: 24px 20px }
   #orders li:is([data-state=active], [data-state=saving]) > * { grid-column: 1 / -1 }
   #orders progress { width: 100%; margin: 12px 0; accent-color: #9dc7ff }
   #orders progress:not([hidden]) + p { color: #8edcff; text-wrap: balance; align-self: center; grid-column: 1; font-weight: 700 }
   #orders li:is([data-state=active], [data-state=saving]) > div > button { grid-column: 2; padding: 0; border: 0; margin: 0 }
+  #orders [data-state=failed] [role=status] { color: #ffcf95 }
+  #orders [data-state=failed] [role=status]::before { content: '⚠ ' / '' }
   #orders [data-state=done] [role=status], #orders .deadline { color: var(--accent) }
   #orders [data-state=done] [role=status]::before { content: '✓ ' / '' }
   #orders .primary::before { content: '↓ ' / '' }
@@ -181,6 +190,9 @@
   ol section strong { color: #ffcf95 }
   dialog { max-width: min(28rem, 85vw); background: #212131; color: inherit;
            border: 1px solid var(--line); border-radius: .75rem; padding: 1.25rem }
+  #orders dialog p { margin: 12px 0 }
+  #orders dialog button { display: block; width: 100%; margin-top: 8px }
+  #orders dialog button[autofocus] { background: var(--accent); color: #111119; font-weight: 700 }
   dialog::backdrop { background: #000a }
   @media (max-width: 900px) {
     .wrap { padding: 0 18px }
@@ -234,6 +246,11 @@
   </div>
 </header>
 <main class="wrap">
+  <div id="offline" hidden>
+    <p role="alert">Status nicht erreichbar. Der letzte Stand ist veraltet.</p>
+    <button>Erneut prüfen</button>
+    <a href="/" target="_blank" rel="noopener" hidden>Erneut anmelden</a>
+  </div>
   <form id="create">
     <nav class="steps" aria-label="Schritte">
       <button type="button"><b aria-hidden="true">1</b>Hörverlauf</button>
@@ -394,17 +411,20 @@
   <section id="orders" aria-labelledby="jobs" hidden>
   <h2 id="jobs" tabindex="-1">Meine Aufträge</h2>
   <p>Die ZIP steht nach Fertigstellung eine Stunde zum Download bereit.</p>
-  <div id="offline" hidden>
-    <p>Status nicht erreichbar. Der letzte Stand ist veraltet.</p>
-    <button>Erneut prüfen</button>
-    <a href="/" target="_blank" rel="noopener" hidden>Erneut anmelden</a>
-  </div>
   <p id="empty" hidden>Keine Aufträge vorhanden.</p>
   <ol></ol>
   <p id="unpack" hidden>Entpacke die ZIP. Jede Ansicht hat einen eigenen Ordner. Die Dateien enthalten private Angaben zu deinem Hörverlauf.</p>
   <a href="#create">← Zurück zum Entwurf</a>
   </section>
 </main>
+<template id="replacement">
+  <dialog aria-label="Entwurf ersetzen?">
+    <h2>Entwurf ersetzen?</h2>
+    <p>Deine aktuelle Auswahl und deine Einstellungen gehen verloren. Für den neuen Auftrag ohne Film musst du die ZIP erneut auswählen.</p>
+    <button autofocus>Entwurf behalten</button>
+    <button>Entwurf ersetzen</button>
+  </dialog>
+</template>
 <template id="cancellation">
   <button aria-label="Auftrag abbrechen">Abbrechen</button>
   <dialog aria-labelledby="cancel-title" aria-describedby="cancel-loss">
@@ -1066,6 +1086,8 @@
     for (const output of outputs.querySelectorAll('input')) output.checked = formats.includes(output.value);
     clearHistoryFile();
     const draft = form.querySelector('#draft');
+    if (!checking && !acceptedUrl) message.textContent = interruption.textContent = '';
+    history.replaceState(null, '', location.pathname);
     showStep(0);
     draft.textContent = (job.views?.length && job.outputs?.length
       ? 'Ansichten übernommen. '
@@ -1081,17 +1103,41 @@
     return job.state === 'waiting' || job.state === 'running';
   }
 
+  function fileAction() {
+    const action = document.createElement('button');
+    action.textContent = 'Zur Dateiauswahl';
+    action.onclick = () => {
+      history.replaceState(null, '', location.pathname);
+      showStep(0);
+      file.focus();
+    };
+    return action;
+  }
+
   function showActions(row, job) {
+    const retryWithoutFilm = job.state === 'failed' && (job.missingSoundtrack ||
+      (job.timedOut && job.outputs?.some(format => format === 'film' || format === 'years')));
     if (job.state === 'failed' || job.state === 'cancelled') {
       const hint = document.createElement('p');
       hint.textContent = 'Wähle die ZIP erneut aus. Wir bewahren den hochgeladenen Hörverlauf nicht auf.';
       row.append(hint);
+      if (!retryWithoutFilm) row.append(fileAction());
     }
-    if (job.state === 'failed' && job.missingSoundtrack) {
+    if (retryWithoutFilm) {
       const retry = document.createElement('button');
       retry.textContent = 'Ohne Film neu erstellen';
-      retry.onclick = () => prepareDraft(job);
-      row.append(retry);
+      const dialog = document.querySelector('#replacement').content.firstElementChild.cloneNode(true);
+      const [keep, replace] = dialog.querySelectorAll('button');
+      retry.onclick = () => {
+        if (file.files.length || form.querySelector('#draft').textContent) dialog.showModal();
+        else prepareDraft(job);
+      };
+      keep.onclick = () => dialog.close();
+      replace.onclick = () => {
+        dialog.close();
+        prepareDraft(job);
+      };
+      row.append(retry, dialog);
     }
     if (isActive(job)) {
       const controls = document.querySelector('#cancellation').content.cloneNode(true);
@@ -1195,7 +1241,7 @@
     entry.heading.removeAttribute('id');
     entry.heading.removeAttribute('aria-describedby');
     entry.heading.textContent = 'Auftrag abgelaufen';
-    entry.row.replaceChildren(entry.heading, entry.status);
+    entry.row.replaceChildren(entry.heading, entry.status, fileAction());
     if (focused) entry.heading.focus();
     entry.content.replaceChildren();
     entry.status.textContent = (entry.mode === 'done' ? 'Downloadfrist abgelaufen. ' : '') +
@@ -1286,11 +1332,18 @@
     else link.removeAttribute('href');
 
     if (checking) {
-      const arrived = jobs.some(job => job.uploadId === checking.uploadId);
-      interruption.textContent = arrived
-        ? 'Neuer Auftrag sichtbar. Prüfe „Meine Aufträge“, bevor du erneut startest.'
-        : 'Kein neuer Auftrag sichtbar. Prüfe vor einem neuen Start noch einmal „Meine Aufträge“.';
-      if (arrived && file.files[0] === checking.historyFile) clearHistoryFile();
+      const arrived = jobs.find(job => job.uploadId === checking.uploadId);
+      if (arrived) {
+        if (file.files[0] === checking.historyFile) {
+          clearHistoryFile();
+          document.querySelector('#draft').textContent = '';
+        }
+        acceptedUrl = arrived.url;
+        message.textContent = 'Neuer Auftrag sichtbar. Die ZIP ist angekommen.';
+        interruption.textContent = '';
+      } else {
+        interruption.textContent = 'Kein neuer Auftrag sichtbar. Prüfe vor einem neuen Start noch einmal „Meine Aufträge“.';
+      }
       checking = null;
       validateSelection();
     }
@@ -1299,6 +1352,8 @@
     if (!entry || entry.mode === 'expired') {
       acceptedUrl = null;
       validateSelection();
+      message.textContent = '';
+      if (!file.files.length) showStep(0);
       interruption.textContent = 'Der angenommene Auftrag ist nicht mehr verfügbar. Lade deinen Hörverlauf erneut hoch.';
       return;
     }
@@ -1347,8 +1402,7 @@
         return;
       }
       if (offline.contains(document.activeElement)) {
-        const heading = document.querySelector('#jobs');
-        heading.tabIndex = -1;
+        const heading = orders.hidden ? panels[step].querySelector('h1') : document.querySelector('#jobs');
         heading.focus();
       }
       offline.hidden = true;
@@ -1360,7 +1414,10 @@
       return;
     } catch (error) {
       if (error.name === 'AbortError') return;
-      offline.hidden = false;
+      if (offline.hidden) {
+        offline.hidden = false;
+        if (checking || acceptedUrl) offline.scrollIntoView({ block: 'nearest' });
+      }
     }
     timer = setTimeout(refresh, 1500);
   }

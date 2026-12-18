@@ -1,3 +1,4 @@
+import { chooseFile, goToStep } from './jobs';
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 
@@ -19,16 +20,34 @@ test('Altauftrag ohne Tonspur öffnet eine gekennzeichnete Standardauswahl ohne 
   await page.getByLabel('Spotify-ZIP').setInputFiles({
     name: 'anderer.zip', mimeType: 'application/zip', buffer: Buffer.from('zip'),
   });
-  await page.getByRole('checkbox', { name: /CSV/ }).check();
+  await goToStep(page, 'Charts');
   await page.getByRole('checkbox', { name: /Linien/ }).check();
+  await goToStep(page, 'Ausgabe');
+  await page.getByRole('checkbox', { name: /CSV/ }).check();
+  await page.getByRole('link', { name: 'Meine Aufträge' }).click();
   const retry = page.getByRole('button', { name: 'Ohne Film neu erstellen' });
   await expect(retry).toBeVisible();
   await retry.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Entwurf behalten' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(retry).toBeFocused();
+  await goToStep(page, 'Ausgabe');
+  await expect(page.getByRole('checkbox', { name: /CSV/ })).toBeChecked();
+  await goToStep(page, 'Hörverlauf');
+  await expect(page.getByText(/anderer.zip/).filter({ visible: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Meine Aufträge' }).click();
+  await retry.click();
+  await dialog.getByRole('button', { name: 'Entwurf ersetzen' }).click();
   await expect(page.getByText(/Standardauswahl/)).toBeVisible();
   await expect(page.getByLabel('Spotify-ZIP auswählen')).toBeFocused();
   await expect(page.getByText(/anderer.zip/)).toHaveCount(0);
-  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2);
+  await chooseFile(page, Buffer.from('zip'));
+  await goToStep(page, 'Charts');
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
   await expect(page.getByRole('checkbox', { name: /Song.*30 Tage/ })).toBeChecked();
+  await goToStep(page, 'Ausgabe');
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
   await expect(page.getByRole('checkbox', { name: /HTML/ })).toBeChecked();
 });
 
@@ -37,6 +56,8 @@ test('Bekannte Ansichten und CSV bleiben erhalten, individuelle Regeln entfallen
     ...failed, missingSoundtrack: true, views: ['songs-7', 'artists-lines'], outputs: ['film', 'years', 'csv'],
   }] }));
   await page.goto('/');
+  await chooseFile(page, Buffer.from('zip'));
+  await goToStep(page, 'Charts');
   const week = page.getByRole('checkbox', { name: /Song.*7 Tage/ });
   await week.check();
   const settings = page.getByRole('button', { name: /Anpassen.*7 Tage/ });
@@ -46,17 +67,23 @@ test('Bekannte Ansichten und CSV bleiben erhalten, individuelle Regeln entfallen
   await page.getByRole('combobox', { name: 'Zeitzone' }).fill('UTC');
   await page.getByRole('textbox', { name: /Plattformen/ }).fill('web');
   await week.uncheck();
+  await page.getByRole('link', { name: 'Meine Aufträge' }).click();
   await page.getByRole('button', { name: 'Ohne Film neu erstellen' }).click();
+  await page.getByRole('button', { name: 'Entwurf ersetzen' }).click();
+  await expect(page.getByText(/zurückgesetzt/)).toBeVisible();
+  await chooseFile(page, Buffer.from('zip'));
+  await goToStep(page, 'Charts');
   await expect(week).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /Linien/ })).toBeChecked();
-  await expect(page.getByRole('checkbox', { name: /CSV/ })).toBeChecked();
-  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(3);
-  await expect(page.getByText(/zurückgesetzt/)).toBeVisible();
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2);
   await settings.click();
   await expect(page.getByRole('combobox', { name: 'Wertung' })).toHaveValue('minutes');
   await expect(page.getByRole('spinbutton')).toHaveValue('');
   await expect(page.getByRole('combobox', { name: 'Zeitzone' })).toHaveValue('Europe/Berlin');
   await expect(page.getByRole('textbox', { name: /Plattformen/ })).toHaveValue('');
+  await goToStep(page, 'Ausgabe');
+  await expect(page.getByRole('checkbox', { name: /CSV/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
 });
 
 for (const [result, reason] of [
@@ -73,18 +100,30 @@ for (const [result, reason] of [
     await page.getByLabel('Spotify-ZIP').setInputFiles({
       name: 'spotify.zip', mimeType: 'application/zip', buffer: Buffer.from('zip'),
     });
-    await page.getByRole('button', { name: 'Film starten' }).click();
+    await goToStep(page, 'Prüfen');
+    await page.getByRole('button', { name: /Film starten/ }).click();
     const row = page.getByRole('listitem');
     await expect(row).toContainText(reason);
     await expect(row).toContainText(/ZIP erneut/);
     await expect(row.getByRole('link')).toHaveCount(0);
+    const retry = 'timedOut' in result ? 'Ohne Film neu erstellen' : 'Zur Dateiauswahl';
+    await row.getByRole('button', { name: retry }).press('Enter');
+    if ('timedOut' in result) await expect(page.getByText(/Neuer Entwurf ohne Film mit HTML/)).toBeVisible();
+    await expect(page.getByLabel('Spotify-ZIP auswählen')).toBeFocused();
     await expect(page.getByLabel('Spotify-ZIP auswählen')).toHaveValue('');
   });
 }
 
-async function startUpload(page: Page) {
+async function startUpload(page: Page, extras = false) {
   const picker = page.getByLabel('Spotify-ZIP');
   await picker.setInputFiles({ name: 'musik.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') });
+  if (extras) {
+    await goToStep(page, 'Charts');
+    await page.getByRole('checkbox', { name: /Song.*7 Tage/ }).check();
+    await goToStep(page, 'Ausgabe');
+    await page.getByRole('checkbox', { name: /CSV/ }).check();
+  }
+  await goToStep(page, 'Prüfen');
   const start = page.getByRole('button', { name: /starten/ });
   await start.click();
   return { picker, start };
@@ -97,22 +136,20 @@ test('Zeitüberschreitung der ZIP-Prüfung erhält Datei und Auswahl', async ({ 
     status: 503, headers: { 'X-Chart-Rejected': '1' }, contentType: 'text/plain', body: reason,
   }));
   await page.goto('/');
-  const csv = page.getByLabel(/CSV/);
-  const view = page.getByRole('checkbox', { name: /Song.*7 Tage/ });
-  await csv.check();
-  await view.check();
-  const { picker, start } = await startUpload(page);
+  const { picker, start } = await startUpload(page, true);
   await expect(page.getByText(reason, { exact: true })).toBeVisible();
   await expect(picker).toHaveValue(/musik\.zip$/);
-  await expect(csv).toBeChecked();
-  await expect(view).toBeChecked();
   await expect(start).toBeEnabled();
+  await goToStep(page, 'Ausgabe');
+  await expect(page.getByRole('checkbox', { name: /CSV/ })).toBeChecked();
+  await goToStep(page, 'Charts');
+  await expect(page.getByRole('checkbox', { name: /Song.*7 Tage/ })).toBeChecked();
 });
 
 test('Nach Statusausfall und Ablauf des angenommenen Auftrags ist ein neuer Upload möglich', async ({ page }) => {
   await page.route('**/jobs', route => route.fulfill({ json: [] }));
   await page.goto('/');
-  await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+  await expect(page.getByText('Keine Aufträge vorhanden.')).not.toHaveAttribute('hidden');
   await page.route('**/charts?**', route => route.fulfill({ status: 202, headers: { Location: failed.url } }));
   await page.route('**/jobs', route => route.fulfill({ status: 503 }), { times: 1 });
   const { picker, start } = await startUpload(page);
@@ -120,7 +157,8 @@ test('Nach Statusausfall und Ablauf des angenommenen Auftrags ist ein neuer Uplo
   await page.getByRole('button', { name: 'Erneut prüfen' }).click();
   await expect(page.getByText(/Lade deinen Hörverlauf erneut hoch/)).toBeVisible();
   await expect(picker).toHaveValue('');
-  await expect(start).toBeEnabled();
+  await expect(picker).toBeVisible();
+  await expect(picker).toBeEnabled();
 });
 
 for (const { source, other } of [
@@ -137,11 +175,14 @@ for (const { source, other } of [
       await route.fulfill({ json: other ? [] : [job] });
     }, { times: 1 });
     await page.goto('/');
-    if (other) await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+    if (other) await expect(page.getByText('Keine Aufträge vorhanden.')).not.toHaveAttribute('hidden');
     await page.route('**/charts?**', route => route.abort());
     const { picker } = await startUpload(page);
+    await expect(page.getByText(/Kein neuer Auftrag sichtbar/)).toBeVisible();
+    await page.getByRole('link', { name: 'Meine Aufträge' }).click();
     await expect(page.getByRole('listitem')).toContainText('fehlgeschlagen');
     release();
+    await goToStep(page, 'Hörverlauf');
     await expect(picker).toHaveValue(/musik\.zip$/);
     await expect(page.getByText(/Kein neuer Auftrag sichtbar/)).toBeVisible();
   });
@@ -151,7 +192,9 @@ test('Bei Gruppenfehlern bleibt die fokussierte Auswahl am unteren Bildschirmran
   await page.setViewportSize({ width: 640, height: 360 });
   await page.route('**/jobs', route => route.fulfill({ json: [] }));
   await page.goto('/');
-  for (const name of [/Song.*30 Tage/, /Gesamtfilm/]) {
+  await chooseFile(page, Buffer.from('zip'));
+  for (const [step, name] of [['Charts', /Song.*30 Tage/], ['Ausgabe', /Gesamtfilm/]] as const) {
+    await goToStep(page, step);
     const choice = page.getByRole('checkbox', { name });
     await choice.focus();
     await choice.evaluate(input => input.scrollIntoView({ block: 'end' }));
@@ -159,6 +202,7 @@ test('Bei Gruppenfehlern bleibt die fokussierte Auswahl am unteren Bildschirmran
     await expect(choice).not.toBeChecked();
     await expect(choice).toBeFocused();
     await expect(choice).toBeInViewport({ ratio: 1 });
+    await choice.check();
   }
 });
 
@@ -168,16 +212,20 @@ for (const status of [502, 504]) {
     let posts = 0;
     await page.route('**/jobs', route => route.fulfill({ json: uploadId ? [{ ...failed, uploadId }] : [] }));
     await page.goto('/');
-    await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+    await expect(page.getByText('Keine Aufträge vorhanden.')).not.toHaveAttribute('hidden');
     await page.route('**/charts?**', route => {
       posts++;
       uploadId = route.request().headers()['x-chart-upload'];
       return route.fulfill({ status, contentType: 'text/plain', body: 'Gateway error' });
     });
-    const { picker, start } = await startUpload(page);
+    const { picker } = await startUpload(page);
     await expect(page.getByText(/Neuer Auftrag sichtbar/)).toBeVisible();
     await expect(picker).toHaveValue('');
-    await expect(start).toBeEnabled();
+    await goToStep(page, 'Hörverlauf');
+    await expect(picker).toBeEnabled();
+    await chooseFile(page, Buffer.from('zip'));
+    await goToStep(page, 'Prüfen');
+    await expect(page.getByRole('button', { name: /starten/ })).toBeEnabled();
     expect(posts).toBe(1);
   });
 }

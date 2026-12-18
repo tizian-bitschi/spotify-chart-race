@@ -21,7 +21,7 @@ test('Medienhinweise bleiben bei Statusabrufen offen und verschwinden mit dem Do
     { ...job, url: '/jobs/b', expiresInMs: 900_000, warnings: { 'songs-30': ['Cover fehlt · Süd – Sonne'] } },
   ] }));
   await page.clock.install();
-  await page.goto('/');
+  await page.goto('/#jobs');
   const row = page.getByRole('listitem').nth(1);
   const songs = row.getByRole('region', { name: /30 Tage/ });
   await expect(songs).toContainText('3 Hinweise');
@@ -61,7 +61,7 @@ test('Ältere Aufträge zeigen Textmeldungen und unbekannte Ansichten mit ihrem 
     views: ['songs-14'], expiresInMs: 600_000,
     warnings: { 'songs-14': ['Cover fehlt · Nord – Schnee', 'Hörprobe zu kurz · Ost – Flut'] },
   }] }));
-  await page.goto('/');
+  await page.goto('/#jobs');
   const row = page.getByRole('listitem');
   await expect(row.getByRole('heading')).toHaveText('songs-14 · MP4-Gesamtfilm');
   const notes = row.getByRole('region', { name: /songs-14/ });

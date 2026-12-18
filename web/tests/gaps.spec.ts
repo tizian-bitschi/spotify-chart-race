@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expectLeader } from './leader';
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
-import { advance, download, submit, test } from './jobs';
+import { advance, download, submit, chooseFile, goToStep, submitDraft, test } from './jobs';
 import { login } from './login';
 
 for (const [reason, id] of [['fehlen', 'n'], ['zu kurz sind', 'g']]) {
@@ -51,6 +51,7 @@ test('Songfilm zeigt Ersatzcover und meldet fehlende sowie zu kurze Hörproben',
   }).toPass({ timeout: 15000 });
   await page.context().clearCookies();
   await login(page, 'anna');
+  await page.getByRole('link', { name: 'Meine Aufträge' }).click();
   const [restored] = await page.evaluate(async () => (await fetch('/jobs')).json());
   expect(restored.warnings).toEqual({
     'songs-30': [
@@ -81,6 +82,7 @@ test('Songfilm zeigt Ersatzcover und meldet fehlende sowie zu kurze Hörproben',
     if (user === 'anna') advance(3601);
     await page.context().clearCookies();
     await login(page, user);
+    await page.getByRole('link', { name: 'Meine Aufträge' }).click();
     await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
     await expect(notes).toHaveCount(0);
     expect(await page.evaluate(async () => (await fetch('/jobs')).json())).toEqual([]);
@@ -90,13 +92,15 @@ test('Songfilm zeigt Ersatzcover und meldet fehlende sowie zu kurze Hörproben',
 test('Beide Gesamtwertungen ersetzen das Porträt und lassen die letzte Hörprobe aus', async ({ page, folder }) => {
   test.setTimeout(300_000);
   await login(page, 'anna');
-  await page.locator('[value=songs-30]').uncheck();
-  await page.getByRole('checkbox', { name: /Balken/ }).check();
-  await page.getByRole('checkbox', { name: /Linien/ }).check();
-  const job = await submit(page, historyZip([
+  await chooseFile(page, historyZip([
     wiedergabe('2024-01-01', 'West', 'Welle', 60000, 'a'.repeat(22)),
     wiedergabe('2024-01-02', 'Ost', 'Flut', 120000, 'g'.repeat(22)),
   ]));
+  await goToStep(page, 'Charts');
+  await page.getByRole('checkbox', { name: /Song.*30 Tage/ }).uncheck();
+  await page.getByRole('checkbox', { name: /Balken/ }).check();
+  await page.getByRole('checkbox', { name: /Linien/ }).check();
+  const job = await submitDraft(page);
   const row = page.getByRole('listitem').first();
   await expect(row).toContainText('Fertig', { timeout: 240_000 });
   await expect(row).not.toContainText('Hörprobe fehlt');
@@ -124,14 +128,16 @@ test('Beide Gesamtwertungen ersetzen das Porträt und lassen die letzte Hörprob
 test('Artist-Filme nennen alle Spitzenreiter eines stillen Musikeinsatzes', async ({ page }) => {
   test.setTimeout(300_000);
   await login(page, 'anna');
-  await page.locator('[value=songs-30]').uncheck();
-  await page.getByRole('checkbox', { name: /Artist-Top-10/ }).check();
-  await page.getByRole('checkbox', { name: /Balken/ }).check();
-  const job = await submit(page, historyZip([
+  await chooseFile(page, historyZip([
     wiedergabe('2024-01-01', 'West', 'Welle', 60000, 'a'.repeat(22)),
     wiedergabe('2024-01-02', 'Nord', 'Schnee', 120000, 'n'.repeat(22)),
     wiedergabe('2024-01-03', 'Süd', 'Sonne', 180000, 's'.repeat(22)),
   ]));
+  await goToStep(page, 'Charts');
+  await page.getByRole('checkbox', { name: /Song.*30 Tage/ }).uncheck();
+  await page.getByRole('checkbox', { name: /Artist-Top-10/ }).check();
+  await page.getByRole('checkbox', { name: /Balken/ }).check();
+  const job = await submitDraft(page);
   const row = page.getByRole('listitem').first();
   await expect(row).toContainText(/Fertig|fehlgeschlagen/, { timeout: 240_000 });
   for (const toggle of await row.getByText('Alle Hinweise anzeigen').all()) await toggle.click();

@@ -1,5 +1,6 @@
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
-import { test } from './jobs';
+import type { Page } from '@playwright/test';
+import { goToStep, test } from './jobs';
 import { login } from './login';
 
 const file = {
@@ -7,16 +8,24 @@ const file = {
   buffer: historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]),
 };
 
+async function prepareCsv(page: Page) {
+  await page.getByLabel('Spotify-ZIP').setInputFiles(file);
+  await goToStep(page, 'Ausgabe');
+  await page.getByRole('checkbox', { name: /CSV/ }).check();
+  await page.getByRole('checkbox', { name: /Gesamtfilm/ }).uncheck();
+  await goToStep(page, 'Prüfen');
+}
+
 for (const action of ['Doppelklick', 'Enter']) {
   test(action + ' startet nur einen Auftrag und öffnet ihn erst nach der Annahme', async ({ page }) => {
     await login(page, 'anna');
+    await page.getByRole('link', { name: 'Meine Aufträge' }).click();
+    await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+    await goToStep(page, 'Hörverlauf');
+    await prepareCsv(page);
     const order = page.getByRole('region', { name: 'Zusammenfassung' });
     await expect(order).toContainText('ein wartender oder laufender Auftrag');
     await expect(order).toContainText('fünf angenommene Aufträge in 60 Minuten');
-    await page.getByLabel('Spotify-ZIP').setInputFiles(file);
-    await page.getByLabel(/CSV/).check();
-    await page.getByLabel(/Gesamtfilm/).uncheck();
-    await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
     let posts = 0;
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
@@ -25,13 +34,13 @@ for (const action of ['Doppelklick', 'Enter']) {
       await pending;
       await route.continue();
     });
-    const start = order.getByRole('button', { name: /starten/ });
+    const start = page.getByRole('button', { name: /starten/ });
     const accepted = page.waitForResponse('**/charts?*');
     if (action === 'Doppelklick') await start.dblclick();
     else await start.press('Enter');
-    await expect(order.getByRole('status')).toContainText('Lass die Seite geöffnet', { timeout: 400 });
+    await expect(page.getByRole('status').filter({ hasText: 'Lass die Seite geöffnet' })).toBeVisible({ timeout: 400 });
     await expect(start).toBeDisabled();
-    await expect(page.getByRole('listitem')).toHaveCount(0);
+    await expect(order).toBeVisible();
     let showJobs!: () => void;
     const delayed = new Promise<void>(resolve => { showJobs = resolve; });
     await page.route('**/jobs', async route => {
@@ -42,16 +51,18 @@ for (const action of ['Doppelklick', 'Enter']) {
     const response = await accepted;
     expect(response.status()).toBe(202);
     await expect(page.getByText(/musik.zip/)).toHaveCount(0);
-    await page.getByLabel('Spotify-ZIP').setInputFiles(file);
+    await goToStep(page, 'Hörverlauf');
+    await prepareCsv(page);
     await expect(start).toBeDisabled();
     await page.locator('form').evaluate(form => (form as HTMLFormElement).requestSubmit());
     showJobs();
     await expect(page.getByRole('listitem')).toHaveCount(1);
     const heading = page.getByRole('heading', { name: /Song.*30 Tage.*CSV/ });
     await expect(heading).toBeFocused();
-    await expect(start).toBeEnabled();
     await expect(page).toHaveURL(new RegExp('#' + response.headers().location + '$'));
     await expect(page.getByText(/Du kannst die Seite schließen/)).toBeVisible();
+    await goToStep(page, 'Prüfen');
+    await expect(start).toBeEnabled();
     expect(posts).toBe(1);
   });
 }
@@ -59,10 +70,10 @@ for (const action of ['Doppelklick', 'Enter']) {
 for (const interruption of ['vor Annahme', 'nach Annahme', 'mit Statusausfall']) {
   test('Unterbrechung ' + interruption + ' prüft die Liste ohne zweiten Upload', async ({ page }) => {
     await login(page, 'anna');
+    await page.getByRole('link', { name: 'Meine Aufträge' }).click();
     await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
-    await page.getByLabel('Spotify-ZIP').setInputFiles(file);
-    await page.getByLabel(/CSV/).check();
-    await page.getByLabel(/Gesamtfilm/).uncheck();
+    await goToStep(page, 'Hörverlauf');
+    await prepareCsv(page);
     let posts = 0;
     let offline = interruption === 'mit Statusausfall';
     const arrived = interruption === 'nach Annahme';
@@ -89,18 +100,29 @@ for (const interruption of ['vor Annahme', 'nach Annahme', 'mit Statusausfall'])
     if (offline) {
       await expect(page.getByText(/Ausgang ungeklärt/)).toBeVisible();
       await expect(start).toBeDisabled();
+      await goToStep(page, 'Charts');
       await page.getByRole('checkbox', { name: /Song.*7 Tage/ }).check();
+      await goToStep(page, 'Prüfen');
       await expect(start).toBeDisabled();
       offline = false;
       await page.getByRole('button', { name: 'Erneut prüfen' }).click();
+      await goToStep(page, 'Charts');
       await expect(page.getByRole('checkbox', { name: /Song.*7 Tage/ })).toBeChecked();
+      await goToStep(page, 'Prüfen');
     }
     await expect(page.getByText(arrived ? /Neuer Auftrag sichtbar/ : /Kein neuer Auftrag sichtbar/)).toBeVisible();
-    await expect(page.getByRole('listitem')).toHaveCount(arrived ? 1 : 0);
-    if (arrived) await expect(page.getByRole('listitem')).toContainText('Fertig');
+    if (arrived) {
+      await expect(page.getByRole('listitem')).toContainText('Fertig');
+      await goToStep(page, 'Hörverlauf');
+      await expect(page.getByLabel('Spotify-ZIP auswählen')).toHaveValue('');
+      await prepareCsv(page);
+    } else {
+      await expect(page.getByText(/musik.zip/).filter({ visible: true })).toBeVisible();
+      await page.getByRole('link', { name: 'Meine Aufträge' }).click();
+      await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+      await goToStep(page, 'Prüfen');
+    }
     await expect(start).toBeEnabled();
-    if (arrived) await expect(page.getByLabel('Spotify-ZIP auswählen')).toHaveValue('');
-    else await expect(page.getByText(/musik.zip/)).toBeVisible();
     expect(posts).toBe(1);
   });
 }
@@ -108,9 +130,12 @@ for (const interruption of ['vor Annahme', 'nach Annahme', 'mit Statusausfall'])
 for (const state of ['failed', 'cancelled']) {
   test('Verlorene Antwort und ' + state + ' entfernen nur die hochgeladene Datei', async ({ page }) => {
     await login(page, 'anna');
+    await page.getByRole('link', { name: 'Meine Aufträge' }).click();
     await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+    await goToStep(page, 'Hörverlauf');
     const picker = page.getByLabel('Spotify-ZIP');
     await picker.setInputFiles(file);
+    await goToStep(page, 'Prüfen');
     let uploadId: string;
     await page.route('**/charts?*', route => {
       uploadId = route.request().headers()['x-chart-upload'];
@@ -124,6 +149,7 @@ for (const state of ['failed', 'cancelled']) {
     });
     await page.getByRole('button', { name: /starten/ }).click();
     await expect(page.getByText(/Ausgang ungeklärt/)).toBeVisible();
+    await goToStep(page, 'Hörverlauf');
     if (state === 'cancelled') await picker.setInputFiles({ ...file, name: 'neu.zip' });
     release();
     await expect(page.getByText(/Neuer Auftrag sichtbar/)).toBeVisible();
@@ -135,17 +161,17 @@ for (const state of ['failed', 'cancelled']) {
 
 test('Bei zwei laufenden Uploads bleiben Datei und Auswahl für den nächsten Start erhalten', async ({ page }) => {
   await login(page, 'anna');
-  await page.getByLabel('Spotify-ZIP').setInputFiles(file);
-  await page.getByLabel(/CSV/).check();
-  await page.getByLabel(/Gesamtfilm/).uncheck();
+  await prepareCsv(page);
   await page.route('**/charts?*', route => route.fulfill({
     status: 429, contentType: 'text/plain', body: 'Es laufen bereits zwei Uploads. Versuche es gleich noch einmal.',
   }), { times: 1 });
   const start = page.getByRole('button', { name: /starten/ });
   await start.click();
   await expect(page.getByText(/Es laufen bereits zwei Uploads/)).toBeVisible();
-  await expect(page.getByLabel(/CSV/)).toBeChecked();
-  await expect(page.getByText(/musik.zip/)).toBeVisible();
+  await expect(page.getByText(/musik.zip/).filter({ visible: true })).toBeVisible();
+  await goToStep(page, 'Ausgabe');
+  await expect(page.getByRole('checkbox', { name: /CSV/ })).toBeChecked();
+  await goToStep(page, 'Prüfen');
   await start.click();
   await expect(page.getByRole('listitem')).toContainText('Fertig');
   await expect(page.getByRole('listitem')).toContainText('CSV');
