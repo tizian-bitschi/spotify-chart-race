@@ -11,8 +11,12 @@ test('Medienhinweise bleiben bei Statusabrufen offen und verschwinden mit dem Do
   await page.route('**/jobs', route => route.fulfill({ json: [
     running,
     { ...job, url: '/jobs/a', warnings: {
-      'songs-30': ['Cover fehlt · Nord – Schnee', 'Hörprobe fehlt · Nord – Schnee', 'Hörprobe zu kurz · Ost – Flut'],
-      'artists-bars': ['Porträt fehlt · Süd'],
+      'songs-30': [
+        { kind: 'missingCover', name: 'Nord – Schnee' },
+        { kind: 'missingPreview', name: 'Nord – Schnee' },
+        { kind: 'shortPreview', name: 'Ost – Flut' },
+      ],
+      'artists-bars': [{ kind: 'missingPortrait', name: 'Süd' }],
     } },
     { ...job, url: '/jobs/b', expiresInMs: 900_000, warnings: { 'songs-30': ['Cover fehlt · Süd – Sonne'] } },
   ] }));
@@ -48,4 +52,21 @@ test('Medienhinweise bleiben bei Statusabrufen offen und verschwinden mit dem Do
   await page.clock.fastForward(600_000);
   await expect(row.getByRole('region')).toHaveCount(0);
   await expect(row.getByRole('heading')).toBeFocused();
+});
+
+test('Ältere Aufträge zeigen Textmeldungen und unbekannte Ansichten mit ihrem Schlüssel', async ({ page }) => {
+  await page.route('https://charts.localhost:8443/', route => route.fulfill({ path: 'web/index.html' }));
+  await page.route('**/jobs', route => route.fulfill({ json: [{
+    url: '/jobs/legacy', created: '2025-01-31T12:25:00Z', state: 'done', outputs: ['film'],
+    views: ['songs-14'], expiresInMs: 600_000,
+    warnings: { 'songs-14': ['Cover fehlt · Nord – Schnee', 'Hörprobe zu kurz · Ost – Flut'] },
+  }] }));
+  await page.goto('/');
+  const row = page.getByRole('listitem');
+  await expect(row.getByRole('heading')).toHaveText('songs-14 · MP4-Gesamtfilm');
+  const notes = row.getByRole('region', { name: /songs-14/ });
+  await expect(notes.getByRole('paragraph')).toHaveText([
+    'Cover fehlt · Nord – Schnee. Der Film zeigt eine Ersatzgrafik.',
+    'Hörprobe zu kurz · Ost – Flut. Der gesamte Musikeinsatz bleibt still.',
+  ]);
 });

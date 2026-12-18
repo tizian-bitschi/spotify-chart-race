@@ -474,9 +474,13 @@
     }
   };
 
+  const viewLabels = new Map(Array.from(views.querySelectorAll('[name=view]'),
+    choice => [choice.value, choice.labels[0].textContent.trim()]));
+  const viewLabel = key => viewLabels.get(key) ?? key;
+
   function jobHeading(job) {
     if (!job.views?.length || !job.outputs?.length) return null;
-    const names = job.views.map(view => form.querySelector('input[value="' + view + '"]').labels[0].textContent.trim());
+    const names = job.views.map(viewLabel);
     const formats = { film: 'MP4-Gesamtfilm', years: 'MP4-Jahresfilme', html: 'HTML', csv: 'CSV' };
     return names.join(', ') + ' · ' + job.outputs.map(output => formats[output]).join(', ');
   }
@@ -588,18 +592,35 @@
     }
   }
 
+  const mediaReasons = {
+    missingCover: 'Cover fehlt',
+    missingPortrait: 'Porträt fehlt',
+    missingPreview: 'Hörprobe fehlt',
+    shortPreview: 'Hörprobe zu kurz',
+  };
+
+  function mediaNote(warning) {
+    // Older jobs stored the entire German message.
+    if (typeof warning === 'string') return { text: warning, audio: warning.startsWith('Hörprobe ') };
+    const { kind, name } = warning;
+    return {
+      text: mediaReasons[kind] + ' · ' + name,
+      audio: kind === 'missingPreview' || kind === 'shortPreview',
+    };
+  }
+
   function mediaNotes(view, warnings) {
     const group = document.createElement('section');
     const title = document.createElement('strong');
-    title.textContent = views.querySelector('input[value="' + view + '"]').labels[0].textContent.trim();
+    title.textContent = viewLabel(view);
     group.setAttribute('aria-label', 'Medienhinweise für ' + title.textContent);
     group.append(title);
-    const audio = warning => warning.startsWith('Hörprobe ');
+    const messages = warnings.map(mediaNote);
     let notes = group;
     if (warnings.length > 2) {
       const effects = [];
-      if (warnings.some(warning => !audio(warning))) effects.push('Ersatzgrafiken');
-      if (warnings.some(audio)) effects.push('stille Musikeinsätze');
+      if (messages.some(message => !message.audio)) effects.push('Ersatzgrafiken');
+      if (messages.some(message => message.audio)) effects.push('stille Musikeinsätze');
       const count = document.createElement('p');
       count.textContent = warnings.length + ' Hinweise · ' + effects.join(' und ');
       notes = document.createElement('details');
@@ -608,9 +629,9 @@
       notes.append(toggle);
       group.append(count, notes);
     }
-    for (const warning of warnings) {
+    for (const { text, audio } of messages) {
       const note = document.createElement('p');
-      note.textContent = warning + (audio(warning)
+      note.textContent = text + (audio
         ? '. Der gesamte Musikeinsatz bleibt still.'
         : '. Der Film zeigt eine Ersatzgrafik.');
       notes.append(note);

@@ -51,6 +51,14 @@ test('Songfilm zeigt Ersatzcover und meldet fehlende sowie zu kurze Hörproben',
   }).toPass({ timeout: 15000 });
   await page.context().clearCookies();
   await login(page, 'anna');
+  const [restored] = await page.evaluate(async () => (await fetch('/jobs')).json());
+  expect(restored.warnings).toEqual({
+    'songs-30': [
+      { kind: 'missingCover', name: "+44 – '=Schnee <b>" },
+      { kind: 'missingPreview', name: "+44 – '=Schnee <b>" },
+      { kind: 'shortPreview', name: 'Ost – Flut' },
+    ],
+  });
   const notes = row.getByRole('region', { name: /Song-Top-10 · 30 Tage/ });
   await expect(notes).toContainText('3 Hinweise');
   await notes.getByText('Alle Hinweise anzeigen').click();
