@@ -19,8 +19,8 @@ test('Altauftrag ohne Tonspur öffnet eine gekennzeichnete Standardauswahl ohne 
   await page.getByLabel('Spotify-ZIP').setInputFiles({
     name: 'anderer.zip', mimeType: 'application/zip', buffer: Buffer.from('zip'),
   });
-  await page.getByLabel(/CSV/).check();
-  await page.getByLabel(/Linien/).check();
+  await page.getByRole('checkbox', { name: /CSV/ }).check();
+  await page.getByRole('checkbox', { name: /Linien/ }).check();
   const retry = page.getByRole('button', { name: 'Ohne Film neu erstellen' });
   await expect(retry).toBeVisible();
   await retry.click();
@@ -29,7 +29,7 @@ test('Altauftrag ohne Tonspur öffnet eine gekennzeichnete Standardauswahl ohne 
   await expect(page.getByText(/anderer.zip/)).toHaveCount(0);
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2);
   await expect(page.getByRole('checkbox', { name: /Song.*30 Tage/ })).toBeChecked();
-  await expect(page.getByLabel(/HTML/)).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /HTML/ })).toBeChecked();
 });
 
 test('Bekannte Ansichten und CSV bleiben erhalten, individuelle Regeln entfallen', async ({ page }) => {
@@ -49,7 +49,7 @@ test('Bekannte Ansichten und CSV bleiben erhalten, individuelle Regeln entfallen
   await page.getByRole('button', { name: 'Ohne Film neu erstellen' }).click();
   await expect(week).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /Linien/ })).toBeChecked();
-  await expect(page.getByLabel(/CSV/)).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /CSV/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(3);
   await expect(page.getByText(/zurückgesetzt/)).toBeVisible();
   await settings.click();
