@@ -57,6 +57,7 @@ test('Caddy überträgt 95.000.001 Byte ohne Content-Length und der nächste Auf
   let message = '';
   for await (const chunk of result) message += chunk;
   expect(result.statusCode).toBe(413);
+  expect(result.headers['x-chart-error-field']).toBe('file');
   expect(message).toContain('95 MB');
   await expect.poll(uploads).toBe('');
   await download(page, await submitData(page, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')])));

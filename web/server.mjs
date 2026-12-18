@@ -78,7 +78,10 @@ export function start({ now = Date.now, timeoutMs = () => 3_600_000 } = {}) {
     handle(jobs, request, response).catch(error => {
       if (response.headersSent) return response.destroy();
       if (error instanceof QuotaExceeded) return send(response, 429, error.message);
-      if (error instanceof UploadError) return send(response, error.status, error.message);
+      if (error instanceof UploadError) {
+        if ([400, 413].includes(error.status)) response.setHeader('X-Chart-Error-Field', 'file');
+        return send(response, error.status, error.message);
+      }
       send(response, 500, 'Die Auswertung ist fehlgeschlagen. Versuche es später erneut.');
     });
   });

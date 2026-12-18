@@ -19,7 +19,7 @@ export async function exportFilms(signIn: () => Promise<Page>, folder: string) {
   console.log(zip.length, 'Byte ZIP,', Buffer.byteLength(JSON.stringify(yearChangeHistory)), 'Byte entpackt');
   const start = Date.now();
   const job = await submit(page, zip);
-  await expect(page.getByRole('listitem').first()).toContainText('Rendering', { timeout: 30000 });
+  await expect(page.getByRole('listitem').first()).toContainText('Filmproduktion · Rendering läuft', { timeout: 30000 });
   await page.close();
   const again = await signIn();
   const row = again.getByRole('listitem').first();

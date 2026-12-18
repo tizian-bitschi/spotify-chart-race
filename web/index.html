@@ -225,7 +225,7 @@
       });
       if (!response.ok && response.headers.get('Content-Type')?.startsWith('text/plain')) {
         message.textContent = await response.text();
-        if (response.status === 400 && /ZIP|Audio/i.test(message.textContent)) {
+        if (response.headers.get('X-Chart-Error-Field') === 'file') {
           fileError(message.textContent);
           file.disabled = false;
           file.focus();
@@ -243,9 +243,7 @@
   };
 
   function jobHeading(job) {
-    if (!job.views?.length || !job.outputs?.length) {
-      return 'Angenommen am ' + new Date(job.created).toLocaleString('de-DE');
-    }
+    if (!job.views?.length || !job.outputs?.length) return null;
     const names = job.views.map(view => form.querySelector('input[value="' + view + '"]').labels[0].textContent.trim());
     const formats = { film: 'MP4-Gesamtfilm', years: 'MP4-Jahresfilme', html: 'HTML', csv: 'CSV' };
     return names.join(', ') + ' · ' + job.outputs.map(output => formats[output]).join(', ');
@@ -254,7 +252,7 @@
   function describe(job) {
     const state = {
       waiting: 'Warteschlange · Platz ' + job.position + (job.position === 1 ? ' · Dein Auftrag ist als Nächstes dran.' : ''),
-      running: job.phase === 'Rendering läuft …' ? 'Filmproduktion · Rendering läuft …' : job.phase || 'Hörverlauf wird ausgewertet …',
+      running: job.phase || 'Hörverlauf wird ausgewertet …',
       saving: 'Auftragsstatus wird gespeichert …',
       done: 'Fertig',
       cancelled: 'Abgebrochen',
@@ -271,14 +269,14 @@
     const row = document.createElement('li');
     const heading = document.createElement('h3');
     heading.tabIndex = -1;
-    heading.textContent = jobHeading(job);
+    const title = jobHeading(job);
+    const accepted = 'Angenommen am ' + new Date(job.created).toLocaleString('de-DE');
+    heading.textContent = title ?? accepted;
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     const content = document.createElement('div');
     row.append(heading);
-    if (job.views?.length && job.outputs?.length) {
-      row.append('Angenommen am ' + new Date(job.created).toLocaleString('de-DE'));
-    }
+    if (title) row.append(accepted);
     row.append(status, content);
     return { row, heading, status, content };
   }
@@ -365,6 +363,7 @@
   const offline = document.querySelector('#offline');
   const login = offline.querySelector('a');
   offline.querySelector('button').onclick = () => refresh();
+  window.addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refresh();
   });
@@ -379,8 +378,10 @@
     try {
       const response = await fetch('/jobs', {signal, redirect: 'manual'});
       if (signal.aborted) return;
-      login.hidden = response.type !== 'opaqueredirect' && ![401, 403].includes(response.status);
-      if (!response.ok) throw new Error();
+      if (!response.ok) {
+        login.hidden = response.type !== 'opaqueredirect' && ![401, 403].includes(response.status);
+        throw new Error();
+      }
       const jobs = await response.json();
       if (signal.aborted) return;
       const owner = response.headers.get('X-Chart-User');

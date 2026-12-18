@@ -85,9 +85,10 @@ test('Statusausfall und abgelehnter Abbruch erhalten Entwurf und laufenden Auftr
     await expect(page.getByRole('link', { name: 'Erneut anmelden' })).toBeVisible();
     await expect(row).toContainText('Hörverlauf wird ausgewertet');
     await expect(choice).toBeFocused();
+    await page.getByRole('link', { name: 'Erneut anmelden' }).focus();
     await page.unroute('**/jobs');
-    await page.getByRole('button', { name: 'Erneut prüfen' }).click();
     await expect(page.getByText(/veraltet/)).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Meine Aufträge' })).toBeFocused();
     await expect(choice).toBeChecked();
     await page.route('**' + job, route => route.fulfill({ status: 409 }), { times: 1 });
     const button = row.getByRole('button', { name: 'Auftrag abbrechen' });

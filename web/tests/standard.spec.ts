@@ -1,5 +1,5 @@
-import { zipSync } from 'fflate';
-import { truncateSync, writeFileSync } from 'node:fs';
+import { unzipSync, zipSync } from 'fflate';
+import { readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip } from '../../browser/fixture';
 import { layouts } from './acceptance';
@@ -46,7 +46,8 @@ for (const [device, viewport] of Object.entries(layouts)) {
     expect(uploads).toEqual([]);
     const accepted = page.waitForResponse(r => r.status() === 202);
     await page.keyboard.press('Enter');
-    await expect(page.getByText(/Seite schließen/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Zusammenfassung' }).getByRole('status'))
+      .toHaveText('Auftrag angenommen. Du kannst die Seite schließen.');
     const job = (await accepted).headers().location;
     expect(uploads).toHaveLength(1);
     await page.close();
@@ -54,7 +55,16 @@ for (const [device, viewport] of Object.entries(layouts)) {
     const again = await browser.newPage({ viewport });
     await login(again, 'anna');
     await again.getByRole('link', { name: 'Meine Aufträge' }).press('Enter');
-    const files = await download(again, job, 240_000);
+    const row = again.getByRole('listitem');
+    await expect(row.getByRole('heading')).toHaveText('Song-Top-10 · 30 Tage · MP4-Gesamtfilm');
+    const link = row.getByRole('link', { name: 'ZIP herunterladen' });
+    await expect(link).toBeVisible({ timeout: 240_000 });
+    await expect(link).toHaveAttribute('href', job + '/download');
+    await again.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    const result = again.waitForEvent('download');
+    await again.keyboard.press('Enter');
+    const files = unzipSync(readFileSync(await (await result).path()));
     await again.close();
     expect(Object.keys(files)).toEqual(['songs-30/Gesamtfilm.mp4']);
     const path = join(folder, 'Gesamtfilm.mp4');
@@ -78,6 +88,8 @@ test('Zu große ZIP lokal ablehnen, fehlenden Audio-Hörverlauf korrigieren', as
 
   const response = await upload(page, Buffer.from(zipSync({ 'video.json': new Uint8Array() })));
   expect(response.status()).toBe(400);
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByRole('status')).toContainText('Audio');
   await expect(page.getByRole('listitem')).toHaveCount(0);
   await page.getByLabel(/Gesamtfilm/).uncheck();
@@ -87,6 +99,19 @@ test('Zu große ZIP lokal ablehnen, fehlenden Audio-Hörverlauf korrigieren', as
   expect(Object.keys(files)).toEqual(['songs-30/winners.csv']);
   await expect(page.getByRole('listitem')).toHaveCount(1);
   expect(posts).toHaveLength(2);
+});
+
+test('Entpackte Datei über 500 MB führt zurück zur Dateiauswahl', async ({ page }) => {
+  await login(page, 'anna');
+  await page.route('**/charts?*', route => route.fulfill({
+    status: 413, contentType: 'text/plain', headers: { 'X-Chart-Error-Field': 'file' },
+    body: 'Entpackt sind höchstens 500 MB erlaubt.',
+  }));
+  await upload(page, historyZip(yearChangeHistory));
+  const picker = page.getByLabel('Spotify-ZIP');
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveAccessibleDescription(/500 MB/);
+  await expect(picker).toHaveAttribute('aria-invalid', 'true');
 });
 
 test('Aktionen bleiben bei 320 CSS-Pixeln und 200 % Zoom erreichbar', async ({ browser, page }) => {

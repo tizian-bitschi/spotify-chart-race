@@ -71,8 +71,8 @@ test('Anna erkennt beide Auswertungen und einen Altauftrag nach der Anmeldung wi
   const other = await page.context().newPage();
   await login(other, 'ben');
   await other.close();
-  await page.bringToFront();
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  // Zwei sichtbare Fenster können den Fokus ohne visibilitychange wechseln.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByText('Angemeldet als ben')).toBeVisible();
   await page.getByRole('link', { name: 'Meine Aufträge', exact: true }).click();
   await expect(page.getByRole('listitem')).toHaveCount(0);

@@ -94,7 +94,7 @@ function buildFilm(work, folder, view, command, years) {
     run(...command, '--media', media, '--import-previews');
     if (!fs.existsSync(soundtrack)) throw new MissingSoundtrack();
   }
-  phase(work, 'Rendering läuft …');
+  phase(work, 'Filmproduktion · Rendering läuft …');
   if (['artists-bars', 'artists-lines'].includes(view.name)) {
     const full = join(folder, 'full');
     fs.renameSync(project, full);
