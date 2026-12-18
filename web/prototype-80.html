@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#80 · Unterbrochene Aufträge</title>
+<style>
+body{max-width:940px;margin:auto;padding:1rem;background:#111119;color:#fafafa;font:16px/1.5 system-ui}
+section{padding:1rem;margin:1rem 0;background:#20202e;border-radius:12px}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(1.6rem,4vw,2.4rem)}h2{font-size:1.15rem}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:1rem}
+dt,small{color:#c3c3cf}dd{overflow-wrap:anywhere;margin:0;font-weight:600}
+button{color:inherit;background:transparent;border:1px solid #878797;padding:.55rem .8rem;border-radius:8px;font:inherit;cursor:pointer;margin:.2rem}
+button:disabled{opacity:.55;cursor:default}
+strong,output{color:#68edb4}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:#111119;background:#68edb4}
+</style>
+<small>WEGWERFPROTOTYP · #80 · Lokale Simulation ohne echte Dateien oder Netzwerk</small>
+<h1>Unterbrochene Aufträge</h1>
+<p>Wie verhindern wir einen zweiten Upload und schützen nachträgliche Änderungen beim Abbruch oder bei einer Wiederholung?</p>
+<section><h2>Aktueller Stand</h2><output id="message"></output><dl id="fields"></dl></section>
+<section><h2>Frei ausprobieren</h2><div id="actions"></div></section>
+<section><h2>Geführte Abläufe</h2><p>Ein Klick auf den Titel startet den Ablauf von vorne.</p>
+<div id="tabs"></div><p id="description"></p><div id="steps"></div></section>
+<p><strong>Ergebnis</strong> Die Upload-Kennung ordnet die Antwort zu. Erst die Bestätigung löst den Abbruch aus. Vor der Wiederholung bleibt ein geänderter Entwurf erhalten, bis sein Ersetzen bestätigt ist.</p>
+<script>
+
+const initial={phase:'Bereit',draft:'Zeitwertung',zip:true,accepted:false,confirm:'',edited:false,format:'Gesamtfilm'}
+function transition(s,a){
+ if(a==='reset') return [initial,'Neuer Durchlauf.']
+ const stop=[s,'Diese Aktion ist gerade gesperrt.']
+ if(s.confirm){
+  if(a==='keep') return [{...s,confirm:''},'Zurück ohne Änderung.']
+  if(a!=='yes') return stop
+  if(s.confirm==='Abbruch') return [{...s,confirm:'',phase:'Abgebrochen'},'Kein Ergebnis. Die Annahme zählt weiterhin.']
+  return [{...s,confirm:'',draft:'Zeitwertung',format:'Offline-HTML',zip:false,edited:false,phase:'Neuer Entwurf'},'Regeln zurückgesetzt. Bitte ZIP erneut wählen.']
+ }
+ if(a==='edit'&&s.phase!=='Upload') return [{...s,draft:s.draft==='Zeitwertung'?'Anzahlwertung':'Zeitwertung',edited:true},'Änderung im Entwurf gespeichert.']
+ if(a==='file'&&s.phase==='Neuer Entwurf') return [{...s,zip:true},'ZIP erneut gewählt.']
+ if(a==='send'&&s.phase==='Bereit') return [{...s,phase:'Upload',edited:false},'Upload A gestartet.']
+ if(a==='lost'&&s.phase==='Upload') return [{...s,phase:'Ungeklärt'},'Antwort fehlt. Kein zweiter Start.']
+ if(a==='other'&&s.phase==='Ungeklärt') return [s,'Die Nachricht betrifft Upload B. Der Status von A bleibt ungeklärt.']
+ if(a==='reject'&&s.phase==='Upload') return [{...s,phase:'Bereit'},'Server lehnt den Start ab. Der Entwurf bleibt erhalten.']
+ if(a==='match'&&['Upload','Ungeklärt'].includes(s.phase)) return [{...s,phase:'Läuft',accepted:true,zip:false},'Upload A angenommen. Die lokale Dateiauswahl ist geleert.']
+ if(a==='cancel'&&s.phase==='Läuft') return [{...s,confirm:'Abbruch'},'Das Ergebnis geht verloren. Die Annahme zählt weiter.']
+ if(a==='fail'&&s.phase==='Läuft') return [{...s,phase:'Tonspur fehlt'},'Der MP4-Export ist fehlgeschlagen.']
+ if(a==='retry'&&s.phase==='Tonspur fehlt'){
+  const replacing={...s,confirm:'Entwurf ersetzen'}
+  return s.edited?[replacing,'Entwurf vor der Wiederholung ersetzen?']:transition(replacing,'yes')
+ }
+ return stop
+}
+const actions={send:'Upload A starten',reject:'Ablehnung melden',lost:'Antwort verlieren',other:'Meldung zu B',match:'Annahme A melden',edit:'Wertung wechseln',cancel:'Abbruch anfordern',fail:'Fehlende Tonspur melden',retry:'Ohne Film neu erstellen',keep:'Behalten / weiterlaufen lassen',yes:'Bestätigen',file:'ZIP erneut wählen',reset:'Zurücksetzen'}
+const scenarios=[
+ ['Unklare Annahme','Versuche einen zweiten Start und prüfe eine fremde Meldung.',['send','lost','send','other','match']],
+ ['Abbruch','Lass den Auftrag zuerst weiterlaufen. Prüfe danach, ob der Abbruch die Annahme zurücknimmt.',['send','match','cancel','keep','cancel','yes']],
+ ['Geänderter Entwurf','Ändere die Wertung vor der verspäteten Annahme. Behalte den Entwurf zuerst und bestätige dann das Ersetzen.',['send','lost','edit','match','fail','retry','keep','retry','yes','file']]
+]
+</script>
+<script>
+let state=initial, selected=-1, position=0
+const el=id=>document.getElementById(id)
+function button(id,title,click){
+ const b=document.createElement('button')
+ b.textContent=title
+ b.onclick=click
+ el(id).append(b)
+ return b
+}
+function draw(note){
+ el('message').textContent=note
+ const s=state
+
+ const fields={'Upload A':s.phase,'Erneuter Start von A':s.phase==='Bereit'?'Möglich':'Gesperrt','Annahmen':Number(s.accepted),'Datei':s.zip?'Musik.zip':'Keine ZIP gewählt','Entwurf':s.draft+' · '+s.format,'Geändert':s.edited?'Ja':'Nein','Dialog':s.confirm||'Geschlossen','Erste Dialogaktion':s.confirm==='Abbruch'?'Weiterlaufen lassen':s.confirm?'Entwurf behalten':'–'}
+
+ el('fields').innerHTML=Object.entries(fields).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+ Array.from(el('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+ el('steps').replaceChildren()
+ const scenario=scenarios[selected]
+ el('description').textContent=scenario?.[1]??'Wähle einen Ablauf.'
+ scenario?.[2].forEach((a,i)=>{
+   button('steps',(i<position?'✓ ':i+1+'. ')+actions[a],()=>{position++;run(a)}).disabled=i!==position
+ })
+}
+function run(a){
+ const [next,note]=transition(state,a)
+ state=next
+ draw(note)
+}
+Object.entries(actions).forEach(([a,title])=>button('actions',title,()=>{selected=-1;run(a)}))
+scenarios.forEach(([title],i)=>button('tabs',title,()=>{selected=i;position=0;run('reset')}))
+el('tabs').firstChild.click()
+</script>
+</html>
