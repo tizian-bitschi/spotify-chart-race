@@ -162,6 +162,7 @@ test('Plattformen werden nur bei exakter Übereinstimmung ausgeschlossen', async
   expect(winnersCsv(files, 7)).toContain(';Ost;Flut;');
   expect(winnersCsv(files, 7)).not.toContain(';West;Welle;');
   expect(winnersCsv(files, 30)).toContain(';West;Welle;');
+  expect(winnersCsv(files, 30)).not.toContain(';Ost;Flut;');
 });
 
 test('Alle Artist-Ansichten verwenden ausschließlich unbegrenzte Zeitwertung', async ({ page }) => {
