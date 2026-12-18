@@ -67,7 +67,7 @@ git switch -
 
 ## Abnahme
 
-Authelia erlaubt dem Testkonto `abnahme` und der Gruppe `admins` den Zugang.
+Authelia erlaubt dem Testkonto `abnahme` und den Gruppen `admins` und `users` den Zugang.
 Das Testkonto ist standardmäßig gesperrt. Den automatischen Anmeldetest
 nur ausführen, solange die Benutzerdatei allein das Testkonto enthält.
 
@@ -108,12 +108,12 @@ docker compose exec authelia authelia crypto hash generate argon2
     email: beispiel@example.org
     password: 'HIER_DEN_ARGON2ID_HASH_EINSETZEN'
     groups:
-      - admins
+      - users
 ```
 
-Die Anmeldung erfolgt mit Benutzername und Passwort. Die Gruppe `admins`
-schaltet den Zugang zur Anwendung frei. Jedes Konto sieht nur eigene
-Aufträge. Die Kontenverwaltung erfolgt auf dem VPS. Zum Sperren eines Kontos in users.yml
+Die Anmeldung erfolgt mit Benutzername und Passwort. Verwende für persönliche
+Konten die Gruppe `users`. Unabhängig von der Gruppe sieht jedes Konto nur
+eigene Aufträge. Die Kontenverwaltung erfolgt auf dem VPS. Zum Sperren eines Kontos in users.yml
 `disabled: true` setzen. Nach jeder manuellen Änderung auf dem VPS im aktuellen
 deploy-Verzeichnis `docker compose restart authelia` ausführen und mit
 `docker compose ps` den Zustand prüfen.
