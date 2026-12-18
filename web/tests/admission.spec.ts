@@ -54,7 +54,7 @@ for (const action of ['Doppelklick', 'Enter']) {
     await goToStep(page, 'Hörverlauf');
     await prepareCsv(page);
     await expect(start).toBeDisabled();
-    await page.locator('form').evaluate(form => (form as HTMLFormElement).requestSubmit());
+    await page.locator('form#create').evaluate(form => (form as HTMLFormElement).requestSubmit());
     showJobs();
     await expect(page.getByRole('listitem')).toHaveCount(1);
     const heading = page.getByRole('heading', { name: /Song.*30 Tage.*CSV/ });
