@@ -150,12 +150,23 @@
   #csv-preview th { color: #cbbaff; font-weight: 600 }
   #csv-preview th, #csv-preview td { padding: 10px 5px; border-bottom: 1px solid #424259; overflow-wrap: anywhere }
   #csv-preview p { font-size: 13px; margin-top: 12px }
-  #selection { background: #1f1f2c; padding: 20px; border-radius: 16px; margin: 22px 0 16px; white-space: pre-line; line-height: 2; overflow-wrap: anywhere }
-  #package h2 { margin-top: 0 }
-  #package h3 { margin: 0; font-size: 28px }
-  #package div p { margin: 28px 0; font-weight: 600; color: inherit }
-  #package div p::before { content: ''; display: inline-block; background: #bba4ff; width: 28px; height: 20px;
-    border-radius: 3px; margin-right: 12px; vertical-align: middle; clip-path: polygon(0 0,40% 0,50% 15%,100% 15%,100% 100%,0 100%) }
+  .order header, .review-title { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+  .order header { border: none; margin-block: -10px }
+  .order button { color: var(--accent); font-size: 14px; flex: none }
+  #selection { background: #1f1f2c; padding: 6px 20px; border-radius: 16px; margin: 22px 0 16px }
+  #selection > div { padding: 18px 0 }
+  #selection > div + div { border-top: 1px solid var(--line) }
+  #selection p { font-size: 15px; margin: 4px 0 0 }
+  #selection > div:last-child { padding-bottom: 32px }
+  #package svg { float: right; margin: 4px 0 0 8px }
+  #package h2 { margin-top: 0; color: #cbbaff }
+  #package h3 { margin: 0; font-size: clamp(20px, 2.2vw, 30px); letter-spacing: -.04em }
+  #package .note { margin-top: 24px; font-size: 13px }
+  #package h4 { display: flex; align-items: center; gap: 12px; font-size: 19px; margin: 24px 0 12px }
+  #package h4::before { content: ''; background: #c7a8ff; width: 28px; height: 24px; flex: none;
+    border-radius: 3px; clip-path: polygon(0 0,40% 0,50% 15%,100% 15%,100% 100%,0 100%) }
+  #package div p { display: flex; align-items: center; border-left: 2px solid #595979; margin-left: 12px; padding: 5px 0 5px 22px }
+  #package b { font-size: 12px; color: var(--accent); width: 48px; flex: none }
   #offline { margin: 16px auto; max-width: 780px; padding: 16px; border-radius: 12px; background: #212131 }
   #offline a { margin-left: 12px }
   #offline button, #orders button { padding: .5rem 1rem; border-radius: 10px; border: 1px solid var(--muted); margin-top: .75rem }
@@ -223,6 +234,7 @@
     .steps button:not(:last-child)::after { position: absolute; left: calc(50% + 24px); top: 13px; margin: 0; width: calc(33vw - 76px) }
     .columns { display: block }
     .options > section:first-child { padding: 0 }
+    #selection { padding: 0 14px; margin-top: 14px }
     .picker { padding: 16px }
     .primary { padding: 12px }
     #review { position: static; max-height: none; overflow: visible; border-radius: 16px; margin-top: 16px; padding: 18px }
@@ -270,7 +282,7 @@
           <p>Aus deiner Spotify-ZIP entsteht ein Rennen deiner meistgehörten Songs und Artists.</p>
           <p id="draft"></p>
           <div class="picker">
-            <svg width="62" height="74" aria-hidden="true">
+            <svg id="zip-icon" width="62" height="74" aria-hidden="true">
               <path fill="#bba4ff" d="M6 0H44L62 18V68Q62 74 56 74H6Q0 74 0 68V6Q0 0 6 0"/>
               <path stroke="#413460" stroke-width="10" stroke-dasharray="3" d="M31 0V37"/>
               <text x="16" y="62" fill="#111119" font-size="18" font-weight="900">ZIP</text>
@@ -360,7 +372,10 @@
         </section>
         <section class="order" aria-label="Zusammenfassung" hidden>
           <h1 tabindex="-1">Alles bereit?</h1>
-          <p id="review-file"></p>
+          <header>
+            <p id="review-file"></p>
+            <button type="button" aria-label="Ändern · Datei">Ändern</button>
+          </header>
           <div id="selection"></div>
           <p class="note">Beim Start geht deine ZIP an den Server. <span id="media-info"></span></p>
           <details>
@@ -405,6 +420,7 @@
           <p>Erfundene Daten · Ohne persönliche Filter und Minutenlimits.</p>
         </section>
         <section id="package" hidden>
+          <svg width="46" height="58" viewBox="0 0 62 74" aria-hidden="true"><use href="#zip-icon"/></svg>
           <h2>Dein Download</h2>
           <h3>Ergebnis.zip</h3>
           <div></div>
@@ -510,41 +526,66 @@
     const formats = new Set([...outputs.querySelectorAll(':checked')].map(choice => choice.value));
     return { choices, formats };
   }
+  function reviewRow(title, description, edit) {
+    const row = document.createElement('div');
+    const heading = document.createElement('div');
+    heading.className = 'review-title';
+    heading.appendChild(document.createElement('strong')).textContent = title;
+    const change = heading.appendChild(document.createElement('button'));
+    change.type = 'button';
+    change.textContent = 'Ändern';
+    change.setAttribute('aria-label', 'Ändern · ' + title);
+    change.onclick = edit;
+    row.append(heading);
+    row.appendChild(document.createElement('p')).textContent = description;
+    return row;
+  }
+
+  function folder(choice, formats) {
+    const group = document.createElement('div');
+    const name = exampleName(choice.value);
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', name);
+    group.appendChild(document.createElement('h4')).textContent = name;
+    function entry(type, description) {
+      const row = group.appendChild(document.createElement('p'));
+      row.appendChild(document.createElement('b')).textContent = type;
+      row.append(description);
+    }
+    if (formats.has('film')) entry('MP4', 'Gesamtfilm');
+    if (formats.has('years')) entry('MP4', 'Ein Film je enthaltenem Jahr');
+    if (formats.has('html')) entry('HTML', 'Offline-HTML');
+    if (formats.has('csv')) entry('CSV', choice.value.startsWith('songs-') ? 'Spitzenreiter' : 'Endstand');
+    return group;
+  }
+
+  form.querySelector('.order header button').onclick = () => showStep(0);
   function showSelection({ choices, formats }) {
     form.querySelector('#review-file').textContent = form.querySelector('#filename').textContent;
-    const selected = choices.map(choice => choiceLabel(choice) + ' · ' + describeRules(choice.value));
-    const count = selected.length;
+    const count = choices.length;
     const years = formats.has('years');
     const film = formats.has('film');
     const contents = [];
-    if (film) contents.push(count === 1 ? '1 Gesamtfilm' : count + ' Gesamtfilme');
+    if (film) contents.push(count === 1 ? '1 Gesamtfilm' : count + ' Gesamtfilme insgesamt');
     if (years) contents.push('Je ein Film pro enthaltenem Jahr und Ansicht');
     if (formats.has('html')) contents.push('Interaktives Offline-HTML');
-    if (formats.has('csv')) {
-      const tables = [];
-      if (choices.some(choice => choice.value.startsWith('songs-'))) tables.push('Spitzenreiter der Songs');
-      if (choices.some(choice => choice.value.startsWith('artists-'))) tables.push('Endstand der Artists');
-      contents.push('CSV · ' + tables.join(' und '));
-    }
-    form.querySelector('#selection').textContent = count && formats.size
-      ? [...selected, 'ZIP · Ein Ordner pro Ansicht', ...contents].join('\n') : '';
+    if (formats.has('csv')) contents.push('CSV-Tabelle');
+    const rows = form.querySelector('#selection');
+    const focused = [...rows.querySelectorAll('button')].indexOf(document.activeElement);
+    rows.replaceChildren(
+      ...choices.map(choice => reviewRow(exampleName(choice.value), describeRules(choice.value), () => editRules(choice))),
+      reviewRow('Gemeinsame Ausgabe', contents.join(' · '), () => showStep(2)),
+    );
+    if (focused >= 0) rows.querySelectorAll('button')[focused]?.focus();
     form.querySelector('#media-info').textContent = film || years
       ? 'Für Filme rufen wir Bilder und Hörproben bei Spotify ab.'
       : 'Ohne Medienabruf und Filmproduktion.';
-    archive.querySelector('div').replaceChildren(...choices.map(choice => {
-      const row = document.createElement('p');
-      row.textContent = choiceLabel(choice) + ' · ' + [...formats].map(key => ({
-        film: 'Gesamtfilm.mp4', years: 'MP4 je Jahr', html: 'Offline-HTML',
-        csv: choice.value.startsWith('songs-') ? 'CSV · Spitzenreiter' : 'CSV · Endstand',
-      })[key]).join(', ');
-      return row;
-    }));
+    archive.querySelector('div').replaceChildren(...choices.map(choice => folder(choice, formats)));
     button.textContent = 'ZIP hochladen und ' + (years || (film && count > 1) ? 'Filme starten'
       : film ? 'Film starten' : 'Auswertung starten') + ' →';
   }
   function validateSelection() {
     const current = selection();
-    showSelection(current);
     updateSteps(current);
     const { choices, formats } = current;
     form.querySelector('#views-error').textContent = choices.length ? '' : 'Wähle mindestens eine Ansicht.';
@@ -607,6 +648,7 @@
   }
 
   function updateSteps({ choices, formats }) {
+    if (step === 3) showSelection({ choices, formats });
     showOutputs(choices, formats);
     const fileOK = validFile();
     const limit = !fileOK ? 0 : !choices.length ? 1 : !formats.size ? 2 : 3;
@@ -624,6 +666,7 @@
     next.hidden = step === 3;
     back.hidden = step === 0;
     back.disabled = file.disabled;
+    for (const edit of form.querySelectorAll('.order button')) edit.disabled = file.disabled;
     button.hidden = step !== 3;
     next.textContent = ['Weiter zu den Charts →', 'Weiter zur Ausgabe →', 'Auswahl prüfen →'][step] ?? '';
     form.querySelector('.actions').hidden = !step && !fileOK;

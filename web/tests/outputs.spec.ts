@@ -33,7 +33,7 @@ for (const [device, viewport] of Object.entries(layouts)) {
       await goToStep(page, 'Prüfen');
       await expect(page.getByRole('region', { name: 'Zusammenfassung' }).getByText(/auswahl\.zip/)).toBeVisible();
       const summary = page.getByRole('region', { name: 'Zusammenfassung' });
-      await expect(summary).toContainText('Song-Top-10 · 30 Tage');
+      await expect(summary).toContainText('Songs · 30 Tage');
       await expect(summary).toContainText('Gesamtfilm');
       expect(uploads).toEqual([]);
     });
@@ -57,7 +57,8 @@ for (const [device, viewport] of Object.entries(layouts)) {
     await goToStep(page, 'Prüfen');
     await expect(summary).toContainText('2 Gesamtfilme', { timeout: 400 });
     await expect(summary).toContainText('Je ein Film pro enthaltenem Jahr und Ansicht');
-    await expect(summary).toContainText('Ein Ordner pro Ansicht');
+    const archive = page.getByRole('complementary', { name: 'Vorschau' });
+    await expect(archive).toContainText('Ein Ordner pro Ansicht');
     await expect(start).toContainText('Filme starten');
     await goToStep(page, 'Ausgabe');
     await page.getByLabel(/Gesamtfilm/).press('Space');
@@ -71,12 +72,12 @@ for (const [device, viewport] of Object.entries(layouts)) {
     await goToStep(page, 'Prüfen');
     await expect(summary).toContainText('Offline-HTML');
     await expect(summary).toContainText('CSV');
-    await expect(summary).toContainText('Spitzenreiter');
-    await expect(summary).not.toContainText('Endstand');
+    await expect(archive).toContainText('Spitzenreiter');
+    await expect(archive).not.toContainText('Endstand');
     await goToStep(page, 'Charts');
     await page.getByRole('checkbox', { name: /Balken/ }).press('Space');
     await goToStep(page, 'Prüfen');
-    await expect(summary).toContainText('Endstand');
+    await expect(archive).toContainText('Endstand');
     await expect(summary).toContainText('Ohne Medienabruf und Filmproduktion');
     await expect(start).toContainText('Auswertung starten');
     await goToStep(page, 'Ausgabe');
