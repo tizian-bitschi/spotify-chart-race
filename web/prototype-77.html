@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#77 · Ausgaben für zwei Kalenderjahre</title>
+<style>
+body{max-width:940px;margin:auto;padding:1rem;background:#111119;color:#fafafa;font:16px/1.5 system-ui}
+section{padding:1rem;margin:1rem 0;background:#20202e;border-radius:12px}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(1.6rem,4vw,2.4rem)}h2{font-size:1.15rem}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:1rem}
+dt,small{color:#c3c3cf}dd{overflow-wrap:anywhere;margin:0;font-weight:600}
+button{color:inherit;background:transparent;border:1px solid #878797;padding:.55rem .8rem;border-radius:8px;font:inherit;cursor:pointer;margin:.2rem}
+button:disabled{opacity:.55;cursor:default}
+strong,output{color:#68edb4}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:#111119;background:#68edb4}
+</style>
+<small>WEGWERFPROTOTYP · #77 · Lokale Simulation ohne echte Dateien oder Netzwerk</small>
+<h1>Ausgaben für zwei Kalenderjahre</h1>
+<p>Welche Dateien entstehen für 2023 und 2024, und wann wechselt der Player zur Tabellenansicht?</p>
+<section><h2>Aktueller Stand</h2><output id="message"></output><dl id="fields"></dl></section>
+<section><h2>Frei ausprobieren</h2><div id="actions"></div></section>
+<section><h2>Geführte Abläufe</h2><p>Ein Klick auf den Titel startet den Ablauf von vorne.</p>
+<div id="tabs"></div><p id="description"></p><div id="steps"></div></section>
+<p><strong>Ergebnis</strong> Alle gewählten Formate gelten für jede Ansicht. Nur CSV zeigt Tabellen. Erst ein Filmformat führt beim Start zu einem Medienabruf.</p>
+<script>
+
+const labels={film:'Gesamtfilm',years:'Jahresfilme',html:'Offline-HTML',csv:'CSV'}
+const initial={formats:['film'],artists:false,review:false}
+function transition(s,a){
+ if(a==='reset') return [initial,'Neuer Durchlauf.']
+ if(a==='back') return [{...s,review:false},'Die Auswahl bleibt erhalten.']
+ if(s.review) return [s,'Gehe zurück zur Ausgabe, um die Auswahl zu ändern.']
+ if(a==='review') return s.formats.length?[{...s,review:true},'ZIP-Inhalt für alle Ansichten geprüft.']:[s,'Wähle mindestens eine Ausgabe.']
+ if(a==='artists') return [{...s,artists:!s.artists},'Ansichten geändert.']
+ if(a==='only') return [{...s,formats:['csv']},'Nur CSV. Der Player pausiert.']
+ const formats=Object.keys(labels).filter(k=>k===a?!s.formats.includes(k):s.formats.includes(k))
+ return [{...s,formats},formats.length?'Ausgabe geändert.':'Wähle mindestens eine Ausgabe.']
+}
+function files(s){
+ const paths=[]
+ for(const dir of s.artists?['songs-30','artists-lines']:['songs-30']){
+  const songs=dir==='songs-30'
+  const names={film:['Gesamtfilm.mp4'],years:['2023.mp4','2024.mp4'],html:[songs?'Songs.html':'All-Time-Artists-Lines.html'],csv:[songs?'winners.csv':'Top-30.csv']}
+  for(const key of s.formats) for(const name of names[key]) paths.push(dir+'/'+name)
+ }
+ return paths
+}
+const actions={film:'Gesamtfilm an/aus',years:'Jahresfilme an/aus',html:'HTML an/aus',csv:'CSV an/aus',only:'Nur CSV',artists:'Artist-Linien an/aus',review:'Prüfen',back:'Zur Ausgabe',reset:'Zurücksetzen'}
+const scenarios=[
+ ['Jahreswechsel','Vergleiche Anzahl und Namen der Dateien bei zwei Ansichten und allen vier Formaten.',['artists','years','html','csv','review','back']],
+ ['Nur CSV','Wechsle vom Film zu beiden Tabellen und ergänze HTML. Beobachte den Medienabruf.',['artists','years','html','only','html','review']],
+ ['Ausgabe fehlt','Entferne das letzte Format und prüfe den Entwurf erneut mit HTML.',['film','review','html','review','back']]
+]
+</script>
+<script>
+let state=initial, selected=-1, position=0
+const el=id=>document.getElementById(id)
+function button(id,title,click){
+ const b=document.createElement('button')
+ b.textContent=title
+ b.onclick=click
+ el(id).append(b)
+ return b
+}
+function draw(note){
+ el('message').textContent=note
+ const s=state
+
+ const has=k=>s.formats.includes(k)
+ const media=has('film')||has('years')
+ const paths=files(s)
+ const fields={
+ 'Schritt':s.review?'Prüfen':'Ausgabe',
+ 'Ansichten':'Songs · 30 Tage'+(s.artists?' / Artists · Linien':''),
+ 'Formate':s.formats.map(k=>labels[k]).join(' · ')||'Keine',
+ 'Spotify-Medien beim Start':media?'Bilder und Hörproben':'Kein Abruf',
+ 'Vorschau':s.review?'Zusammenfassung':has('csv')&&s.formats.length===1?'Song-Spitzenreiter je Tag'+(s.artists?' / Endstand der Artists':''):'Chart-Player',
+ 'Prüfen':paths.length?'Freigegeben':'Wähle mindestens eine Ausgabe.',
+ 'Startaktion':!paths.length?'Gesperrt':has('years')||has('film')&&s.artists?'Filme starten':has('film')?'Film starten':'Auswertung starten',
+ ['ZIP · '+paths.length+' Dateien']:paths.join(' · ')||'Leer'}
+
+ el('fields').innerHTML=Object.entries(fields).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+ Array.from(el('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+ el('steps').replaceChildren()
+ const scenario=scenarios[selected]
+ el('description').textContent=scenario?.[1]??'Wähle einen Ablauf.'
+ scenario?.[2].forEach((a,i)=>{
+   button('steps',(i<position?'✓ ':i+1+'. ')+actions[a],()=>{position++;run(a)}).disabled=i!==position
+ })
+}
+function run(a){
+ const [next,note]=transition(state,a)
+ state=next
+ draw(note)
+}
+Object.entries(actions).forEach(([a,title])=>button('actions',title,()=>{selected=-1;run(a)}))
+scenarios.forEach(([title],i)=>button('tabs',title,()=>{selected=i;position=0;run('reset')}))
+el('tabs').firstChild.click()
+</script>
+</html>
