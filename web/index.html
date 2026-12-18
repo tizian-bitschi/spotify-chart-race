@@ -89,14 +89,7 @@
           height: calc(5 * var(--stride)); border-bottom: 1px solid #424259 }
   .race li { position: absolute; top: 0; width: 100%; padding: 0; border: 0; transform: translateY(calc(var(--rank) * var(--stride))) }
   .race b { color: var(--muted); font-size: 18px; width: 22px }
-  .race i { width: var(--size); height: var(--size); border-radius: 6px; background-color: var(--color) }
-  .race .rings { background-image: repeating-radial-gradient(circle at 25% 85%, #111119 0 2px, transparent 2px 4px) }
-  .race .fan { background-image: linear-gradient(135deg, transparent 53%, var(--color) 53%),
-               repeating-conic-gradient(at bottom left, transparent 0 3deg, #111119 3deg 6deg) }
-  .race .sun { background-image: repeating-conic-gradient(#111119 0 9deg, transparent 9deg 18deg) }
-  .race .bow { background-image: conic-gradient(transparent 45deg, var(--color) 45deg 135deg, transparent 135deg 225deg,
-                var(--color) 225deg 315deg, transparent 315deg), repeating-conic-gradient(#111119 0 6deg, transparent 6deg 12deg) }
-  .race .wave { background-image: repeating-radial-gradient(ellipse at 75% 100%, #111119 0 2px, transparent 2px 4px) }
+  .race svg { width: var(--size); height: var(--size); border-radius: 6px; background: var(--color) }
   .race div { flex: 1; font-size: 15px }
   .race span { float: right; font-size: 14px }
   .race em, .race em::before { display: block; border-radius: 4px; background: #353549; height: 10px; margin-top: 6px }
@@ -548,7 +541,7 @@
       24, 20, 20, 24, 12, 24, 20, 16,  12, 12, 16, 12, 8, 20, 12, 8,
       24, 16, 20, 24, 20, 20, 16, 20,  24, 28, 24, 16, 28, 24, 20,
     ] },
-    { name: 'Komet', artist: 'Süd', color: '#ffcf64', key: '425e764b74f76c00', cover: 'sun', minutes: [
+    { name: 'Komet', artist: 'Süd', color: '#ffcf64', key: '425e764b74f76c00', cover: 'spiral', minutes: [
       16, 28, 20, 16, 24, 24, 20, 12,  16, 20, 20, 20, 16, 12, 20, 16,
       12, 8, 16, 12, 8, 12, 12, 12,  16, 20, 12, 16, 20, 24, 24,
     ] },
@@ -606,9 +599,23 @@
       aria-label="Gesamtwertung ab dem 1. Januar pro Tag. ${descriptions.join(' ')}">${lines.join('')}</svg>`;
   }
 
+  function repeatShape(count, shape) {
+    return Array.from({ length: count }, (_, i) => shape(i)).join('');
+  }
+
+  const covers = {
+    rings: repeatShape(16, i => `<circle cx="12" cy="40" r="${2 + i * 4}"/>`),
+    fan: repeatShape(11, i => `<path stroke-width="2.5" d="M0 48L${5 * i} 0"/>`),
+    spiral: repeatShape(12, i => `<rect transform="rotate(${18 + 14 * i} 24 24)"
+      x="${1.75 * i + 3}" y="${1.75 * i + 3}" width="${42 - 3.5 * i}" height="${42 - 3.5 * i}"/>`),
+    bow: repeatShape(11, i => `<path d="M${5 * i} 0L${48 - 5 * i} 48"/>`),
+    wave: repeatShape(15, i => `<path d="M0 ${4 * i - 4}q12 10 24 0t24 0"/>`),
+    sun: repeatShape(18, i => `<path transform="rotate(${10 * i} 24 24)" d="M24 -12V60"/>`),
+  };
+
   function renderDay() {
     const day = daySlider.valueAsNumber;
-    if (day === 31) setPlaying(false);
+    if (daySlider.value === daySlider.max) setPlaying(false);
     const date = day + '. Januar';
     daySlider.setAttribute('aria-valuetext', date);
     example.querySelector('.example-title span').textContent = date;
@@ -627,7 +634,8 @@
       row.style.setProperty('--rank', index);
       row.style.setProperty('--width', value / entries[0].value * 100 + '%');
       if (!row.firstChild) {
-        row.innerHTML = `<b></b> <i class="${cover}"></i><div><strong>${name}</strong> <span></span><em></em></div>`;
+        row.innerHTML = `<b></b> <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="#111119" stroke-width="2">${covers[cover]}</svg>
+          <div><strong>${name}</strong> <span></span><em></em></div>`;
       }
       row.querySelector('b').textContent = index + 1;
       row.querySelector('span').textContent = value + (examplePlays ? ' Wiedergaben' : ' Min.');
