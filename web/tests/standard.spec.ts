@@ -46,8 +46,10 @@ for (const [device, viewport] of Object.entries(layouts)) {
     expect(uploads).toEqual([]);
     const accepted = page.waitForResponse(r => r.status() === 202);
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('region', { name: 'Zusammenfassung' }).getByRole('status'))
-      .toHaveText('Auftrag angenommen. Du kannst die Seite schließen.');
+    const order = page.getByRole('listitem');
+    await expect(order.getByRole('heading')).toBeFocused();
+    await expect(order).toContainText('Auftrag angenommen. Du kannst die Seite schließen.');
+    await expect(order).toContainText('Ab Abschluss hast du eine Stunde Zeit');
     const job = (await accepted).headers().location;
     expect(uploads).toHaveLength(1);
     await page.close();

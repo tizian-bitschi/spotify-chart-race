@@ -55,7 +55,7 @@
     .order { position: static; max-height: none; gap: .75rem }
     header, h1 { margin: 0; padding: .5rem 0 }
   }
-  #offline [hidden] { display: none }
+  #active-job[hidden], #offline [hidden] { display: none }
   dialog { max-width: min(28rem, 85vw); box-sizing: border-box; background: #19211e; color: #fafafa;
            border: 1px solid #536059; border-radius: .75rem; padding: 1.25rem }
   dialog::backdrop { background: #000a }
@@ -110,9 +110,12 @@
       <h2 id="order-title">Zusammenfassung</h2>
       <div id="selection"></div>
       <p>Erst beim Start lädst du die ZIP auf den Server hoch. Dort werten wir deinen Hörverlauf aus. <span id="media-info"></span></p>
+      <p>Pro Konto sind ein wartender oder laufender Auftrag und fünf angenommene Aufträge in 60 Minuten erlaubt. Fehler und Abbrüche zählen ab Annahme mit, abgelehnte Uploads zählen nicht.</p>
+      <a id="active-job" hidden>Status des aktiven Auftrags</a>
+      <p role="status"></p>
+      <p id="interruption" role="status"></p>
       <button type="submit">Film starten</button>
       <p>Nach Fertigstellung hast du eine Stunde Zeit für den Download. Danach löschen wir die ZIP.</p>
-      <p role="status"></p>
     </section>
   </form>
   <section aria-labelledby="jobs">
@@ -167,6 +170,8 @@
   const file = form.querySelector('input');
   const button = form.querySelector('button[type=submit]');
   const message = form.querySelector('[role=status]');
+  const interruption = form.querySelector('#interruption');
+  let checking;
   const views = form.querySelector('#views');
   const outputs = form.querySelector('#outputs');
   function fileError(text) {
@@ -214,7 +219,7 @@
     form.querySelector('#views-error').textContent = count ? '' : 'Wähle mindestens eine Ansicht.';
     form.querySelector('#outputs-error').textContent = formats.size ? '' : 'Wähle mindestens eine Ausgabe.';
     message.textContent = tooLarge ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.' : '';
-    button.disabled = tooLarge || !count || !formats.size;
+    button.disabled = Boolean(checking) || tooLarge || !count || !formats.size;
   }
   outputs.onchange = validateSelection;
   const zones = new Set([...document.querySelector('#zones').options].map(option => option.value));
@@ -296,18 +301,30 @@
     const details = event.target.closest('details');
     if (details && event.target === form.querySelector('input:invalid')) details.open = true;
   }, true);
+  let acceptedUrl;
+  form.addEventListener('input', () => { acceptedUrl = null; });
   form.onsubmit = async event => {
     event.preventDefault();
     if (button.disabled) return;
+    acceptedUrl = null;
+    const receipt = document.querySelector('#receipt');
+    if (receipt) {
+      receipt.previousElementSibling.removeAttribute('aria-describedby');
+      receipt.remove();
+    }
+    interruption.textContent = '';
+    const previousJobs = new Set(rows.keys());
     const params = new URLSearchParams(new FormData(form));
     button.disabled = views.disabled = outputs.disabled = file.disabled = true;
     message.textContent = 'ZIP wird hochgeladen und geprüft. Lass die Seite geöffnet.';
+    message.scrollIntoView({ block: 'nearest' });
     try {
       const response = await fetch('/charts?' + params, {
-        method: 'POST', headers: {'Content-Type': 'application/zip'}, body: file.files[0],
+        method: 'POST', redirect: 'manual', headers: {'Content-Type': 'application/zip'}, body: file.files[0],
       });
       if (!response.ok && response.headers.get('Content-Type')?.startsWith('text/plain')) {
         message.textContent = await response.text();
+        if (response.status === 429) refresh();
         if (response.headers.get('X-Chart-Error-Field') === 'file') {
           fileError(message.textContent);
           file.disabled = false;
@@ -315,13 +332,19 @@
         }
         return;
       }
-      if (response.status !== 202) throw new Error();
+      const url = response.headers.get('Location');
+      if (response.status !== 202 || !url) throw new Error();
+      acceptedUrl = new URL(url, location.href).pathname;
       message.textContent = 'Auftrag angenommen. Du kannst die Seite schließen.';
       refresh();
     } catch {
-      message.textContent = 'Upload fehlgeschlagen. Prüfe unten, ob der Auftrag angekommen ist.';
+      checking = previousJobs;
+      message.textContent = '';
+      interruption.textContent = 'Verbindung unterbrochen. Ausgang ungeklärt. Wir prüfen deine Aufträge.';
+      refresh();
     } finally {
-      button.disabled = views.disabled = outputs.disabled = file.disabled = false;
+      views.disabled = outputs.disabled = file.disabled = false;
+      button.disabled = Boolean(checking);
     }
   };
 
@@ -352,6 +375,7 @@
     const row = document.createElement('li');
     const heading = document.createElement('h3');
     heading.tabIndex = -1;
+    heading.id = job.url;
     const title = jobHeading(job);
     const accepted = 'Angenommen am ' + new Date(job.created).toLocaleString('de-DE');
     heading.textContent = title ?? accepted;
@@ -506,6 +530,32 @@
     updateDeadlines();
   }
 
+  function updateUpload(jobs) {
+    const active = jobs.find(job => ['waiting', 'running'].includes(job.state));
+    const link = document.querySelector('#active-job');
+    link.hidden = !active;
+    if (active) link.href = '#' + active.url;
+
+    if (checking) {
+      interruption.textContent = jobs.some(job => !checking.has(job.url))
+        ? 'Neuer Auftrag sichtbar. Prüfe „Meine Aufträge“, bevor du erneut startest.'
+        : 'Kein neuer Auftrag sichtbar. Prüfe vor einem neuen Start noch einmal „Meine Aufträge“.';
+      checking = null;
+      validateSelection();
+    }
+    const entry = rows.get(acceptedUrl);
+    if (!entry) return;
+    const receipt = document.createElement('p');
+    receipt.id = 'receipt';
+    receipt.textContent = message.textContent + ' Ab Abschluss hast du eine Stunde Zeit für den Download.';
+    entry.heading.after(receipt);
+    entry.heading.setAttribute('aria-describedby', receipt.id);
+    message.textContent = '';
+    history.replaceState(null, '', '#' + acceptedUrl);
+    entry.heading.focus();
+    acceptedUrl = null;
+  }
+
   const offline = document.querySelector('#offline');
   const login = offline.querySelector('a');
   offline.querySelector('button').onclick = () => refresh();
@@ -544,6 +594,7 @@
       }
       offline.hidden = true;
       showJobs(jobs);
+      updateUpload(jobs);
       if (!jobs.length) return;
       const delay = Math.min(...jobs.map(job => job.state === 'saving' ? 1500 : job.expiresInMs ?? 1500));
       timer = setTimeout(refresh, delay);

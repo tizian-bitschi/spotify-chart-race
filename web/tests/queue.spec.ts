@@ -377,9 +377,37 @@ test('Von zwei gleichzeitigen Starts nimmt die Anwendung nur einen an', async ({
 
 test('Annas sechster Auftrag ist erst eine Stunde nach der ersten Annahme möglich', async ({ browser, page }) => {
   await login(page, 'anna');
-  await download(page, await submitData(page, zip));
-  advance(1200);
-  for (let i = 0; i < 4; i++) await download(page, await submitData(page, zip));
+  test.setTimeout(60_000);
+  expect((await upload(page, Buffer.from('kaputt'))).status()).toBe(400);
+  hold();
+  try {
+    const first = await submitData(page, zip);
+    const status = page.getByRole('link', { name: 'Status des aktiven Auftrags' });
+    await expect(status).toHaveAttribute('href', '#' + first);
+    await page.getByRole('link', { name: 'Erstellen' }).click();
+    const extra = page.getByRole('checkbox', { name: /Song.*7 Tage/ });
+    await extra.check();
+    await page.getByRole('button', { name: /starten/ }).click();
+    await expect(page.getByText(/Dein Auftrag wartet noch oder läuft/)).toBeVisible();
+    await expect(extra).toBeChecked();
+    await expect(page.getByText(/spotify.zip/)).toBeVisible();
+    await status.click();
+    await expect(page.getByRole('listitem').getByRole('heading')).toBeFocused();
+    await page.getByRole('button', { name: 'Auftrag abbrechen' }).click();
+    await page.getByRole('button', { name: 'Abbruch bestätigen' }).click();
+    await expect(page.getByText('Abgebrochen', { exact: true })).toBeVisible();
+    await expect(status).toBeHidden();
+    await expect(extra).toBeChecked();
+    advance(1200);
+    web('rm -f /tmp/child');
+    await page.getByRole('button', { name: /starten/ }).click();
+    web('timeout 5 sh -c "until test -s /tmp/child; do sleep 0.1; done"');
+    web('kill $(cat /tmp/child)');
+    await expect(page.getByText(/Auswertung fehlgeschlagen/)).toBeVisible();
+  } finally {
+    release();
+  }
+  for (let i = 0; i < 3; i++) await download(page, await submitData(page, zip));
   restart();
   await expect.poll(() => page.evaluate(async () => (await fetch('/jobs')).status)).toBe(200);
   expect((await upload(page, Buffer.from('kaputt'))).status()).toBe(429);
