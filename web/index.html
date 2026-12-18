@@ -541,21 +541,17 @@
     return row;
   }
 
-  function folder(choice, formats) {
+  function folder(choice, contents) {
     const group = document.createElement('div');
     const name = exampleName(choice.value);
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', name);
     group.appendChild(document.createElement('h4')).textContent = name;
-    function entry(type, description) {
+    for (const { type, label } of contents) {
       const row = group.appendChild(document.createElement('p'));
       row.appendChild(document.createElement('b')).textContent = type;
-      row.append(description);
+      row.append(label(choice.value));
     }
-    if (formats.has('film')) entry('MP4', 'Gesamtfilm');
-    if (formats.has('years')) entry('MP4', 'Ein Film je enthaltenem Jahr');
-    if (formats.has('html')) entry('HTML', 'Offline-HTML');
-    if (formats.has('csv')) entry('CSV', choice.value.startsWith('songs-') ? 'Spitzenreiter' : 'Endstand');
     return group;
   }
 
@@ -566,21 +562,32 @@
     const years = formats.has('years');
     const film = formats.has('film');
     const contents = [];
-    if (film) contents.push(count === 1 ? '1 Gesamtfilm' : count + ' Gesamtfilme insgesamt');
-    if (years) contents.push('Je ein Film pro enthaltenem Jahr und Ansicht');
-    if (formats.has('html')) contents.push('Interaktives Offline-HTML');
-    if (formats.has('csv')) contents.push('CSV-Tabelle');
+    if (film) contents.push({
+      summary: count === 1 ? '1 Gesamtfilm' : count + ' Gesamtfilme insgesamt',
+      type: 'MP4', label: () => 'Gesamtfilm',
+    });
+    if (years) contents.push({
+      summary: 'Je ein Film pro enthaltenem Jahr und Ansicht',
+      type: 'MP4', label: () => 'Ein Film je enthaltenem Jahr',
+    });
+    if (formats.has('html')) contents.push({
+      summary: 'Interaktives Offline-HTML', type: 'HTML', label: () => 'Offline-HTML',
+    });
+    if (formats.has('csv')) contents.push({
+      summary: 'CSV-Tabelle', type: 'CSV',
+      label: view => view.startsWith('songs-') ? 'Spitzenreiter' : 'Endstand',
+    });
     const rows = form.querySelector('#selection');
     const focused = [...rows.querySelectorAll('button')].indexOf(document.activeElement);
     rows.replaceChildren(
       ...choices.map(choice => reviewRow(exampleName(choice.value), describeRules(choice.value), () => editRules(choice))),
-      reviewRow('Gemeinsame Ausgabe', contents.join(' · '), () => showStep(2)),
+      reviewRow('Gemeinsame Ausgabe', contents.map(item => item.summary).join(' · '), () => showStep(2)),
     );
     if (focused >= 0) rows.querySelectorAll('button')[focused]?.focus();
     form.querySelector('#media-info').textContent = film || years
       ? 'Für Filme rufen wir Bilder und Hörproben bei Spotify ab.'
       : 'Ohne Medienabruf und Filmproduktion.';
-    archive.querySelector('div').replaceChildren(...choices.map(choice => folder(choice, formats)));
+    archive.querySelector('div').replaceChildren(...choices.map(choice => folder(choice, contents)));
     button.textContent = 'ZIP hochladen und ' + (years || (film && count > 1) ? 'Filme starten'
       : film ? 'Film starten' : 'Auswertung starten') + ' →';
   }
