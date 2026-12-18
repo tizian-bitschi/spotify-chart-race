@@ -67,8 +67,9 @@ git switch -
 
 ## Abnahme
 
-Bis zur Freigabe erlaubt die Authelia-Regel ausschließlich das Konto abnahme.
-Es ist standardmäßig gesperrt. Lokal mit Node.js und Chrome prüfen.
+Authelia erlaubt dem Testkonto `abnahme` und der Gruppe `admins` den Zugang.
+Das Testkonto ist standardmäßig gesperrt. Den automatischen Anmeldetest
+nur ausführen, solange die Benutzerdatei allein das Testkonto enthält.
 
 ```sh
 npm ci
@@ -91,11 +92,9 @@ docker compose ps
 
 ## Manuelle Konten nach der Freigabe
 
-Erst nach der Abnahme die Automatik für das Testkonto beenden. Auf dem VPS
-die Datei /etc/spotify-charts/users.yml sichern und die erste Kommentarzeile
-entfernen. Damit verweigert account.sh weitere Änderungen. Das gesperrte
-Konto durch Einträge mit individuellen Namen, E-Mail-Adressen und jeweils
-einem eigenen Passwort-Hash ersetzen. Die Dateirechte 0600 beibehalten.
+Nach der Abnahme auf dem VPS `/etc/spotify-charts/users.yml` sichern.
+Das Testkonto gesperrt lassen und persönliche Konten unter dem vorhandenen
+Schlüssel `users` ergänzen. Die Dateirechte 0600 beibehalten.
 Den Hash im Verzeichnis /opt/spotify-charts/current/deploy interaktiv erzeugen.
 
 ```sh
@@ -103,17 +102,18 @@ docker compose exec authelia authelia crypto hash generate argon2
 ```
 
 ```yaml
-users:
   beispiel:
     disabled: false
     displayname: Beispiel
     email: beispiel@example.org
     password: 'HIER_DEN_ARGON2ID_HASH_EINSETZEN'
+    groups:
+      - admins
 ```
 
-Im Repository in deploy/configuration.yml die Einschränkung auf user:abnahme
-durch die gewünschten Konten ersetzen, etwa mit `subject: ["user:beispiel"]`.
-Änderung committen und bereitstellen. Zum Sperren eines Kontos in users.yml
+Die Anmeldung erfolgt mit Benutzername und Passwort. Die Gruppe `admins`
+schaltet den Zugang zur Anwendung frei. Jedes Konto sieht nur eigene
+Aufträge. Die Kontenverwaltung erfolgt auf dem VPS. Zum Sperren eines Kontos in users.yml
 `disabled: true` setzen. Nach jeder manuellen Änderung auf dem VPS im aktuellen
 deploy-Verzeichnis `docker compose restart authelia` ausführen und mit
 `docker compose ps` den Zustand prüfen.
