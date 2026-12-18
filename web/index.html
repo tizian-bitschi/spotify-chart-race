@@ -895,14 +895,18 @@
   function usesPlayCount(view) {
     return view.startsWith('songs-') && rules.get(view)?.ranking === 'plays';
   }
+  const resetNotice = form.querySelector('#platform-reset');
+  function platformNames(lines = '') {
+    return lines.split('\n').filter(Boolean);
+  }
   function describeRules(view) {
     const saved = rules.get(view);
-    const platforms = saved?.exclude.split('\n').filter(Boolean);
+    const platforms = platformNames(saved?.exclude);
     return [
       usesPlayCount(view) ? 'Anzahlwertung' : 'Zeitwertung',
       saved?.cap && 'max. ' + saved.cap + ' Min. je Wiedergabe',
       saved?.zone ?? zone.defaultValue,
-      platforms?.length ? 'ohne ' + platforms.join(', ') : 'alle Plattformen',
+      platforms.length ? 'ohne ' + platforms.join(', ') : 'alle Plattformen',
     ].filter(Boolean).join(' · ');
   }
   function editRules(choice) {
@@ -921,6 +925,7 @@
       event.preventDefault();
       zone.value = zone.value.trim();
       rules.set(choice.value, Object.fromEntries(new FormData(editor)));
+      if (platformNames(exclude.value).length) resetNotice.textContent = '';
       settings.close();
       examples.get(choice.value)();
       validateSelection();
@@ -931,12 +936,12 @@
   const options = editor.querySelector('#platform-options');
   const exclude = editor.elements.exclude;
   function syncPlatforms() {
-    const selected = new Set(exclude.value.split('\n'));
+    const selected = new Set(platformNames(exclude.value));
     for (const box of options.querySelectorAll('input')) box.checked = selected.has(box.value);
   }
   exclude.oninput = syncPlatforms;
   options.onchange = ({ target }) => {
-    const values = new Set(exclude.value.split('\n').filter(Boolean));
+    const values = new Set(platformNames(exclude.value));
     if (target.checked) values.add(target.value);
     else values.delete(target.value);
     exclude.value = [...values].join('\n');
@@ -954,10 +959,9 @@
     statusText.textContent = '';
     options.replaceChildren();
     exclude.value = '';
-    const resetNotice = form.querySelector('#platform-reset');
     resetNotice.textContent = '';
     for (const saved of rules.values()) {
-      if (saved.exclude) resetNotice.textContent = 'Plattformausschlüsse zurückgesetzt. Alle Plattformen zählen wieder.';
+      if (platformNames(saved.exclude).length) resetNotice.textContent = 'Plattformausschlüsse zurückgesetzt. Alle Plattformen zählen wieder.';
       saved.exclude = '';
     }
   }

@@ -246,6 +246,8 @@ test('Dateiwechsel verwirft laufende Erkennung und Ausschlüsse, manuelle Eingab
   await apply.click();
   await goToStep(page, 'Prüfen');
   await expect(page.getByText(/UTC · ohne Desktop/)).toBeVisible();
+  await goToStep(page, 'Hörverlauf');
+  await expect(page.getByText(/Alle Plattformen zählen wieder/)).toBeHidden();
 });
 
 test('Nur Audiohistorien liefern eindeutige Plattformen mit unveränderter Schreibweise', async ({ page }) => {
