@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#76 · Plattformen aus der ZIP</title>
+<style>
+body{max-width:940px;margin:auto;padding:1rem;background:#111119;color:#fafafa;font:16px/1.5 system-ui}
+section{padding:1rem;margin:1rem 0;background:#20202e;border-radius:12px}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(1.6rem,4vw,2.4rem)}h2{font-size:1.15rem}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:1rem}
+dt,small{color:#c3c3cf}dd{overflow-wrap:anywhere;margin:0;font-weight:600}
+button{color:inherit;background:transparent;border:1px solid #878797;padding:.55rem .8rem;border-radius:8px;font:inherit;cursor:pointer;margin:.2rem}
+button:disabled{opacity:.55;cursor:default}
+strong,output{color:#68edb4}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:#111119;background:#68edb4}
+</style>
+<small>WEGWERFPROTOTYP · #76 · Lokale Simulation ohne echte Dateien oder Netzwerk</small>
+<h1>Plattformen aus der ZIP</h1>
+<p>Was geschieht mit gespeicherten Ausschlüssen und verspäteten Ergebnissen, wenn die ZIP wechselt?</p>
+<section><h2>Aktueller Stand</h2><output id="message"></output><dl id="fields"></dl></section>
+<section><h2>Frei ausprobieren</h2><div id="actions"></div></section>
+<section><h2>Geführte Abläufe</h2><p>Ein Klick auf den Titel startet den Ablauf von vorne.</p>
+<div id="tabs"></div><p id="description"></p><div id="steps"></div></section>
+<p><strong>Ergebnis</strong> Beim Dateitausch verfallen die alten Ausschlüsse. Ein späteres Ergebnis der alten Datei bleibt wirkungslos. Jeder Filter gilt nur für seine Ansicht.</p>
+<script>
+
+const initial={file:'A',scan:'Bereit',view:'Songs',notice:false,saved:{Songs:[],Artists:[]}}
+const names={A:['web','web-player'],B:['Desktop','Web']}
+function transition(s,a){
+ if(a==='reset') return [initial,'Neuer Durchlauf.']
+ if(a==='change') return [{...initial,file:s.file==='A'?'B':'A',notice:s.notice||Object.values(s.saved).some(v=>v.length)},'Datei ersetzt. Die bisherige Suche ist beendet.']
+ if(a==='scan') return [{...s,scan:'Läuft'},'Lokale Suche gestartet.']
+ if(['A','B','fail'].includes(a)){
+  if(s.scan!=='Läuft'||(a!=='fail'&&s.file!==a)) return [s,'Diese Antwort gehört zu keiner laufenden Suche für die aktuelle Datei.']
+  return [{...s,scan:a==='fail'?'Fehler':'Fertig'},a==='fail'?'Manuelle Eingabe bleibt möglich.':'Audiohistorie lokal gelesen.']
+ }
+ if(a==='view') return [{...s,view:s.view==='Songs'?'Artists':'Songs'},'Ansicht gewechselt.']
+ if(a==='first'&&s.scan!=='Fertig') return [s,'Ermittle zuerst die Plattformen.']
+ const value=a==='first'?names[s.file][0]:'web'
+ const old=s.saved[s.view]
+ const list=old.includes(value)?old.filter(x=>x!==value):[...old,value]
+ return [{...s,notice:false,saved:{...s.saved,[s.view]:list}},'Ausschlüsse für '+s.view+' übernommen.']
+}
+const actions={scan:'Erkennen',A:'Antwort A',B:'Antwort B',fail:'Fehler melden',change:'ZIP wechseln',view:'Ansicht wechseln',first:'Ersten Treffer an/abwählen',manual:'„web“ manuell an/abwählen',reset:'Zurücksetzen'}
+const scenarios=[
+ ['Exakter Treffer','Schließe web bei Songs aus. Vergleiche web-player und den Artist-Ordner.',['scan','A','first','view']],
+ ['Dateiwechsel','Ersetze A durch B und lasse die veraltete Antwort zuerst eintreffen.',['manual','scan','change','scan','A','B','first']],
+ ['Manuell','Simuliere einen Lesefehler. Setze den Ausschluss direkt für Artists.',['scan','fail','view','manual']]
+]
+</script>
+<script>
+let state=initial, selected=-1, position=0
+const el=id=>document.getElementById(id)
+function button(id,title,click){
+ const b=document.createElement('button')
+ b.textContent=title
+ b.onclick=click
+ el(id).append(b)
+ return b
+}
+function draw(note){
+ el('message').textContent=note
+ const s=state
+
+ const fields={'ZIP':s.file+'.zip','Lokale Suche':s.scan,'Erkannte Werte':s.scan==='Fertig'?names[s.file].join(' · '):'–','Ansicht':s.view,'Hinweis':s.notice?'Ausschlüsse zurückgesetzt':'–','Übertragung':'Keine'}
+ for(const [view,list] of Object.entries(s.saved)){
+  fields[view+' · Ausschlüsse']=list.join(' · ')||'Keine'
+  fields[view+' · Gewertete Plattformen']=names[s.file].filter(x=>!list.includes(x)).join(' · ')||'Keine'
+ }
+
+ el('fields').innerHTML=Object.entries(fields).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+ Array.from(el('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+ el('steps').replaceChildren()
+ const scenario=scenarios[selected]
+ el('description').textContent=scenario?.[1]??'Wähle einen Ablauf.'
+ scenario?.[2].forEach((a,i)=>{
+   button('steps',(i<position?'✓ ':i+1+'. ')+actions[a],()=>{position++;run(a)}).disabled=i!==position
+ })
+}
+function run(a){
+ const [next,note]=transition(state,a)
+ state=next
+ draw(note)
+}
+Object.entries(actions).forEach(([a,title])=>button('actions',title,()=>{selected=-1;run(a)}))
+scenarios.forEach(([title],i)=>button('tabs',title,()=>{selected=i;position=0;run('reset')}))
+el('tabs').firstChild.click()
+</script>
+</html>
