@@ -51,6 +51,12 @@
     .order { position: static; max-height: none; gap: .75rem }
     header, h1 { margin: 0; padding: .5rem 0 }
   }
+  #offline [hidden] { display: none }
+  dialog { max-width: min(28rem, 85vw); box-sizing: border-box; background: #19211e; color: #fafafa;
+           border: 1px solid #536059; border-radius: .75rem; padding: 1.25rem }
+  dialog::backdrop { background: #000a }
+  dialog button, li button { margin-top: .75rem }
+  dialog button:last-child, li > div > button { background: transparent; color: #fafafa; border: 1px solid #c4cfca }
 </style>
 <header data-user="{{user}}">
   <strong>
@@ -104,9 +110,25 @@
   </form>
   <h2 id="jobs">Meine Aufträge</h2>
   <p>Die ZIP steht nach Fertigstellung eine Stunde zum Download bereit.</p>
-  <p id="offline"></p>
-  <ol aria-live="polite"></ol>
+  <p>Nach dem Upload kannst du die Seite schließen und später wiederkommen.</p>
+  <div id="offline" hidden>
+    <p>Status nicht erreichbar. Der letzte Stand ist veraltet.</p>
+    <button>Erneut prüfen</button>
+    <a href="/" target="_blank" rel="noopener" hidden>Erneut anmelden</a>
+  </div>
+  <p id="empty" hidden>Keine Aufträge vorhanden.</p>
+  <ol></ol>
 </main>
+<template id="cancellation">
+  <button>Auftrag abbrechen</button>
+  <dialog aria-labelledby="cancel-title" aria-describedby="cancel-loss">
+    <h2 id="cancel-title">Auftrag abbrechen?</h2>
+    <p id="cancel-loss">Alle Ergebnisse gehen verloren. Der Versuch zählt weiterhin zu deinen fünf Aufträgen in 60 Minuten.</p>
+    <button autofocus>Weiterlaufen lassen</button>
+    <button>Abbruch bestätigen</button>
+  </dialog>
+  <p role="alert"></p>
+</template>
 <template id="settings">
   <details>
     <summary>Einstellungen</summary>
@@ -229,12 +251,10 @@
     return names.join(', ') + ' · ' + job.outputs.map(output => formats[output]).join(', ');
   }
 
-  function show(job) {
-    const row = document.createElement('li');
-    const time = new Date(job.created).toLocaleString('de-DE');
+  function describe(job) {
     const state = {
-      waiting: 'Warteschlange · Platz ' + job.position,
-      running: job.phase || 'Hörverlauf wird ausgewertet …',
+      waiting: 'Warteschlange · Platz ' + job.position + (job.position === 1 ? ' · Dein Auftrag ist als Nächstes dran.' : ''),
+      running: job.phase === 'Rendering läuft …' ? 'Filmproduktion · Rendering läuft …' : job.phase || 'Hörverlauf wird ausgewertet …',
       saving: 'Auftragsstatus wird gespeichert …',
       done: 'Fertig',
       cancelled: 'Abgebrochen',
@@ -244,26 +264,50 @@
         ? 'MP4-Export fehlgeschlagen. Die gesamte Tonspur fehlt. Versuche es mit HTML oder CSV ohne Film.'
         : 'Auswertung fehlgeschlagen. Prüfe, ob das Spotify-ZIP den erweiterten Hörverlauf und Wiedergaben über 30 Sekunden enthält. Lade das ZIP für einen neuen Versuch erneut hoch.',
     };
+    return state[job.state];
+  }
+
+  function createRow(job) {
+    const row = document.createElement('li');
     const heading = document.createElement('h3');
+    heading.tabIndex = -1;
     heading.textContent = jobHeading(job);
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    const content = document.createElement('div');
     row.append(heading);
-    if (job.views?.length && job.outputs?.length) row.append('Angenommen am ' + time + ' · ');
-    row.append(state[job.state]);
+    if (job.views?.length && job.outputs?.length) {
+      row.append('Angenommen am ' + new Date(job.created).toLocaleString('de-DE'));
+    }
+    row.append(status, content);
+    return { row, heading, status, content };
+  }
+
+  function showActions(row, job) {
     if (['waiting', 'running'].includes(job.state)) {
-      const cancel = document.createElement('button');
-      cancel.textContent = 'Abbrechen';
-      cancel.onclick = async () => {
-        cancel.disabled = true;
+      const controls = document.querySelector('#cancellation').content.cloneNode(true);
+      const [cancel, keep, confirm] = controls.querySelectorAll('button');
+      const dialog = controls.querySelector('dialog');
+      const error = controls.querySelector('[role=alert]');
+      cancel.onclick = () => {
+        if (!cancel.hasAttribute('aria-disabled')) dialog.showModal();
+      };
+      keep.onclick = () => dialog.close();
+      confirm.onclick = async () => {
+        dialog.close();
+        cancel.setAttribute('aria-disabled', 'true');
+        error.textContent = '';
         try {
-          const response = await fetch(job.url, {method: 'DELETE'});
-          if (!response.ok || response.redirected) throw new Error();
-          refresh();
+          const response = await fetch(job.url, {method: 'DELETE', redirect: 'manual'});
+          if (!response.ok) throw new Error();
         } catch {
-          message.textContent = 'Abbruch fehlgeschlagen. Prüfe den Auftragsstatus.';
-          cancel.disabled = false;
+          error.textContent = 'Abbruch fehlgeschlagen. Prüfe den Auftragsstatus.';
+        } finally {
+          await refresh();
+          cancel.removeAttribute('aria-disabled');
         }
       };
-      row.append(' ', cancel);
+      row.append(controls);
     }
     if (job.state === 'done') {
       const reports = Object.entries(job.warnings);
@@ -280,10 +324,50 @@
       const link = document.createElement('a');
       link.href = job.url + '/download';
       link.textContent = 'ZIP herunterladen';
-      row.append(reports.length ? '' : ' · ', link);
+      row.append(link);
     }
-    return row;
   }
+
+  const rows = new Map();
+  function showJobs(jobs) {
+    const list = document.querySelector('ol');
+    document.querySelector('#empty').hidden = jobs.length > 0;
+    const present = new Set(jobs.map(job => job.url));
+    for (const [url, entry] of rows) {
+      if (!present.has(url)) {
+        entry.row.remove();
+        rows.delete(url);
+      }
+    }
+    jobs.forEach((job, index) => {
+      if (!rows.has(job.url)) rows.set(job.url, createRow(job));
+      const entry = rows.get(job.url);
+      const { row, heading, status, content } = entry;
+      const text = describe(job);
+      if (text !== status.textContent) status.textContent = text;
+      const mode = ['waiting', 'running'].includes(job.state) ? 'active' : job.state;
+      if (entry.mode !== mode) {
+        const focused = content.contains(document.activeElement);
+        content.querySelector('dialog[open]')?.close();
+        content.replaceChildren();
+        showActions(content, job);
+        entry.mode = mode;
+        if (focused) heading.focus();
+      }
+      if (list.children[index] !== row) {
+        const previous = list.children[index] ?? null;
+        if (row.isConnected && list.moveBefore) list.moveBefore(row, previous);
+        else list.insertBefore(row, previous);
+      }
+    });
+  }
+
+  const offline = document.querySelector('#offline');
+  const login = offline.querySelector('a');
+  offline.querySelector('button').onclick = () => refresh();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh();
+  });
 
   let timer;
   let request;
@@ -291,20 +375,34 @@
     clearTimeout(timer);
     request?.abort();
     request = new AbortController();
-    const offline = document.querySelector('#offline');
+    const { signal } = request;
     try {
-      const response = await fetch('/jobs', {signal: request.signal});
+      const response = await fetch('/jobs', {signal, redirect: 'manual'});
+      if (signal.aborted) return;
+      login.hidden = response.type !== 'opaqueredirect' && ![401, 403].includes(response.status);
       if (!response.ok) throw new Error();
       const jobs = await response.json();
-      offline.textContent = '';
-      document.querySelector('ol').replaceChildren(...jobs.map(show));
+      if (signal.aborted) return;
+      const owner = response.headers.get('X-Chart-User');
+      if (owner && owner !== document.querySelector('header').dataset.user) {
+        document.querySelector('main').replaceChildren();
+        location.reload();
+        return;
+      }
+      if (offline.contains(document.activeElement)) {
+        const heading = document.querySelector('#jobs');
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+      offline.hidden = true;
+      showJobs(jobs);
       if (!jobs.length) return;
       const delay = Math.min(...jobs.map(job => job.state === 'saving' ? 1500 : job.expiresInMs ?? 1500));
       timer = setTimeout(refresh, delay);
       return;
     } catch (error) {
       if (error.name === 'AbortError') return;
-      offline.textContent = 'Status nicht erreichbar. Melde dich bei Bedarf erneut an.';
+      offline.hidden = false;
     }
     timer = setTimeout(refresh, 1500);
   }

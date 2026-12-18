@@ -21,7 +21,8 @@ test('Abbruch beim Rendering entfernt Film, Arbeitsdateien und Renderprozesse', 
   await expect.poll(() => web(
     'grep -al -- "--type=[r]enderer" /proc/[0-9]*/cmdline 2>/dev/null || true'
   ), { timeout: 45000 }).not.toBe('');
-  await row.getByRole('button', { name: 'Abbrechen' }).click();
+  await row.getByRole('button', { name: 'Auftrag abbrechen' }).click();
+  await row.getByRole('button', { name: 'Abbruch bestätigen' }).click();
   await expect(row).toContainText('Abgebrochen');
   expect(web(`ls -A ${job}`)).toBe('job.json\n');
   expect(resources()).toEqual(before);
