@@ -11,7 +11,7 @@ access_control:
   default_policy: deny
   rules:
     - domain: spotify.bitschi.org
-      subject: ["user:abnahme", "group:admins"]
+      subject: ["user:abnahme", "group:admins", "group:users"]
       policy: one_factor
 session:
   cookies:
