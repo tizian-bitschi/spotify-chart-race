@@ -177,6 +177,7 @@ test('Wiederholung eines Song-Auftrags entfernt die Linien aus dem Beispielmenü
   await expect(switcher).toBeVisible();
   await page.getByRole('link', { name: 'Meine Aufträge', exact: true }).click();
   await retry.click();
+  await page.getByRole('button', { name: 'Entwurf ersetzen' }).click();
   await expect(page.getByRole('heading', { name: 'Songs · 30 Tage' })).toBeVisible();
   await expect(switcher).toBeHidden({ timeout: 400 });
 });

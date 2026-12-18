@@ -66,6 +66,7 @@ test('Bekannte Ansichten und CSV bleiben erhalten, individuelle Regeln entfallen
   await page.getByRole('combobox', { name: 'Wertung' }).selectOption('plays');
   await page.getByRole('combobox', { name: 'Zeitzone' }).fill('UTC');
   await page.getByRole('textbox', { name: /Plattformen/ }).fill('web');
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
   await week.uncheck();
   await page.getByRole('link', { name: 'Meine Aufträge' }).click();
   await page.getByRole('button', { name: 'Ohne Film neu erstellen' }).click();
@@ -81,6 +82,7 @@ test('Bekannte Ansichten und CSV bleiben erhalten, individuelle Regeln entfallen
   await expect(page.getByRole('spinbutton')).toHaveValue('');
   await expect(page.getByRole('combobox', { name: 'Zeitzone' })).toHaveValue('Europe/Berlin');
   await expect(page.getByRole('textbox', { name: /Plattformen/ })).toHaveValue('');
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
   await goToStep(page, 'Ausgabe');
   await expect(page.getByRole('checkbox', { name: /CSV/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
@@ -112,6 +114,12 @@ for (const [result, reason] of [
     await expect(page.getByLabel('Spotify-ZIP auswählen')).toBeFocused();
     await expect(page.getByLabel('Spotify-ZIP auswählen')).toHaveValue('');
   });
+}
+
+function delayResponse() {
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  return { delayed, release };
 }
 
 async function startUpload(page: Page, extras = false) {
@@ -168,8 +176,7 @@ for (const { source, other } of [
   test('Unterbrochener Upload behält die Datei bei neu sichtbarem Auftrag: ' + source, async ({ page }) => {
     const job = { ...failed, uploadId: other ? '20ffbb11-9291-4f61-aeb1-b186382ec401' : undefined };
     await page.route('**/jobs', route => route.fulfill({ json: [job] }));
-    let release!: () => void;
-    const delayed = new Promise<void>(resolve => { release = resolve; });
+    const { delayed, release } = delayResponse();
     await page.route('**/jobs', async route => {
       if (!other) await delayed;
       await route.fulfill({ json: other ? [] : [job] });
@@ -229,3 +236,62 @@ for (const status of [502, 504]) {
     expect(posts).toBe(1);
   });
 }
+
+for (const change of ['Auswahl', 'Wertung']) {
+  test('Späte Annahme schützt die inzwischen geänderte ' + change + ' vor dem Ersetzen', async ({ page }) => {
+    let uploadId: string;
+    const { delayed, release } = delayResponse();
+    await page.route('**/jobs', async route => {
+      if (!uploadId) return route.fulfill({ json: [] });
+      await delayed;
+      await route.fulfill({ json: [{ ...failed, uploadId, missingSoundtrack: true }] });
+    });
+    await page.route('**/charts?**', route => {
+      uploadId = route.request().headers()['x-chart-upload'];
+      return route.abort();
+    });
+    await page.goto('/');
+    const { picker } = await startUpload(page);
+    await expect(page.getByText(/Ausgang ungeklärt/)).toBeVisible();
+    await goToStep(page, 'Charts');
+    const lines = page.getByRole('checkbox', { name: /Linien/ });
+    const settings = page.getByRole('button', { name: /Anpassen.*30 Tage/ });
+    const ranking = page.getByRole('combobox', { name: 'Wertung' });
+    if (change === 'Wertung') {
+      await settings.click();
+      await ranking.selectOption('plays');
+      await page.getByRole('button', { name: 'Übernehmen' }).click();
+    } else {
+      await lines.check();
+    }
+    release();
+    await page.getByRole('button', { name: 'Ohne Film neu erstellen' }).click();
+    await page.getByRole('button', { name: 'Entwurf behalten' }).click();
+    await goToStep(page, 'Hörverlauf');
+    await expect(picker).toHaveValue('');
+    await chooseFile(page, Buffer.from('zip'));
+    await goToStep(page, 'Charts');
+    if (change === 'Wertung') {
+      await settings.click();
+      await expect(ranking).toHaveValue('plays');
+    } else {
+      await expect(lines).toBeChecked();
+    }
+  });
+}
+
+test('Während des Uploads ist die Wiederholung ohne Film gesperrt', async ({ page }) => {
+  await page.route('**/jobs', route => route.fulfill({ json: [{ ...failed, missingSoundtrack: true }] }));
+  const { delayed, release } = delayResponse();
+  await page.route('**/charts?**', async route => {
+    await delayed;
+    await route.abort();
+  });
+  await page.goto('/');
+  await startUpload(page);
+  await page.getByRole('link', { name: 'Meine Aufträge' }).click();
+  const retry = page.getByRole('button', { name: 'Ohne Film neu erstellen' });
+  await expect(retry).toBeDisabled();
+  release();
+  await expect(retry).toBeEnabled();
+});

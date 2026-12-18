@@ -29,6 +29,7 @@ for (const [extra, expected] of [
     await settings.click();
     const ranking = page.getByRole('combobox', { name: 'Wertung' });
     await ranking.selectOption('plays');
+    await page.getByRole('button', { name: 'Übernehmen' }).click();
     await goToStep(page, 'Ausgabe');
     await box(/Jahresfilme/).check();
     if (extra.includes('CSV')) await box(/CSV/).check();
@@ -63,6 +64,7 @@ for (const [extra, expected] of [
     await expect(page.getByRole('spinbutton')).toHaveValue('');
     await expect(page.getByRole('combobox', { name: 'Zeitzone' })).toHaveValue('Europe/Berlin');
     await expect(page.getByRole('textbox', { name: /Plattformen/ })).toHaveValue('');
+    await page.getByRole('button', { name: 'Übernehmen' }).click();
     await goToStep(page, 'Ausgabe');
     await expect(box(/Gesamtfilm/)).not.toBeChecked();
     await expect(box(/Jahresfilme/)).not.toBeChecked();

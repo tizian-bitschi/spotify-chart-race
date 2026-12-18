@@ -965,6 +965,29 @@
     });
     if (choice.checked) showExample();
   }
+  function setUploading(active) {
+    views.disabled = outputs.disabled = file.disabled = active;
+    for (const retry of orders.querySelectorAll('.retry')) retry.disabled = active;
+    updateSteps(selection());
+  }
+
+  function draftParams() {
+    const params = new URLSearchParams(new FormData(form));
+    for (const view of params.getAll('view')) {
+      for (const [key, value] of Object.entries(rules.get(view) ?? {})) params.set(view + '.' + key, value);
+    }
+    return params.toString();
+  }
+
+  function acceptUpload(url, historyFile, edited = false) {
+    acceptedUrl = url;
+    if (file.files[0] !== historyFile) return;
+    clearHistoryFile();
+    form.querySelector('#draft').textContent = edited
+      ? 'Deine Änderungen nach dem Start sind erhalten. Wähle die ZIP für den nächsten Auftrag erneut aus.'
+      : '';
+  }
+
   form.onsubmit = async event => {
     event.preventDefault();
     if (step !== 3 || button.disabled) return;
@@ -977,12 +1000,8 @@
     interruption.textContent = '';
     const uploadId = crypto.randomUUID();
     const historyFile = file.files[0];
-    const params = new URLSearchParams(new FormData(form));
-    for (const view of params.getAll('view')) {
-      for (const [key, value] of Object.entries(rules.get(view) ?? {})) params.set(view + '.' + key, value);
-    }
-    button.disabled = views.disabled = outputs.disabled = file.disabled = true;
-    updateSteps(selection());
+    const params = draftParams();
+    setUploading(true);
     message.textContent = 'ZIP wird hochgeladen und geprüft. Lass die Seite geöffnet.';
     message.scrollIntoView({ block: 'nearest' });
     try {
@@ -1005,19 +1024,16 @@
       }
       const url = response.headers.get('Location');
       if (response.status !== 202 || !url) throw new Error();
-      acceptedUrl = new URL(url, location.href).pathname;
-      clearHistoryFile();
-      document.querySelector('#draft').textContent = '';
+      acceptUpload(new URL(url, location.href).pathname, historyFile);
       message.textContent = 'Auftrag angenommen. Du kannst die Seite schließen.';
       refresh();
     } catch {
-      checking = { uploadId, historyFile };
+      checking = { uploadId, historyFile, params };
       message.textContent = '';
       interruption.textContent = 'Verbindung unterbrochen. Ausgang ungeklärt. Wir prüfen deine Aufträge.';
       refresh();
     } finally {
-      views.disabled = outputs.disabled = file.disabled = false;
-      updateSteps(selection());
+      setUploading(false);
     }
   };
 
@@ -1125,6 +1141,8 @@
     }
     if (retryWithoutFilm) {
       const retry = document.createElement('button');
+      retry.className = 'retry';
+      retry.disabled = file.disabled;
       retry.textContent = 'Ohne Film neu erstellen';
       const dialog = document.querySelector('#replacement').content.firstElementChild.cloneNode(true);
       const [keep, replace] = dialog.querySelectorAll('button');
@@ -1334,11 +1352,7 @@
     if (checking) {
       const arrived = jobs.find(job => job.uploadId === checking.uploadId);
       if (arrived) {
-        if (file.files[0] === checking.historyFile) {
-          clearHistoryFile();
-          document.querySelector('#draft').textContent = '';
-        }
-        acceptedUrl = arrived.url;
+        acceptUpload(arrived.url, checking.historyFile, checking.params !== draftParams());
         message.textContent = 'Neuer Auftrag sichtbar. Die ZIP ist angekommen.';
         interruption.textContent = '';
       } else {
