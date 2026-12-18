@@ -501,6 +501,7 @@
     const csv = form.querySelector('#csv-preview');
     csv.hidden = step !== 2 || formats.size !== 1 || !formats.has('csv');
     example.hidden = step === 3 || !csv.hidden;
+    if (example.hidden) setPlaying(false);
     if (step !== 2) return;
     const names = outputs.querySelectorAll('.choice:has(:checked) .format-name');
     outputs.querySelector('#format-list').textContent = [...names].map(label => label.textContent).join(' · ');
