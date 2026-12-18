@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#72 · Vom Hörverlauf zum Standardfilm</title>
+<style>
+body{max-width:940px;margin:auto;padding:1rem;background:#111119;color:#fafafa;font:16px/1.5 system-ui}
+section{padding:1rem;margin:1rem 0;background:#20202e;border-radius:12px}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(1.6rem,4vw,2.4rem)}h2{font-size:1.15rem}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:1rem}
+dt,small{color:#c3c3cf}dd{margin:0;font-weight:600}
+button{color:inherit;background:transparent;border:1px solid #878797;padding:.55rem .8rem;border-radius:8px;font:inherit;cursor:pointer;margin:.2rem}
+button:disabled{opacity:.55;cursor:default}
+strong,output{color:#68edb4}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:#111119;background:#68edb4}
+</style>
+<small>WEGWERFPROTOTYP · #72 · Lokale Simulation ohne echte Dateien oder Netzwerk</small>
+<h1>Vom Hörverlauf zum Standardfilm</h1>
+<p>Wie bleibt der Entwurf beim Wechsel zu den Aufträgen erhalten und wann darf genau ein Auftrag entstehen?</p>
+<section><h2>Aktueller Stand</h2><output id="message"></output><dl id="fields"></dl></section>
+<section><h2>Frei ausprobieren</h2><div id="actions"></div></section>
+<section><h2>Geführte Abläufe</h2><p>Ein Klick auf den Titel startet den Ablauf von vorne.</p>
+<div id="tabs"></div><p id="description"></p><div id="steps"></div></section>
+<p><strong>Ergebnis</strong> Der Entwurf merkt sich den letzten Schritt. Eine zu große Ersatzdatei sperrt die Folgeschritte wieder. Beim Start greift die Sperre bereits vor der Annahme. Der Auftrag bleibt über die Sitzung hinaus im Konto.</p>
+<script>
+const pages = ['Hörverlauf','Charts','Ausgabe','Prüfen']
+const initial = {page:0, reached:0, size:0, orders:false, job:'Keiner', downloaded:false}
+const limit = s => !s.size || s.size > 95 ? 0 : Math.max(s.reached,s.page+1)
+const ready = s => !s.orders && s.page===3 && limit(s)>=3 && s.job==='Keiner'
+function transition(s,a){
+  const blocked = [s,'Gesperrt. Der Stand bleibt unverändert.']
+  if(a==='reset') return [initial,'Neuer Durchlauf.']
+  if(a==='login' && ['Angenommen','Fertig'].includes(s.job))
+    return [{...initial,orders:true,job:s.job},'Neu angemeldet. Der Auftrag gehört zum Konto.']
+  if(a==='finish' && s.job==='Angenommen') return [{...s,job:'Fertig'},'Die Ergebnis-ZIP liegt bereit.']
+  if(a==='download' && s.orders && s.job==='Fertig') return [{...s,downloaded:true},'Download der Ergebnis-ZIP mit MP4 simuliert.']
+  if(a==='accept' && s.job==='Übertragung') return [{...s,orders:true,job:'Angenommen'},'Ein Auftrag angenommen.']
+  if(s.job==='Übertragung') return blocked
+  if(a==='orders') return [{...s,orders:true},'Der Entwurf bleibt in der Sitzung.']
+  if(a==='draft' && s.orders && s.job==='Keiner') return [{...s,orders:false},'Zurück beim letzten Schritt.']
+  if(s.orders || s.job!=='Keiner') return blocked
+  if(s.page===0 && ['large','valid'].includes(a)){
+    if(a==='large') return [{...s,size:96,reached:0},'Die ZIP überschreitet 95 MB. Bitte ersetzen.']
+    return [{...s,size:95},'Die Größe passt. Die Datei bleibt lokal.']
+  }
+  if(a==='start' && ready(s)) return [{...s,job:'Übertragung'},'Übertragung gestartet. Ein weiterer Start ist gesperrt.']
+  const page = pages.indexOf(a)
+  if(page<0 || page>limit(s)) return blocked
+  return [{...s,page,reached:Math.max(s.reached,page)},'Schritt gewählt – '+pages[page]]
+}
+</script>
+<script>
+const actions = {valid:'Verlauf.zip · 95 MB',large:'Archiv.zip · 96 MB',...Object.fromEntries(pages.map(p=>[p,p])),
+ orders:'Aufträge',draft:'Zum Entwurf',start:'Film starten',accept:'Annahme bestätigen',finish:'Film fertigstellen',login:'Erneut anmelden',download:'ZIP laden',reset:'Zurücksetzen'}
+const scenarios = [
+ ['Standardfilm','Folge dem Auftrag bis zum Download nach erneuter Anmeldung.',['valid','Charts','Ausgabe','Prüfen','start','accept','finish','login','download']],
+ ['Entwurf ändern','Wechsle zu den Aufträgen und zurück. Ersetze dann die ZIP und beobachte die Freigabe.',['valid','Charts','Ausgabe','orders','draft','Hörverlauf','large','Prüfen','valid','Charts']],
+ ['Start erzwingen','Versuche Schritte zu überspringen und den Film zweimal zu starten.',['Prüfen','valid','Prüfen','start','Charts','Ausgabe','Prüfen','start','start','accept','start']]
+]
+let state=initial, selected=-1, position=0
+const el=id=>document.getElementById(id)
+function button(id,title,click){
+ const b=document.createElement('button')
+ b.textContent=title
+ b.onclick=click
+ el(id).append(b)
+ return b
+}
+function draw(note){
+ el('message').textContent=note
+ const s=state
+ const fields={
+ 'Ansicht':s.orders?'Aufträge':pages[s.page],
+ 'Entwurf':s.job==='Keiner'?pages[s.page]:'Start ausgelöst',
+ 'ZIP des erweiterten Hörverlaufs':s.size?(s.size===95?'Verlauf.zip · 95 MB':'Archiv.zip · 96 MB · zu groß'):'Keine',
+ 'Erreicht bis':pages[s.reached],
+ 'Im Entwurf erreichbar':s.job==='Keiner'?pages.slice(0,limit(s)+1).join(' · '):'–',
+ 'Vorauswahl':'Song-Top-10 · 30 Tage · Gesamtfilm',
+ 'Start':ready(s)?'Freigegeben':'Gesperrt',
+ 'Übertragungen':Number(s.job!=='Keiner'),
+ 'Annahmen':Number(['Angenommen','Fertig'].includes(s.job)),
+ 'Auftrag':s.job,'Download':s.downloaded?'ZIP mit MP4 geladen':'Keiner'}
+ el('fields').innerHTML=Object.entries(fields).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+ Array.from(el('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+ el('steps').replaceChildren()
+ const scenario=scenarios[selected]
+ el('description').textContent=scenario?.[1]??'Wähle einen Ablauf.'
+ scenario?.[2].forEach((a,i)=>{
+   button('steps',(i<position?'✓ ':i+1+'. ')+actions[a],()=>{position++;run(a)}).disabled=i!==position
+ })
+}
+function run(a){
+ const [next,note]=transition(state,a)
+ state=next
+ draw(note)
+}
+Object.entries(actions).forEach(([a,title])=>button('actions',title,()=>{selected=-1;run(a)}))
+scenarios.forEach(([title],i)=>button('tabs',title,()=>{selected=i;position=0;run('reset')}))
+el('tabs').firstChild.click()
+</script>
+</html>
