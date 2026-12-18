@@ -4,143 +4,272 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meine Spotify-Charts</title>
 <style>
-  :root { color-scheme: dark; font: 100%/1.5 system-ui, sans-serif; background: #101413; color: #fafafa }
-  * { box-sizing: border-box }
-  body { margin: auto; width: min(1160px, 100% - 32px); padding-bottom: 3rem; overflow-wrap: anywhere }
-  header, nav, strong, label, .picker, a { display: flex; align-items: center; gap: .75rem }
-  header { flex-wrap: wrap; justify-content: space-between; padding: 1rem 0; border-bottom: 1px solid #425249 }
-  nav { flex-wrap: wrap; column-gap: 1.5rem }
-  a, svg, summary { color: #54ed8a }
-  a { width: fit-content; text-underline-offset: .25em }
-  span, p { font-size: .875rem; color: #c4cfca; margin: 0 }
-  h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; letter-spacing: -.04em; margin: .65em 0 }
-  form, .options, .order { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem }
-  fieldset, .order { margin: 0; min-width: 0; padding: 1rem; border: 1px solid #425249; border-radius: .75rem }
-  fieldset { padding-top: .5rem }
-  legend, h2 { font-size: 1.375rem; font-weight: 700 }
-  .order { background: #19241f; align-self: start }
-  .order h2 { margin: 0 }
-  #selection { font-weight: 600; white-space: pre-line }
-  input { accent-color: #54ed8a }
+  :root { color-scheme: dark; font: 16px/1.45 "Segoe UI", sans-serif; background: #111119; color: #faf9ff;
+          --accent: #d1ff65; --muted: #b4b4c7; --line: #393948 }
+  * { box-sizing: border-box; scroll-margin-block: 6px }
+  [hidden], p:empty, #filename:empty { display: none !important }
+  body { margin: 0; overflow-wrap: anywhere }
+  .wrap { max-width: 1220px; margin: auto; padding: 0 36px }
+  header { border-bottom: 1px solid var(--line) }
+  header .wrap, header strong, .actions, .steps, .steps button, .choice, .choice label, a {
+    display: flex; align-items: center }
+  header .wrap { min-height: 74px; gap: 16px }
+  header strong { font-size: 24px; font-weight: 900; letter-spacing: -.04em; gap: 8px; flex: none }
+  header span { border-left: 1px solid var(--line); padding-left: 16px; font-size: 14px; color: var(--muted) }
+  a { color: var(--accent); width: fit-content; font-weight: 600 }
+  header a { margin-left: auto; color: inherit; text-decoration: none; flex: none }
+  header a::before { content: ''; width: 8px; height: 8px; background: var(--accent); border-radius: 50%; margin-right: 8px }
+  main.wrap { padding-bottom: 38px }
+  p { color: var(--muted); margin: 0 }
+  h1, #jobs { font-size: clamp(32px, 3vw, 44px); letter-spacing: -.045em; line-height: 1.1; margin: 6px 0 12px }
+  h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; margin: 14px 0 8px; color: var(--muted) }
+  .note { font-size: 14px }
+  input, button, select, textarea { font: inherit; max-width: 100%; accent-color: var(--accent) }
   label, a, summary, input:not([type=checkbox]), button, select, textarea { min-height: 44px }
-  :focus-visible { outline: 3px solid #ffdc7f; outline-offset: 3px }
   label, summary, button, input[type=checkbox] { cursor: pointer }
-  input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 0 }
-  .picker { margin-top: .75rem; flex-wrap: wrap }
-  .picker label { position: relative; background: #d7e5df; border-radius: 2rem; padding: .5rem 1rem; color: #101413; font-weight: 650 }
-  .picker label:has(:focus-visible) { outline: 3px solid #ffdc7f; outline-offset: 3px }
-  #history { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
-  fieldset [role=alert], #file-error, [role=status] { color: #ffcf95 }
-  fieldset [role=alert]:empty, #file-error:empty, [role=status]:empty { display: none }
-  #filename { min-width: 0 }
-  details { margin-left: 2rem; min-width: 0 }
-  ol details { margin-left: 0 }
-  ol section { margin-top: .75rem }
-  ol section strong { color: #ffcf95 }
+  button { background: transparent; padding: 0; color: inherit; font-weight: 600; border: 0 }
+  button:disabled { opacity: .53; cursor: not-allowed }
+  :focus-visible, .picker label:has(:focus-visible) { outline: 3px solid #ffdc7f; outline-offset: 3px }
+  h1:focus, #jobs:focus { outline: none }
+  .steps { margin: 32px auto 44px; max-width: 830px; justify-content: space-between }
+  .steps button { gap: 10px; color: var(--muted) }
+  .steps button:not(:last-child) { flex: 1 1 auto }
+  .steps button:not(:last-child)::after { content: ''; height: 2px; background: var(--line); margin: 0 20px 0 10px; flex: 1 }
+  .steps button.done::after { background: var(--accent) }
+  .steps b { display: grid; place-items: center; border-radius: 50%; width: 32px; height: 32px; border: 1px solid #65657e }
+  .steps [aria-current], .steps .done b { color: var(--accent); border-color: var(--accent) }
+  .steps [aria-current] b { background: var(--accent); color: #111119; border: none }
+  .columns { display: grid; grid-template-columns: minmax(0,45fr) minmax(0,55fr); gap: 6%; align-items: start }
+  .options > section:first-child { padding-top: 26px }
+  .picker { display: flex; flex-direction: column; align-items: center; text-align: center;
+            border: 1px dashed #737390; background: #191923; border-radius: 18px; margin: 22px 0 10px; padding: 26px 16px }
+  .picker strong { font-size: 24px; margin: 18px 0 8px; letter-spacing: -.035em }
+  .picker p, summary { color: var(--muted); font-size: 15px }
   summary { line-height: 44px }
-  #views label[hidden] { display: none }
-  #views [role=alert] { color: #ffcf95 }
-  #views details button { margin-top: .75rem; background: transparent; color: #fafafa; border: 1px solid #c4cfca }
-  .preview-button { background: transparent; color: #54ed8a; padding: 0; margin-left: 2rem; font-size: .875rem }
-  #example { margin: 0 0 1rem; padding: 0 .75rem; background: #19241f; border-radius: .75rem }
+  .primary { display: grid; place-items: center; background: var(--accent); border-radius: 10px; color: #111119;
+             padding: 12px 20px; font-weight: 700; min-height: 48px }
+  .picker label { position: relative; margin-top: 18px }
+  #history { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+  #filename { max-width: 100%; margin-top: 12px }
+  [role=alert], [role=status] { color: #ffcf95 }
+  fieldset { margin: 6px 0 0; min-width: 0; padding: 0; border: 0 }
+  .choice { background: #1b1b26; border: 1px solid var(--line); border-radius: 12px; margin-top: 8px;
+            position: relative; flex-wrap: wrap }
+  .choice:has(:checked) { border-color: #aacd55; background: #23281e }
+  label.choice, .choice label { min-height: 62px; gap: 14px; padding: 6px 12px; flex: 1; font-weight: 600; min-width: 0 }
+  label.choice { flex-wrap: nowrap }
+  .choice small { display: block; color: var(--muted); font-size: 14px; font-weight: 400 }
+  .choice svg { flex: none }
+  input[type=checkbox] { appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border: 1px solid #65657e; border-radius: 6px }
+  input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent) }
+  input[type=checkbox]:checked::after { content: '✓'; display: grid; place-items: center; color: #111119; line-height: 20px }
+  .preview-button { position: absolute; width: 44px; top: 9px; left: 46px; border-radius: 6px }
+  .preview-button:hover { outline: 1px solid var(--muted) }
+  .choice summary { display: grid; place-items: center; width: 44px; color: #dcdce7 }
+  .choice details { margin-right: 12px }
+  .choice details[open] { flex-basis: 100%; padding: 12px; margin: 0 }
+  .choice details[open] summary { position: absolute; right: 12px; top: 9px }
+  details label { display: grid; margin: .75rem 0; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
+  details input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #65657e; min-width: 0 }
+  textarea { resize: vertical }
+  .actions { justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 22px }
+  .actions .primary { margin-left: auto }
+  #back { flex: none }
+  .jump { display: none }
+  #review { background: #212131; border: 1px solid #424259; border-radius: 24px; padding: 24px 30px;
+            position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow: auto }
   #example summary { line-height: 1.5; padding: .65rem 0 }
-  #example summary span { display: block; color: #fafafa }
+  #example summary span { display: block; color: #faf9ff; font-size: 22px; font-weight: 700 }
   #example h3 { margin: .65rem 0 .25rem; font-size: 1rem }
   #example table { width: 100%; border-spacing: 0 .25rem; font-size: .875rem }
   #example td { padding: .2rem; border-bottom: 4px solid transparent;
     background: linear-gradient(var(--color) 0 0) 0 100% / var(--size) 4px no-repeat border-box }
   #example td span { float: right; color: inherit }
-  #example p:last-child { padding: .5rem 0 .75rem }
-  .rules { margin-left: 2rem }
-  details label { display: grid; margin: .75rem 0; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
-  details input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #81958b; min-width: 0 }
-  textarea { resize: vertical }
-  input, button, select, textarea { font: inherit; max-width: 100% }
-  button { font-weight: 650; color: #101413; background: #54ed8a; padding: .8rem 1.25rem; border: 0; border-radius: 2rem }
-  button:disabled { background: #91a299; cursor: not-allowed }
+  #example p { font-size: 14px }
+  #selection { background: #1f1f2c; padding: 20px; border-radius: 16px; margin: 22px 0 16px; white-space: pre-line; line-height: 2 }
+  #package h2 { margin-top: 0 }
+  #package h3 { margin: 0; font-size: 28px }
+  #package div p { margin: 28px 0; font-weight: 600; color: inherit }
+  #package div p::before { content: ''; display: inline-block; background: #bba4ff; width: 28px; height: 20px;
+    border-radius: 3px; margin-right: 12px; vertical-align: middle; clip-path: polygon(0 0,40% 0,50% 15%,100% 15%,100% 100%,0 100%) }
+  #orders { margin-top: 24px }
+  #orders button, .choice details button { padding: .5rem 1rem; border-radius: 10px; border: 1px solid var(--muted); margin-top: .75rem }
   ol { padding: 0; list-style: none }
-  li { border-top: 1px solid #425249; padding: 1rem 0 }
+  li { border-top: 1px solid var(--line); padding: 1rem 0 }
+  ol section { margin-top: .75rem }
+  ol section strong { color: #ffcf95 }
   .deadline { margin-bottom: .5rem }
-  @media (min-width: 960px) {
-    form { grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 32px }
-    .order { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto }
-  }
-  @media (max-height: 600px) {
-    .order { position: static; max-height: none; gap: .75rem }
-    header, h1 { margin: 0; padding: .5rem 0 }
-  }
-  #active-job[hidden], #offline [hidden] { display: none }
-  dialog { max-width: min(28rem, 85vw); box-sizing: border-box; background: #19211e; color: #fafafa;
-           border: 1px solid #536059; border-radius: .75rem; padding: 1.25rem }
+  dialog { max-width: min(28rem, 85vw); background: #212131; color: inherit;
+           border: 1px solid var(--line); border-radius: .75rem; padding: 1.25rem }
   dialog::backdrop { background: #000a }
-  dialog button, li button { margin-top: .75rem }
-  dialog button:last-child, li > div > button { background: transparent; color: #fafafa; border: 1px solid #c4cfca }
+  @media (max-width: 900px) {
+    .wrap { padding: 0 18px }
+    header .wrap { min-height: 62px; gap: 8px; flex-wrap: wrap }
+    header strong { font-size: 18px; gap: 4px }
+    header svg { width: 23px }
+    header span { font-size: 12px; padding-left: 8px }
+    header a { font-size: 14px }
+    .steps { margin: 18px 0 28px }
+    .steps button { font-size: 12px; flex-direction: column; position: relative; gap: 4px }
+    .steps button:not(:last-child) { flex: none }
+    .steps b { width: 28px; height: 28px; font-size: 14px }
+    .steps button:not(:last-child)::after { position: absolute; left: calc(50% + 24px); top: 13px; margin: 0; width: calc(33vw - 76px) }
+    .columns { display: block }
+    .options > section:first-child { padding: 0 }
+    .picker { padding: 16px }
+    .primary { padding: 12px }
+    #review { position: static; max-height: none; overflow: visible; border-radius: 16px; margin-top: 16px; padding: 18px }
+    .jump { display: block; font-size: 14px; color: var(--muted) }
+    label.choice, .choice label { gap: 10px; padding: 6px 10px }
+    .preview-button { left: 40px }
+    .actions { flex-wrap: wrap }
+  }
 </style>
 <header data-user="{{user}}">
-  <strong>
-    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="4" stroke-linecap="round">
-      <path d="M4 13v6 M12 4v24 M20 10v12 M28 7v18"/>
-    </svg>
-    Spotify-Charts
-  </strong>
-  <nav><a href="#create">Erstellen</a><a href="#jobs">Meine Aufträge</a></nav>
-  <span>Angemeldet als {{user}}</span>
+  <div class="wrap">
+    <strong><svg aria-hidden="true" width="32" height="30" fill="#d1ff65" viewBox="0 0 32 30">
+      <path d="M0 30l4-16h7L7 30zm10 0L16 1h7l-6 29zm10 0 5-22h7l-5 22z"/>
+    </svg>Chart Race</strong>
+    <span>{{user}}</span>
+    <a href="#jobs">Meine Aufträge</a>
+  </div>
 </header>
-<main>
-  <h1>Meine Charts</h1>
-  <p id="problems" hidden><a href="#jobs">Fehlgeschlagene oder abgebrochene Aufträge ansehen</a></p>
+<main class="wrap">
   <form id="create">
-    <div class="options">
-      <fieldset>
-        <legend>Hörverlauf</legend>
-        <p id="draft"></p>
-        <p id="file-help">Wähle den erweiterten Spotify-Export als ZIP mit Streaming_History_Audio*.json (maximal 95&nbsp;MB).</p>
-        <div class="picker">
-          <label><b>Datei auswählen</b>
-            <input id="history" type="file" aria-label="Spotify-ZIP auswählen" aria-describedby="draft file-help filename file-error" accept=".zip,application/zip" required>
-          </label>
-          <span id="filename"></span>
+    <nav class="steps" aria-label="Schritte">
+      <button type="button"><b aria-hidden="true">1</b>Hörverlauf</button>
+      <button type="button"><b aria-hidden="true">2</b>Charts</button>
+      <button type="button"><b aria-hidden="true">3</b>Ausgabe</button>
+      <button type="button"><b aria-hidden="true">4</b>Prüfen</button>
+    </nav>
+    <div class="columns">
+      <div class="options">
+        <section>
+          <h1 tabindex="-1">Dein Hörverlauf</h1>
+          <p>Aus deiner Spotify-ZIP entsteht ein Rennen deiner meistgehörten Songs und Artists.</p>
+          <p id="draft"></p>
+          <div class="picker">
+            <svg width="62" height="74" aria-hidden="true">
+              <path fill="#bba4ff" d="M6 0H44L62 18V68Q62 74 56 74H6Q0 74 0 68V6Q0 0 6 0"/>
+              <path stroke="#413460" stroke-width="10" stroke-dasharray="3" d="M31 0V37"/>
+              <text x="16" y="62" fill="#111119" font-size="18" font-weight="900">ZIP</text>
+            </svg>
+            <strong>Spotify-Export wählen</strong>
+            <p id="file-help">Erweiterter Hörverlauf · bis 95 MB</p>
+            <span id="filename"></span>
+            <label class="primary"><b>Datei auswählen</b>
+              <input id="history" type="file" aria-label="Spotify-ZIP auswählen" aria-describedby="draft file-help filename file-error" accept=".zip,application/zip" required>
+            </label>
+          </div>
+          <p id="file-error" role="alert"></p>
+          <details>
+            <summary>Wo finde ich meinen Hörverlauf?</summary>
+            <p>Fordere im Datenschutzbereich deines Spotify-Kontos den erweiterten Hörverlauf an. Wähle die ZIP mit Streaming_History_Audio*.json.</p>
+          </details>
+          <p class="note">Deine ZIP bleibt bis zum Start auf diesem Gerät. Das Beispiel zeigt einen erfundenen Hörverlauf.</p>
+        </section>
+        <section hidden>
+          <h1 tabindex="-1">Welche Charts?</h1>
+          <p>Wähle eine oder mehrere Ansichten. Die Regler öffnen die Wertung und Filter.</p>
+          <fieldset id="views" aria-label="Ansichten" aria-describedby="views-error">
+            <p id="views-error" role="alert"></p>
+            <h2>Songs · Top 10</h2>
+            <div class="choice">
+              <label><input type="checkbox" name="view" value="songs-30" aria-label="Song-Top-10 · 30 Tage" checked>
+                <svg aria-hidden="true" width="38" height="30"><path fill="#bba4ff" d="M1 2h36v6H1z"/><path fill="#ff9977" d="M1 12h24v6H1z"/><path fill="#71dfcb" d="M1 22h16v5H1z"/></svg>
+                <span>30 Tage</span>
+              </label>
+            </div>
+            <div class="choice">
+              <label><input type="checkbox" name="view" value="songs-7" aria-label="Song-Top-10 · 7 Tage">
+                <svg aria-hidden="true" width="38" height="30"><path fill="#ff9977" d="M1 2h29v6H1z"/><path fill="#71dfcb" d="M1 12h19v6H1z"/><path fill="#ffcf64" d="M1 22h9v5H1z"/></svg>
+                <span>7 Tage</span>
+              </label>
+            </div>
+            <h2>Artists</h2>
+            <div class="choice">
+              <label><input type="checkbox" name="view" value="artists-30" aria-label="Artist-Top-10 · 30 Tage">
+                <svg aria-hidden="true" width="38" height="30"><path fill="#71dfcb" d="M1 2h36v6H1z"/><path fill="#ffcf64" d="M1 12h24v6H1z"/><path fill="#8cbaff" d="M1 22h16v5H1z"/></svg>
+                <span>Top 10 · 30 Tage</span>
+              </label>
+            </div>
+            <div class="choice">
+              <label><input type="checkbox" name="view" value="artists-bars" aria-label="Gesamtwertung der Artists · Balken">
+                <svg aria-hidden="true" width="38" height="30"><path fill="#ffcf64" d="M1 2h36v6H1z"/><path fill="#8cbaff" d="M1 12h24v6H1z"/><path fill="#bba4ff" d="M1 22h16v5H1z"/></svg>
+                <span>Top 30 · Balken<small>Gesamter Hörverlauf</small></span>
+              </label>
+            </div>
+            <div class="choice">
+              <label><input type="checkbox" name="view" value="artists-lines" aria-label="Gesamtwertung der Artists · Linien">
+                <svg aria-hidden="true" width="38" height="30"><g fill="none" stroke-width="3"><path stroke="#bba4ff" d="M1 28L13 9L24 15L37 2"/><path stroke="#ff9977" d="M1 22L13 19L23 7L37 13"/></g></svg>
+                <span>Top 30 · Linien<small>Gesamter Hörverlauf</small></span>
+              </label>
+            </div>
+          </fieldset>
+        </section>
+        <section hidden>
+          <h1 tabindex="-1">Was möchtest du mitnehmen?</h1>
+          <p>Die Formate gelten für alle gewählten Charts.</p>
+          <fieldset id="outputs" aria-label="Ausgaben je Ansicht" aria-describedby="outputs-error">
+            <p id="outputs-error" role="alert"></p>
+            <h2>Filme · Spotify liefert Bilder und Hörproben</h2>
+            <label class="choice"><input type="checkbox" name="output" value="film" checked>
+              <svg aria-hidden="true" width="38" height="30"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#bba4ff" d="M14 8l11 7-11 7z"/></svg>
+              <span>Gesamtfilm<small>Ein MP4 pro Ansicht</small></span>
+            </label>
+            <label class="choice"><input type="checkbox" name="output" value="years">
+              <svg aria-hidden="true" width="38" height="30"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ff9977" d="M14 8l11 7-11 7zM5 0h27v2H5z"/></svg>
+              <span>Jahresfilme<small>Ein MP4 pro Jahr und Ansicht</small></span>
+            </label>
+            <h2>Ohne Medienabruf</h2>
+            <label class="choice"><input type="checkbox" name="output" value="html">
+              <svg aria-hidden="true" width="38" height="30"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#71dfcb" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6z"/></svg>
+              <span>Offline-HTML<small>Interaktive Charts im Browser</small></span>
+            </label>
+            <label class="choice"><input type="checkbox" name="output" value="csv">
+              <svg aria-hidden="true" width="38" height="30"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ffcf64" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6zM15 8h2v18h-2z"/></svg>
+              <span>CSV-Tabelle<small>Spitzenreiter oder Endstand</small></span>
+            </label>
+          </fieldset>
+        </section>
+        <section class="order" aria-label="Zusammenfassung" hidden>
+          <h1 tabindex="-1">Alles bereit?</h1>
+          <p id="review-file"></p>
+          <div id="selection"></div>
+          <p class="note">Beim Start geht deine ZIP an den Server. <span id="media-info"></span></p>
+          <details>
+            <summary>Ein aktiver Auftrag · fünf in 60 Minuten</summary>
+            <p>Pro Konto sind ein wartender oder laufender Auftrag und fünf angenommene Aufträge in 60 Minuten erlaubt. Fehler und Abbrüche zählen ab Annahme mit, abgelehnte Uploads zählen nicht.</p>
+          </details>
+          <a id="active-job" hidden>Status des aktiven Auftrags</a>
+        </section>
+        <p role="status"></p>
+        <p id="interruption" role="status"></p>
+        <div class="actions" hidden>
+          <button type="button" id="back">← Zurück</button>
+          <button type="button" id="next" class="primary"></button>
+          <button type="submit" class="primary" hidden>Film starten</button>
         </div>
-        <p id="file-error"></p>
-      </fieldset>
-      <fieldset id="views" aria-describedby="views-error">
-        <legend>Ansichten</legend>
-        <p id="views-error" role="alert"></p>
-        <label><input type="checkbox" name="view" value="songs-30" checked> Song-Top-10 · 30 Tage</label>
-        <label><input type="checkbox" name="view" value="songs-7"> Song-Top-10 · 7 Tage</label>
-        <label><input type="checkbox" name="view" value="artists-30"> Artist-Top-10 · 30 Tage</label>
-        <label><input type="checkbox" name="view" value="artists-bars"> Gesamtwertung der Artists · Balken</label>
-        <label><input type="checkbox" name="view" value="artists-lines"> Gesamtwertung der Artists · Linien</label>
-      </fieldset>
-      <fieldset id="outputs" aria-describedby="outputs-error">
-        <legend>Ausgaben je Ansicht</legend>
-        <p id="outputs-error" role="alert"></p>
-        <label><input type="checkbox" name="output" value="film" checked> MP4-Gesamtfilm</label>
-        <label><input type="checkbox" name="output" value="years"> MP4-Jahresfilme</label>
-        <label><input type="checkbox" name="output" value="html"> Interaktives Offline-HTML</label>
-        <label><input type="checkbox" name="output" value="csv"> CSV-Tabelle</label>
-      </fieldset>
-    </div>
-    <div id="review">
-    <details id="example">
-      <summary>Erfundenes Beispiel · 31. Januar<span></span></summary>
-      <section aria-label="Erfundenes Beispiel"></section>
-    </details>
-    <section class="order" aria-labelledby="order-title">
-      <h2 id="order-title">Zusammenfassung</h2>
-      <div id="selection"></div>
-      <p>Erst beim Start lädst du die ZIP auf den Server hoch. Dort werten wir deinen Hörverlauf aus. <span id="media-info"></span></p>
-      <p>Pro Konto sind ein wartender oder laufender Auftrag und fünf angenommene Aufträge in 60 Minuten erlaubt. Fehler und Abbrüche zählen ab Annahme mit, abgelehnte Uploads zählen nicht.</p>
-      <a id="active-job" hidden>Status des aktiven Auftrags</a>
-      <p role="status"></p>
-      <p id="interruption" role="status"></p>
-      <button type="submit">Film starten</button>
-      <p>Nach Fertigstellung hast du eine Stunde Zeit für den Download. Danach löschen wir die ZIP.</p>
-    </section>
+        <button type="button" class="jump">Zur Vorschau ↓</button>
+      </div>
+      <aside id="review" tabindex="-1" aria-label="Vorschau">
+        <details id="example" open>
+          <summary>Erfundenes Beispiel · 31. Januar<span></span></summary>
+          <section aria-label="Erfundenes Beispiel"></section>
+        </details>
+        <section id="package" hidden>
+          <h2>Dein Download</h2>
+          <h3>Ergebnis.zip</h3>
+          <div></div>
+          <p class="note">Ein Ordner pro Ansicht · Nach Fertigstellung eine Stunde verfügbar.</p>
+        </section>
+        <button type="button" class="jump">↑ Zurück zur Auswahl</button>
+      </aside>
     </div>
   </form>
-  <section aria-labelledby="jobs">
-  <h2 id="jobs">Meine Aufträge</h2>
+  <section id="orders" aria-labelledby="jobs" hidden>
+  <a href="#create">← Zurück zum Entwurf</a>
+  <h2 id="jobs" tabindex="-1">Meine Aufträge</h2>
   <p>Die ZIP steht nach Fertigstellung eine Stunde zum Download bereit.</p>
   <p id="unpack" hidden>Entpacke die ZIP. Jede Ansicht hat einen eigenen Ordner. Die Dateien enthalten private Angaben zu deinem Hörverlauf.</p>
   <div id="offline" hidden>
@@ -216,7 +345,7 @@
     file.onchange();
   }
   function choiceLabel(choice) {
-    return choice.labels[0].textContent.trim();
+    return choice.getAttribute('aria-label');
   }
   function selection() {
     const choices = [...views.querySelectorAll('[name=view]:checked')];
@@ -224,6 +353,7 @@
     return { choices, formats };
   }
   function showSelection({ choices, formats }) {
+    form.querySelector('#review-file').textContent = form.querySelector('#filename').textContent;
     const selected = choices.map(choice => {
       const ranking = form.elements.namedItem(choice.value + '.ranking');
       return choiceLabel(choice) + ' · ' + (ranking?.selectedOptions[0].textContent ?? 'Zeitwertung');
@@ -246,11 +376,20 @@
     form.querySelector('#media-info').textContent = film || years
       ? 'Für Filme rufen wir Bilder und Hörproben bei Spotify ab.'
       : 'Ohne Medienabruf und Filmproduktion.';
-    button.textContent = years || (film && count > 1) ? 'Filme starten'
-      : film ? 'Film starten' : 'Auswertung starten';
+    archive.querySelector('div').replaceChildren(...choices.map(choice => {
+      const row = document.createElement('p');
+      row.textContent = choiceLabel(choice) + ' · ' + [...formats].map(key => ({
+        film: 'Gesamtfilm.mp4', years: 'MP4 je Jahr', html: 'Offline-HTML',
+        csv: choice.value.startsWith('songs-') ? 'CSV · Spitzenreiter' : 'CSV · Endstand',
+      })[key]).join(', ');
+      return row;
+    }));
+    button.textContent = 'ZIP hochladen und ' + (years || (film && count > 1) ? 'Filme starten'
+      : film ? 'Film starten' : 'Auswertung starten') + ' →';
   }
   function updateStart({ choices, formats }) {
-    button.disabled = Boolean(checking || acceptedUrl) || fileTooLarge() || !choices.length || !formats.size;
+    updateSteps({ choices, formats });
+    button.disabled = !file.files.length || Boolean(checking || acceptedUrl) || fileTooLarge() || !choices.length || !formats.size;
   }
   function validateSelection() {
     const current = selection();
@@ -263,28 +402,86 @@
     if ((!choices.length && focused.name === 'view') || (!formats.size && focused.name === 'output')) {
       focused.labels[0].scrollIntoView({ block: 'nearest' });
     }
-    if (!acceptedUrl) message.textContent = fileTooLarge() ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.' : '';
+    if (!acceptedUrl && !file.disabled) message.textContent = '';
   }
   outputs.onchange = validateSelection;
-  const example = document.querySelector('#example');
-  const review = document.querySelector('#review');
-  const desktop = matchMedia('(min-width: 960px)');
-  const spacious = matchMedia('(min-width: 960px) and (min-height: 1000px)');
-  let activeExample;
-  function placeExample() {
-    if (desktop.matches) {
-      if (example.parentElement !== review) review.prepend(example);
-    } else if (activeExample.nextElementSibling !== example) activeExample.after(example);
-    example.hidden = !desktop.matches && !example.open;
+  const steps = [...form.querySelectorAll('.steps button')];
+  const panels = [...form.querySelectorAll('.options > section')];
+  const next = form.querySelector('#next');
+  const back = form.querySelector('#back');
+  const example = form.querySelector('#example');
+  const review = form.querySelector('#review');
+  const archive = form.querySelector('#package');
+  const orders = document.querySelector('#orders');
+  let step = 0;
+  let reached = 0;
+
+  function updateSteps({ choices, formats }) {
+    const fileOK = file.files.length && file.getAttribute('aria-invalid') !== 'true';
+    const limit = !fileOK ? 0 : !choices.length ? 1 : !formats.size ? 2 : 3;
+    reached = Math.min(reached, limit);
+    steps.forEach((item, index) => {
+      item.disabled = index > Math.min(limit, Math.max(reached, step + 1)) || file.disabled;
+      if (step === index) item.setAttribute('aria-current', 'step');
+      else item.removeAttribute('aria-current');
+      item.classList.toggle('done', index < step);
+      item.firstElementChild.textContent = index < step ? '✓' : index + 1;
+    });
+    next.disabled = step >= limit;
+    next.hidden = step === 3;
+    back.hidden = step === 0;
+    back.disabled = file.disabled;
+    button.hidden = step !== 3;
+    next.textContent = ['Weiter zu den Charts →', 'Weiter zur Ausgabe →', 'Auswahl prüfen →'][step] ?? '';
+    form.querySelector('.actions').hidden = !step && !fileOK;
   }
-  example.open = spacious.matches;
-  desktop.onchange = placeExample;
-  example.ontoggle = () => {
-    if (!desktop.matches && !example.open) {
-      example.hidden = true;
-      activeExample.focus();
+
+  function showStep(index) {
+    if (index > step && steps[index].disabled) return;
+    if (index > 1 && index > step && views.querySelector('input:invalid')) {
+      if (step === 0) showStep(1);
+      form.reportValidity();
+      return;
     }
+    step = index;
+    reached = Math.max(step, reached);
+    form.hidden = false;
+    orders.hidden = true;
+    panels.forEach((panel, i) => panel.hidden = i !== index);
+    example.hidden = index === 3;
+    archive.hidden = index !== 3;
+    updateSteps(selection());
+    panels[index].querySelector('h1').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  function showOrders() {
+    form.hidden = true;
+    orders.hidden = false;
+    orders.querySelector('#jobs').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  steps.forEach((item, index) => item.onclick = () => showStep(index));
+  next.onclick = () => showStep(step + 1);
+  back.onclick = () => showStep(step - 1);
+  document.querySelector('header a').onclick = event => {
+    event.preventDefault();
+    showOrders();
+    refresh();
   };
+  orders.querySelector('a').onclick = event => {
+    event.preventDefault();
+    history.replaceState(null, '', location.pathname);
+    showStep(file.files.length ? step : 0);
+  };
+  form.querySelector('#active-job').onclick = showOrders;
+  form.querySelector('.jump').onclick = () => {
+    review.focus();
+    review.scrollIntoView();
+  };
+  review.querySelector('.jump').onclick = () => showStep(step);
+  if (location.hash === '#jobs' || location.hash.startsWith('#/jobs/')) showOrders();
 
   function bars(title, rows, unit = 'Minuten') {
     return `<h3>${title}</h3><table aria-label="${title}">${rows.map(([name, value, color], index) =>
@@ -355,6 +552,8 @@
   for (const choice of form.querySelectorAll('[name=view]')) {
     const details = settings.firstElementChild.cloneNode(true);
     const summary = details.querySelector('summary');
+    summary.innerHTML = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="currentColor"><path stroke="currentColor" d="M1 4h20M1 11h20M1 18h20"/><circle cx="7" cy="4" r="2.5"/><circle cx="14" cy="11" r="2.5"/><circle cx="7" cy="18" r="2.5"/></svg>';
+    summary.title = 'Anpassen';
     summary.setAttribute('aria-label', 'Anpassen · ' + choiceLabel(choice));
     const rules = document.createElement('p');
     rules.className = 'rules';
@@ -426,16 +625,15 @@
     const preview = document.createElement('button');
     preview.type = 'button';
     preview.className = 'preview-button';
-    preview.textContent = 'Beispiel ansehen';
+    preview.title = 'Beispiel ansehen';
     preview.setAttribute('aria-label', 'Beispiel ansehen · ' + choiceLabel(choice));
     choice.closest('label').after(preview);
     function showExample() {
-      activeExample = preview;
       example.querySelector('summary span').textContent = choiceLabel(choice);
       example.querySelector('section').innerHTML =
         (songs ? songExample(choice.value, ranking.value === 'plays') : artistExample(choice.value)) +
         '<p>Ohne persönliche Filter und Minutengrenzen.</p>';
-      placeExample();
+
     }
     preview.onclick = event => {
       example.open = true;
@@ -450,7 +648,10 @@
       validateSelection();
     };
     choice.onchange = () => {
-      if (choice.checked) choice.closest('label').after(rules, details);
+      if (choice.checked) {
+        details.prepend(summary, rules);
+        preview.after(details);
+      }
       else {
         details.open = false;
         details.remove();
@@ -469,7 +670,7 @@
   }, true);
   form.onsubmit = async event => {
     event.preventDefault();
-    if (button.disabled) return;
+    if (step !== 3 || button.disabled) return;
     fileError('');
     const receipt = document.querySelector('#receipt');
     if (receipt) {
@@ -481,6 +682,7 @@
     const historyFile = file.files[0];
     const params = new URLSearchParams(new FormData(form));
     button.disabled = views.disabled = outputs.disabled = file.disabled = true;
+    updateSteps(selection());
     message.textContent = 'ZIP wird hochgeladen und geprüft. Lass die Seite geöffnet.';
     message.scrollIntoView({ block: 'nearest' });
     try {
@@ -495,6 +697,8 @@
         if (response.headers.get('X-Chart-Error-Field') === 'file') {
           fileError(message.textContent);
           file.disabled = false;
+          showStep(0);
+          message.textContent = '';
           file.focus();
         }
         return;
@@ -570,6 +774,7 @@
     for (const output of outputs.querySelectorAll('input')) output.checked = formats.includes(output.value);
     clearHistoryFile();
     const draft = form.querySelector('#draft');
+    showStep(0);
     draft.textContent = (job.views?.length && job.outputs?.length
       ? 'Ansichten übernommen. '
       : 'Standardauswahl für fehlende Auftragsangaben. ') +
@@ -737,22 +942,11 @@
     return job.state === 'done' ? 1 : 2;
   }
 
-  let firstLoad = !location.hash;
-  for (const event of ['pointerdown', 'keydown', 'input', 'focusin']) {
-    document.addEventListener(event, () => { firstLoad = false; }, { once: true });
-  }
   const rows = new Map();
   function showJobs(jobs) {
     const list = document.querySelector('ol');
     jobs.sort((a, b) => priority(a) - priority(b) ||
       (a.state === 'done' ? a.expiresInMs - b.expiresInMs : 0));
-    const hasResults = jobs.some(job => priority(job) < 2);
-    document.querySelector('#problems').hidden = !jobs.length || hasResults;
-    if (firstLoad && hasResults) {
-      form.before(list.closest('section'));
-    }
-    firstLoad = false;
-
     const present = new Set(jobs.map(job => job.url));
     for (const [url, entry] of rows) {
       if (!present.has(url) && entry.mode !== 'expired') expire(entry);
@@ -816,6 +1010,7 @@
     entry.heading.setAttribute('aria-describedby', receipt.id);
     message.textContent = '';
     history.replaceState(null, '', '#' + acceptedUrl);
+    showOrders();
     entry.heading.focus();
     acceptedUrl = null;
     validateSelection();
