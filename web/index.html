@@ -533,7 +533,7 @@
 
   function csvExample({ value: view }) {
     const songs = view.startsWith('songs-');
-    const plays = songs && rules.get(view)?.ranking === 'plays';
+    const plays = usesPlayCount(view);
     const headers = songs ? ['Tag', 'Spitzenreiter', plays ? 'Wiedergaben' : 'Minuten'] : ['Rang', 'Artist', 'Minuten'];
     const rows = songs ? [29, 30, 31].map(day => {
       const leader = exampleRanking(view, day, plays)[0];
@@ -812,11 +812,14 @@
   const editor = settings.querySelector('form');
   const { ranking, cap, zone } = editor.elements;
   const rules = new Map();
+  function usesPlayCount(view) {
+    return view.startsWith('songs-') && rules.get(view)?.ranking === 'plays';
+  }
   function describeRules(view) {
     const saved = rules.get(view);
     const platforms = saved?.exclude.split('\n').filter(Boolean);
     return [
-      saved?.ranking === 'plays' ? 'Anzahlwertung' : 'Zeitwertung',
+      usesPlayCount(view) ? 'Anzahlwertung' : 'Zeitwertung',
       saved?.cap && 'max. ' + saved.cap + ' Min. je Wiedergabe',
       saved?.zone ?? zone.defaultValue,
       platforms?.length ? 'ohne ' + platforms.join(', ') : 'alle Plattformen',
@@ -888,15 +891,14 @@
   }
 
   for (const choice of form.querySelectorAll('[name=view]')) {
-    const summary = document.createElement('button');
-    summary.type = 'button';
-    summary.className = 'adjust';
-    summary.setAttribute('aria-haspopup', 'dialog');
-    summary.innerHTML = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="currentColor"><path stroke="currentColor" d="M1 4h20M1 11h20M1 18h20"/><circle cx="7" cy="4" r="2.5"/><circle cx="14" cy="11" r="2.5"/><circle cx="7" cy="18" r="2.5"/></svg>';
-    summary.title = 'Anpassen';
-    summary.setAttribute('aria-label', 'Anpassen · ' + choiceLabel(choice));
-    const songs = choice.value.startsWith('songs-');
-    summary.onclick = () => editRules(choice);
+    const settingsButton = document.createElement('button');
+    settingsButton.type = 'button';
+    settingsButton.className = 'adjust';
+    settingsButton.setAttribute('aria-haspopup', 'dialog');
+    settingsButton.innerHTML = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="currentColor"><path stroke="currentColor" d="M1 4h20M1 11h20M1 18h20"/><circle cx="7" cy="4" r="2.5"/><circle cx="14" cy="11" r="2.5"/><circle cx="7" cy="18" r="2.5"/></svg>';
+    settingsButton.title = 'Anpassen';
+    settingsButton.setAttribute('aria-label', 'Anpassen · ' + choiceLabel(choice));
+    settingsButton.onclick = () => editRules(choice);
     resetViews.push(selected => {
       choice.checked = selected?.length ? selected.includes(choice.value) : choice.defaultChecked;
       rules.delete(choice.value);
@@ -913,7 +915,7 @@
       player.hidden = false;
       unselected.textContent = choice.checked ? '' : 'Nicht ausgewählt';
       exampleView = choice.value;
-      examplePlays = songs && rules.get(choice.value)?.ranking === 'plays';
+      examplePlays = usesPlayCount(choice.value);
       title.textContent = exampleName(exampleView);
       const { choices } = selection();
       switcher.parentElement.hidden = choices.length < 2;
@@ -927,10 +929,10 @@
       example.scrollIntoView({ block: 'nearest' });
     };
     choice.onchange = () => {
-      summary.hidden = !choice.checked;
+      settingsButton.hidden = !choice.checked;
       validateSelection();
     };
-    preview.after(summary);
+    preview.after(settingsButton);
     choice.onchange();
     choice.addEventListener('change', () => {
       const current = choice.checked ? choice : views.querySelector('[name=view]:checked');
