@@ -25,10 +25,10 @@ for (const [device, viewport] of Object.entries(layouts)) {
 
     const uploads: string[] = [];
     page.on('request', r => { if (r.method() === 'POST') uploads.push(r.url()); });
+    const dialog = page.waitForEvent('filechooser', { timeout: 10_000 });
     await page.getByRole('button', { name: 'Hörverlauf' }).press('Enter');
     await page.keyboard.press('Tab');
     await expect(picker).toBeFocused();
-    const dialog = page.waitForEvent('filechooser');
     await page.keyboard.press('Enter');
     const buffer = historyZip(yearChangeHistory);
     await (await dialog).setFiles({ name: 'musik.zip', mimeType: 'application/zip', buffer });
