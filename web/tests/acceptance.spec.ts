@@ -15,6 +15,7 @@ for (const [device, viewport] of Object.entries(layouts)) {
     }, folder);
     await page.setViewportSize(viewport);
     await login(page, 'ben');
+    await page.getByRole('link', { name: 'Meine Aufträge' }).click();
     await expect(page.getByRole('listitem')).toHaveCount(0);
     expect(await page.evaluate(async url => (await fetch(url + '/download')).status, job)).toBe(404);
   });

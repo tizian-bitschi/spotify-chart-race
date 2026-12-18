@@ -114,6 +114,18 @@
     .controls { margin-top: 12px; gap: 10px }
     #example p { font-size: 12px }
   }
+  #outputs .choice { min-height: 64px }
+  .data-formats { display: flex; justify-content: space-between; align-items: center; margin-top: 8px }
+  .data-formats button { font-size: 14px; color: var(--accent) }
+  #format-list { margin-top: 16px }
+  #csv-preview h2 { margin: 0 0 10px; color: #cbbaff }
+  #csv-preview h3 { font-size: clamp(20px, 2.2vw, 30px); letter-spacing: -.04em; margin: 0 }
+  #csv-preview table { width: 100%; text-align: left; border-collapse: collapse; font-size: 15px; line-height: 20px; margin-top: 24px }
+  #csv-preview caption { font-size: 19px; line-height: 24px; font-weight: 700; text-align: left }
+  #csv-preview th { color: #cbbaff; font-weight: 600 }
+  #csv-preview th, #csv-preview td { padding: 10px 5px; border-bottom: 1px solid #424259; overflow-wrap: anywhere }
+  #csv-preview p { font-size: 13px; margin-top: 12px }
+  #selection { background: #1f1f2c; padding: 20px; border-radius: 16px; margin: 22px 0 16px; white-space: pre-line; line-height: 2 }
   #package h2 { margin-top: 0 }
   #package h3 { margin: 0; font-size: 28px }
   #package div p { margin: 28px 0; font-weight: 600; color: inherit }
@@ -256,7 +268,10 @@
               <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ff9977" d="M14 8l11 7-11 7zM5 0h27v2H5z"/></svg>
               <span>Jahresfilme<small>Ein MP4 pro Jahr und Ansicht</small></span>
             </label>
-            <h2>Ohne Medienabruf</h2>
+            <div class="data-formats">
+              <h2>Ohne Medienabruf</h2>
+              <button type="button" id="csv-only">Nur CSV</button>
+            </div>
             <label class="choice"><input type="checkbox" name="output" value="html">
               <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#71dfcb" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6z"/></svg>
               <span>Offline-HTML<small>Interaktive Charts im Browser</small></span>
@@ -265,6 +280,7 @@
               <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ffcf64" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6zM15 8h2v18h-2z"/></svg>
               <span>CSV-Tabelle<small>Spitzenreiter oder Endstand</small></span>
             </label>
+            <p class="note" id="format-list" aria-live="polite"></p>
           </fieldset>
         </section>
         <section class="order" aria-label="Zusammenfassung" hidden>
@@ -300,6 +316,12 @@
             31. Jan.
           </div>
           <p>Zieh den Regler durch den Januar. Filter und Minutenlimits gelten erst für deine Datei.</p>
+        </section>
+        <section id="csv-preview" hidden>
+          <h2>CSV · Beispielauszug</h2>
+          <h3>Deine Tabellen</h3>
+          <div></div>
+          <p>Erfundene Daten · Ohne persönliche Filter und Minutenlimits.</p>
         </section>
         <section id="package" hidden>
           <h2>Dein Download</h2>
@@ -445,6 +467,45 @@
     if (!acceptedUrl && !file.disabled) message.textContent = '';
   }
   outputs.onchange = validateSelection;
+  outputs.querySelector('#csv-only').onclick = () => {
+    for (const input of outputs.querySelectorAll('input')) input.checked = input.value === 'csv';
+    validateSelection();
+  };
+
+  const exampleLabels = {
+    'songs-30': 'Songs · 30 Tage', 'songs-7': 'Songs · 7 Tage',
+    'artists-30': 'Artists · 30 Tage', 'artists-bars': 'Artists · Balken', 'artists-lines': 'Artists · Linien',
+  };
+
+  function csvExample({ value: view }) {
+    const songs = view.startsWith('songs-');
+    const plays = songs && form.elements.namedItem(view + '.ranking')?.value === 'plays';
+    const headers = songs ? ['Tag', 'Spitzenreiter', plays ? 'Wiedergaben' : 'Minuten'] : ['Rang', 'Artist', 'Minuten'];
+    const rows = songs ? [29, 30, 31].map(day => {
+      const leader = exampleRanking(view, day, plays)[0];
+      return [day + '. Jan.', leader.name, leader.value];
+    }) : exampleRanking(view, 31).slice(0, 3).map(({ name, value }, i) => [i + 1, name, value]);
+    const table = document.createElement('table');
+    table.createCaption().textContent = exampleLabels[view];
+    const head = table.createTHead().insertRow();
+    for (const label of headers) head.appendChild(document.createElement('th')).textContent = label;
+    const body = table.createTBody();
+    for (const values of rows) {
+      const row = body.insertRow();
+      for (const value of values) row.insertCell().textContent = value;
+    }
+    return table;
+  }
+
+  function showOutputs(choices, formats) {
+    const csv = form.querySelector('#csv-preview');
+    csv.hidden = step !== 2 || formats.size !== 1 || !formats.has('csv');
+    example.hidden = step === 3 || !csv.hidden;
+    if (step !== 2) return;
+    const names = { film: 'Gesamtfilm', years: 'Jahresfilme', html: 'Offline-HTML', csv: 'CSV-Tabelle' };
+    outputs.querySelector('#format-list').textContent = [...formats].map(key => names[key]).join(' · ');
+    if (!csv.hidden) csv.querySelector('div').replaceChildren(...choices.map(csvExample));
+  }
   const steps = [...form.querySelectorAll('.steps button')];
   const panels = [...form.querySelectorAll('.options > section')];
   const next = form.querySelector('#next');
@@ -461,6 +522,7 @@
   }
 
   function updateSteps({ choices, formats }) {
+    showOutputs(choices, formats);
     const fileOK = validFile();
     const limit = !fileOK ? 0 : !choices.length ? 1 : !formats.size ? 2 : 3;
     button.disabled = limit < 3 || Boolean(file.disabled || checking || acceptedUrl);
@@ -494,8 +556,6 @@
     form.hidden = false;
     orders.hidden = true;
     panels.forEach((panel, i) => panel.hidden = i !== index);
-    example.hidden = index === 3;
-    if (example.hidden) setPlaying(false);
     archive.hidden = index !== 3;
     form.querySelector('.jump').textContent = index === 1 ? 'Beispiel ansehen ↓' : 'Zur Vorschau ↓';
     updateSteps(selection());
@@ -754,7 +814,7 @@
     function showExample() {
       exampleView = choice.value;
       examplePlays = songs && ranking.value === 'plays';
-      title.textContent = songs ? 'Songs · ' + choice.value.slice(6) + ' Tage' : choiceLabel(choice);
+      title.textContent = exampleLabels[exampleView];
       renderDay();
     }
     preview.onclick = event => {

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip } from '../../browser/fixture';
-import { submit, download } from './jobs';
+import { chooseFile, goToStep, submit, download } from './jobs';
 import { expectYearChangeFilm, yearChangeHistory } from './leader';
 
 export const layouts = {
@@ -12,9 +12,15 @@ export const layouts = {
 
 export async function exportFilms(signIn: () => Promise<Page>, folder: string) {
   const page = await signIn();
+  await chooseFile(page, historyZip(yearChangeHistory));
+  await goToStep(page, 'Charts');
+  await page.getByRole('checkbox', { name: /Song.*7/ }).check();
+  await goToStep(page, 'Ausgabe');
   await expect(page.getByLabel(/Gesamtfilm/)).toBeChecked();
   await page.getByLabel(/Jahresfilme/).check();
-  await page.getByRole('checkbox', { name: /Song.*7/ }).check();
+  await page.getByLabel(/HTML/).check();
+  await page.getByLabel(/CSV/).check();
+  await goToStep(page, 'Prüfen');
   const summary = page.getByRole('region', { name: 'Zusammenfassung' });
   await expect(summary).toContainText('2 Gesamtfilme');
   await expect(summary).toContainText('Je ein Film pro enthaltenem Jahr und Ansicht');
@@ -25,14 +31,17 @@ export async function exportFilms(signIn: () => Promise<Page>, folder: string) {
   await expect(page.getByRole('listitem').first()).toContainText('Filmproduktion · Rendering läuft', { timeout: 30000 });
   await page.close();
   const again = await signIn();
+  await again.getByRole('link', { name: 'Meine Aufträge' }).click();
   const row = again.getByRole('listitem').first();
   await expect(row).toContainText(/Fertig|fehlgeschlagen/, { timeout: 600000 });
   await expect(row).toContainText('Fertig');
   console.log(Date.now() - start, 'ms vom Upload bis Fertig');
   const files = await download(again, job);
   await again.close();
-  expect(Object.keys(files)).toHaveLength(6);
+  expect(Object.keys(files)).toHaveLength(10);
   for (const days of [7, 30]) {
+    expect(files['songs-' + days + '/Songs.html'].length).toBeGreaterThan(0);
+    expect(Buffer.from(files['songs-' + days + '/winners.csv']).toString()).toContain('Flut');
     for (const name of ['Gesamtfilm', '2023', '2024'] as const) {
       const file = 'songs-' + days + '/' + name + '.mp4';
       const path = join(folder, name + '.mp4');
