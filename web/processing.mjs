@@ -78,7 +78,7 @@ function run(...args) {
 
 class MissingSoundtrack extends Error {}
 
-function buildFilm(work, folder, view, command, years) {
+function buildFilm(work, folder, view, command, years, film) {
   const charts = join(folder, 'charts.json');
   const media = join(folder, 'media');
   const films = join(folder, 'films');
@@ -94,7 +94,7 @@ function buildFilm(work, folder, view, command, years) {
     run(...command, '--media', media, '--import-previews');
     if (!fs.existsSync(soundtrack)) throw new MissingSoundtrack();
   }
-  phase(work, 'Filmproduktion · Rendering läuft …');
+  phase(work, 'Filmproduktion · Rendering läuft' + (years ? ' …' : ' · Film ' + film));
   if (['artists-bars', 'artists-lines'].includes(view.name)) {
     const full = join(folder, 'full');
     fs.renameSync(project, full);
@@ -153,13 +153,14 @@ function buildCharts(work, output) {
   const { views, outputs } = parseViews(fs.readFileSync(join(work, 'settings.txt'), 'utf8'));
   const warnings = {};
   const entries = [];
-  for (const view of views) {
+  for (const [index, view] of views.entries()) {
     const folder = join(work, view.name);
     const add = (name, path) => entries.push(view.name + '/' + name, path);
     phase(work, 'Hörverlauf wird ausgewertet …');
     const command = [view.command, join(work, 'history.zip'), ...view.flags, ...view.options, '--out', folder];
     if (outputs.includes('film') || outputs.includes('years')) {
-      const { movie, project } = buildFilm(work, folder, view, command, outputs.includes('years'));
+      const film = (index + 1) + ' von ' + views.length;
+      const { movie, project } = buildFilm(work, folder, view, command, outputs.includes('years'), film);
       const gaps = mediaGaps(folder, view, project);
       if (gaps.length) warnings[view.name] = gaps;
       if (outputs.includes('film')) add('Gesamtfilm.mp4', movie);
@@ -177,6 +178,7 @@ function buildCharts(work, output) {
     }
   }
   // The packer creates its temporary file beside the archive. Keep both in work until complete.
+  phase(work, 'Ergebnis-ZIP wird gepackt …');
   const archive = join(work, 'Charts.zip');
   execFileSync('chart-web', ['pack', archive, ...entries], { stdio: 'ignore' });
   fs.writeFileSync(join(work, 'warnings.json'), JSON.stringify(warnings));

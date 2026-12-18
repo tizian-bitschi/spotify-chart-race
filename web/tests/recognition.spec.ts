@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
-import { advance, download, submit, test } from './jobs';
+import { advance, chooseFile, download, goToStep, submit, test } from './jobs';
 import { login } from './login';
 import { web } from './web';
 
@@ -10,8 +10,11 @@ test('Anna erkennt beide Auswertungen und einen Altauftrag nach der Anmeldung wi
   const history = historyZip([wiedergabe('2023-12-31', 'West', 'Welle', 120000),
     wiedergabe('2024-01-01', 'Ost', 'Flut')]);
   const checkbox = (name: RegExp) => page.getByRole('checkbox', { name });
+  await chooseFile(page, history);
+  await goToStep(page, 'Charts');
   await checkbox(/Song.*7 Tage/).check();
   await checkbox(/Song.*30 Tage/).uncheck();
+  await goToStep(page, 'Ausgabe');
   await checkbox(/CSV/).check();
   await checkbox(/Gesamtfilm/).uncheck();
   const songs = await submit(page, history);
@@ -20,10 +23,12 @@ test('Anna erkennt beide Auswertungen und einen Altauftrag nach der Anmeldung wi
   const row = (name: RegExp) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) });
   await expect(row(songHeading)).toContainText('Fertig');
 
-  await page.getByRole('link', { name: 'Erstellen', exact: true }).click();
+  await chooseFile(page, history);
+  await goToStep(page, 'Charts');
   await checkbox(/Linien/).check();
   await checkbox(/Song.*7 Tage/).uncheck();
   await checkbox(/Song.*30 Tage/).uncheck();
+  await goToStep(page, 'Ausgabe');
   await checkbox(/Gesamtfilm/).uncheck();
   await checkbox(/HTML/).check();
   await checkbox(/CSV/).check();
@@ -48,6 +53,7 @@ test('Anna erkennt beide Auswertungen und einen Altauftrag nach der Anmeldung wi
   await expect.poll(() => page.evaluate(async () => (await fetch('/jobs')).status)).toBe(200);
   await page.context().clearCookies();
   await login(page, 'anna');
+  await page.getByRole('link', { name: 'Meine Aufträge' }).click();
   const restored = await jobs();
   expect(restored).toHaveLength(3);
   for (const [item, title] of [[song, songHeading], [artist, artistHeading]] as const) {
@@ -73,10 +79,10 @@ test('Anna erkennt beide Auswertungen und einen Altauftrag nach der Anmeldung wi
   await other.close();
   // Zwei sichtbare Fenster können den Fokus ohne visibilitychange wechseln.
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(page.getByText('Angemeldet als ben')).toBeVisible();
+  await expect(page.getByRole('banner').getByText('ben')).toBeVisible();
   await page.getByRole('link', { name: 'Meine Aufträge', exact: true }).click();
   await expect(page.getByRole('listitem')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Erstellen', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Zurück zum Entwurf/ })).toBeVisible();
   await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
   await expect(page.getByText(/Die ZIP steht nach Fertigstellung eine Stunde/i)).toBeVisible();
   expect(await jobs()).toEqual([]);
@@ -85,6 +91,7 @@ test('Anna erkennt beide Auswertungen und einen Altauftrag nach der Anmeldung wi
   advance(3601);
   await page.context().clearCookies();
   await login(page, 'anna');
+  await page.getByRole('link', { name: 'Meine Aufträge' }).click();
   expect(await jobs()).toEqual([]);
   await expect(page.getByRole('listitem')).toHaveCount(0);
 });

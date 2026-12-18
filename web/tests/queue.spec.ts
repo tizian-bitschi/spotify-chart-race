@@ -3,7 +3,7 @@ import { expect, historyZip, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
 import { layouts } from './acceptance';
 import type { Page } from '@playwright/test';
-import { cancelJob, download, submit, submitData, upload, advance, test } from './jobs';
+import { cancelJob, chooseFile, download, goToStep, submit, submitData, upload, advance, test } from './jobs';
 import { web } from './web';
 
 function restart() {
@@ -28,6 +28,8 @@ touch /tmp/hold`);
   try {
     first = await submitData(anna, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
     await expect(anna.getByText('Hörverlauf wird ausgewertet', { exact: false })).toBeVisible();
+    const progress = anna.getByRole('progressbar');
+    await expect(progress).toBeVisible();
     second = await submitData(page, historyZip([wiedergabe('2024-01-01', 'Ost', 'Flut')]));
     await expect(page.getByText('Warteschlange · Platz 1', { exact: false })).toBeVisible();
     const button = anna.getByRole('button', { name: 'Auftrag abbrechen' });
@@ -36,6 +38,8 @@ touch /tmp/hold`);
       const response = await anna.waitForResponse('**/jobs');
       await response.finished();
       await expect(button).toBeFocused();
+      await expect(progress).not.toHaveAttribute('value');
+      await expect(anna.getByRole('listitem')).not.toContainText(/Film \d+ von|\d+ %/);
     }
   } finally {
     web('rm -f /tmp/hold /usr/local/sbin/chart-race');
@@ -46,6 +50,7 @@ touch /tmp/hold`);
   expect(Buffer.from((await download(page, second))['songs-30/Songs.html']).toString()).toContain('Flut');
   const again = await browser.newPage();
   await login(again, 'anna');
+  await again.getByRole('link', { name: 'Meine Aufträge' }).click();
   expect(Buffer.from((await download(again, first))['songs-30/Songs.html']).toString()).toContain('Welle');
   await again.close();
 });
@@ -79,18 +84,24 @@ test('Statusausfall und abgelehnter Abbruch erhalten Entwurf und laufenden Auftr
     const job = await submitData(page, zip);
     const row = page.getByRole('listitem').first();
     await expect(row).toContainText('Hörverlauf wird ausgewertet');
+    await chooseFile(page, zip);
+    await goToStep(page, 'Charts');
     const choice = page.getByRole('checkbox', { name: /Song-Top-10 · 7 Tage/ });
     await choice.check();
+    await expect(choice).toBeFocused();
+    await page.getByRole('link', { name: 'Meine Aufträge' }).click();
     await page.route('**/jobs', route => route.fulfill({ status: 401 }));
     await expect(page.getByText(/veraltet/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Erneut anmelden' })).toBeVisible();
     await expect(row).toContainText('Hörverlauf wird ausgewertet');
-    await expect(choice).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'Meine Aufträge' })).toBeFocused();
     await page.getByRole('link', { name: 'Erneut anmelden' }).focus();
     await page.unroute('**/jobs');
     await expect(page.getByText(/veraltet/)).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Meine Aufträge' })).toBeFocused();
+    await goToStep(page, 'Charts');
     await expect(choice).toBeChecked();
+    await page.getByRole('link', { name: 'Meine Aufträge' }).click();
     await page.route('**' + job, route => route.fulfill({ status: 409 }), { times: 1 });
     const button = row.getByRole('button', { name: 'Auftrag abbrechen' });
     await cancelJob(row);
@@ -129,10 +140,10 @@ chmod +x /usr/local/sbin/chart-web`);
         restart();
         await expect.poll(() => page.evaluate(async url => (await fetch(url)).status, job)).toBe(200);
         await page.reload();
-        await expect(page.locator('li').first()).toContainText('fehlgeschlagen');
+        await expect(page.getByRole('listitem').first()).toContainText('fehlgeschlagen');
       } else {
         await cancelJob(page);
-        await expect(page.locator('li').first()).toContainText('Abgebrochen');
+        await expect(page.getByRole('listitem').first()).toContainText('Abgebrochen');
       }
       cleaned(job);
       expect(await page.evaluate(async url => (await fetch(url + '/download')).status, job)).toBe(404);
@@ -164,13 +175,14 @@ test('Ben bricht seinen wartenden Auftrag ab und Anna beendet die laufende Verar
     const waiting = await submitData(page, zip);
     await expect(page.getByText(/Warteschlange · Platz 1/)).toBeVisible();
     expect((await upload(page, zip)).status()).toBe(429);
+    await page.getByRole('link', { name: 'Meine Aufträge' }).click();
     expect(await anna.evaluate(cancel, waiting)).toBe(404);
     await tryEscape(page, 'Platz 1');
     await expect(page.getByText(/als Nächstes dran/)).toBeVisible();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
-    await expect(page.locator('li').first()).toContainText('Abgebrochen');
+    await expect(page.getByRole('listitem').first()).toContainText('Abgebrochen');
     await expect(page.getByRole('link', { name: 'ZIP herunterladen' })).toHaveCount(0);
     cleaned(waiting);
     expect(await page.evaluate(async url => (await fetch(url + '/download')).status, waiting)).toBe(404);
@@ -180,7 +192,7 @@ test('Ben bricht seinen wartenden Auftrag ab und Anna beendet die laufende Verar
     web('rm -f /usr/local/sbin/chart-race');
     await tryEscape(anna, 'Hörverlauf wird ausgewertet');
     await cancelJob(anna);
-    await expect(anna.locator('li').first()).toContainText('Abgebrochen');
+    await expect(anna.getByRole('listitem').first()).toContainText('Abgebrochen');
     await expect(anna.getByRole('link', { name: 'ZIP herunterladen' })).toHaveCount(0);
     cleaned(running);
     expect(Buffer.from((await download(page, next))['songs-30/Songs.html']).toString()).toContain('Welle');
@@ -208,8 +220,8 @@ for (const cause of ['Verarbeitungsfehler', 'Neustart', 'Zeitlimit']) {
       } else if (cause === 'Verarbeitungsfehler') {
         web('kill $(cat /tmp/child)');
       }
-      if (cause === 'Zeitlimit') await expect(page.locator('li').first()).toContainText('Zeitlimit');
-      await expect(page.locator('li').first()).toContainText('fehlgeschlagen');
+      if (cause === 'Zeitlimit') await expect(page.getByRole('listitem').first()).toContainText('Zeitlimit');
+      await expect(page.getByRole('listitem').first()).toContainText('fehlgeschlagen');
       cleaned(job);
     } finally {
       if (cause === 'Zeitlimit') web('rm -f /tmp/short-timeout');
@@ -225,8 +237,8 @@ test('Erneute Anmeldung zeigt den nächsten Ablauf zuerst und den laufenden Auft
   const first = await submitData(page, zip);
   await expect(page.getByRole('link', { name: 'ZIP herunterladen' })).toBeVisible();
   advance(600);
-  const create = page.getByRole('link', { name: 'Erstellen', exact: true });
-  await create.click();
+  await chooseFile(page, zip);
+  await goToStep(page, 'Charts');
   await page.getByRole('checkbox', { name: /Song.*7 Tage/ }).check();
   await page.getByRole('checkbox', { name: /Song.*30 Tage/ }).uncheck();
   await submitData(page, zip);
@@ -236,12 +248,12 @@ test('Erneute Anmeldung zeigt den nächsten Ablauf zuerst und den laufenden Auft
     await page.setViewportSize(viewport);
     await page.context().clearCookies();
     await login(page, 'anna');
+    await page.getByRole('link', { name: 'Meine Aufträge' }).click();
     await expect(rows.getByRole('heading')).toHaveText([/30 Tage.*HTML.*CSV/, /7 Tage.*HTML.*CSV/]);
     await expect(rows.first().getByRole('link')).toBeInViewport();
   }
   hold();
   try {
-    await create.click();
     await submitData(page, zip);
     await expect(rows.first()).toContainText('Hörverlauf wird ausgewertet');
     await expect(rows.nth(1).getByRole('heading')).toContainText('30 Tage');
@@ -271,7 +283,7 @@ chmod +x /usr/local/sbin/chart-race`);
   try {
     web('touch /jobs/clock-frozen');
     job = await submitData(page, zip);
-    await expect(page.locator('li').first()).toContainText('Auftragsstatus wird gespeichert');
+    await expect(page.getByRole('listitem').first()).toContainText('Auftragsstatus wird gespeichert');
     await expect(page.getByRole('button', { name: 'Auftrag abbrechen' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'ZIP herunterladen' })).toHaveCount(0);
     expect(await get(job + '/download')).toBe(404);
@@ -291,6 +303,7 @@ chmod +x /usr/local/sbin/chart-race`);
     await expect(page.getByText(/Downloadfrist abgelaufen/)).toContainText('erneut hoch');
     await page.context().clearCookies();
     await login(page, 'anna');
+    await page.getByRole('link', { name: 'Meine Aufträge' }).click();
     await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
     await expect(page.getByText(/Downloadfrist abgelaufen/)).toHaveCount(0);
   } finally {
@@ -359,10 +372,11 @@ test('Von zwei gleichzeitigen Starts nimmt die Anwendung nur einen an', async ({
     expect(responses.map(r => r.status()).sort()).toEqual([202, 429]);
     const rejected = responses[0].status() === 429 ? page : other;
     await expect(rejected.getByText(/Dein Auftrag wartet noch oder läuft|Dein Upload läuft noch/)).toBeVisible();
+    await page.goto('/#jobs');
     await page.reload();
-    await expect(page.locator('li')).toHaveCount(1);
+    await expect(page.getByRole('listitem')).toHaveCount(1);
     await cancelJob(page);
-    await expect(page.locator('li')).toContainText('Abgebrochen');
+    await expect(page.getByRole('listitem')).toContainText('Abgebrochen');
   } finally {
     release();
     await other.close();
@@ -377,21 +391,26 @@ test('Annas sechster Auftrag ist erst eine Stunde nach der ersten Annahme mögli
   try {
     const first = await submitData(page, zip);
     const status = page.getByRole('link', { name: 'Status des aktiven Auftrags' });
-    await expect(status).toHaveAttribute('href', '#' + first);
-    await page.getByRole('link', { name: 'Erstellen' }).click();
+    await expect(page.getByRole('listitem')).toBeVisible();
+    await goToStep(page, 'Hörverlauf');
+    await expect(page.getByLabel('Spotify-ZIP auswählen')).toHaveValue('');
+    await chooseFile(page, zip);
+    await goToStep(page, 'Charts');
     const extra = page.getByRole('checkbox', { name: /Song.*7 Tage/ });
     await extra.check();
-    await expect(page.getByLabel('Spotify-ZIP auswählen')).toHaveValue('');
+    await goToStep(page, 'Prüfen');
+    await expect(status).toHaveAttribute('href', '#' + first);
     expect((await upload(page, zip)).status()).toBe(429);
     await expect(page.getByText(/Dein Auftrag wartet noch oder läuft/)).toBeVisible();
-    await expect(extra).toBeChecked();
-    await expect(page.getByText(/spotify.zip/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Zusammenfassung' }).getByText(/spotify.zip/)).toBeVisible();
     await status.click();
     await expect(page.getByRole('listitem').getByRole('heading')).toBeFocused();
     await cancelJob(page);
     await expect(page.getByText('Abgebrochen', { exact: true })).toBeVisible();
-    await expect(status).toBeHidden();
+    await goToStep(page, 'Charts');
     await expect(extra).toBeChecked();
+    await goToStep(page, 'Prüfen');
+    await expect(status).toBeHidden();
     advance(1200);
     web('rm -f /tmp/child');
     await page.getByRole('button', { name: /starten/ }).click();
@@ -407,7 +426,8 @@ test('Annas sechster Auftrag ist erst eine Stunde nach der ersten Annahme mögli
   expect((await upload(page, Buffer.from('kaputt'))).status()).toBe(429);
   await expect(page.getByText(/fünf Aufträge in den letzten 60 Minuten/)).toBeVisible();
   await page.reload();
-  await expect(page.locator('li')).toHaveCount(5);
+  await page.getByRole('link', { name: 'Meine Aufträge' }).click();
+  await expect(page.getByRole('listitem')).toHaveCount(5);
   const ben = await browser.newPage();
   await login(ben, 'ben');
   await download(ben, await submitData(ben, zip));

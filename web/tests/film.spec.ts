@@ -18,6 +18,7 @@ test('Abbruch beim Rendering entfernt Film, Arbeitsdateien und Renderprozesse', 
   ]));
   const row = page.getByRole('listitem').first();
   await expect(row).toContainText('Rendering', { timeout: 15000 });
+  await expect(row).toContainText('Film 1 von 1');
   await expect.poll(() => web(
     'grep -al -- "--type=[r]enderer" /proc/[0-9]*/cmdline 2>/dev/null || true'
   ), { timeout: 45000 }).not.toBe('');
