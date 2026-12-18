@@ -41,6 +41,16 @@
   #views label[hidden] { display: none }
   #views [role=alert] { color: #ffcf95 }
   #views details button { margin-top: .75rem; background: transparent; color: #fafafa; border: 1px solid #c4cfca }
+  .preview-button { background: transparent; color: #54ed8a; padding: 0; margin-left: 2rem; font-size: .875rem }
+  #example { margin: 0 0 1rem; padding: 0 .75rem; background: #19241f; border-radius: .75rem }
+  #example summary { line-height: 1.5; padding: .65rem 0 }
+  #example summary span { display: block; color: #fafafa }
+  #example h3 { margin: .65rem 0 .25rem; font-size: 1rem }
+  #example table { width: 100%; border-spacing: 0 .25rem; font-size: .875rem }
+  #example td { padding: .2rem; border-bottom: 4px solid transparent;
+    background: linear-gradient(var(--color) 0 0) 0 100% / var(--size) 4px no-repeat border-box }
+  #example td span { float: right; color: inherit }
+  #example p:last-child { padding: .5rem 0 .75rem }
   .rules { margin-left: 2rem }
   details label { display: grid; margin: .75rem 0; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
   details input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #81958b; min-width: 0 }
@@ -109,6 +119,11 @@
         <label><input type="checkbox" name="output" value="csv"> CSV-Tabelle</label>
       </fieldset>
     </div>
+    <div id="review">
+    <details id="example">
+      <summary>Erfundenes Beispiel · 31. Januar<span></span></summary>
+      <section aria-label="Erfundenes Beispiel"></section>
+    </details>
     <section class="order" aria-labelledby="order-title">
       <h2 id="order-title">Zusammenfassung</h2>
       <div id="selection"></div>
@@ -120,6 +135,7 @@
       <button type="submit">Film starten</button>
       <p>Nach Fertigstellung hast du eine Stunde Zeit für den Download. Danach löschen wir die ZIP.</p>
     </section>
+    </div>
   </form>
   <section aria-labelledby="jobs">
   <h2 id="jobs">Meine Aufträge</h2>
@@ -225,6 +241,72 @@
     button.disabled = Boolean(checking) || tooLarge || !count || !formats.size;
   }
   outputs.onchange = validateSelection;
+  const example = document.querySelector('#example');
+  const review = document.querySelector('#review');
+  const desktop = matchMedia('(min-width: 960px)');
+  const spacious = matchMedia('(min-width: 960px) and (min-height: 1000px)');
+  let activeExample;
+  function placeExample() {
+    if (desktop.matches) {
+      if (example.parentElement !== review) review.prepend(example);
+    } else if (activeExample.nextElementSibling !== example) activeExample.after(example);
+    example.hidden = !desktop.matches && !example.open;
+  }
+  example.open = spacious.matches;
+  desktop.onchange = placeExample;
+  example.ontoggle = () => {
+    if (!desktop.matches && !example.open) {
+      example.hidden = true;
+      activeExample.focus();
+    }
+  };
+
+  function bars(title, rows, unit = 'Minuten') {
+    return `<h3>${title}</h3><table aria-label="${title}">${rows.map(([name, value, color], index) =>
+      `<tr><td style="--color:${color};--size:${value / rows[0][1] * 100}%">${index + 1} ${name} <span>${value} ${unit}</span></td></tr>`
+    ).join('')}</table>`;
+  }
+
+  function songExample(view, plays) {
+    const week = plays ? [['Flut', 5], ['Schnee', 2]] : [['Flut', 20], ['Schnee', 6]];
+    const month = plays ? [['Schnee', 14], ['Flut', 6]] : [['Schnee', 42], ['Flut', 24]];
+    const colors = { Schnee: '#82cfff', Flut: '#ffac84' };
+    function windowBars(title, songs) {
+      const rows = songs.map(([name, value]) => [name, value, colors[name]]);
+      return bars(title, rows, plays ? 'Wiedergaben' : 'Minuten');
+    }
+    const short = windowBars('7 Tage · 25.–31. Januar', week);
+    const long = windowBars('30 Tage · 2.–31. Januar', month);
+    return view === 'songs-7' ? short + long : long + short;
+  }
+
+  function artistExample(view) {
+    const ost = ['Ost', 42, '#82cfff'];
+    const west = '#ffac84';
+    if (view === 'artists-30') {
+      return bars('Top 10 · 2.–31. Januar', [ost, ['West', 24, west]]) +
+        '<p>Ost singt „Schnee“, West „Flut“. „Tau“ von West liegt am 1. Januar außerhalb der 30 Tage.</p>';
+    }
+    const totals = '<p>West · Tau 36 + Flut 24 Minuten<br>Ost · Schnee 42 Minuten</p>';
+    if (view === 'artists-bars') return bars('Top 30 · 1.–31. Januar', [['West', 60, west], ost]) + totals;
+    return `<h3>Top 30 · 1.–31. Januar</h3>
+      <svg width="100%" height="150" role="img"
+        aria-label="Gesamtwertung am 1., 2. und 31. Januar. 1. West steigt von 36 über 40 auf 60 Minuten. 2. Ost steigt von 0 über 36 auf 42 Minuten. Vom 2. bis zum 30. Januar bleiben beide Werte gleich.">
+        <svg aria-hidden="true" width="52%" height="130" viewBox="0 0 300 130" preserveAspectRatio="none">
+          <g fill="none" stroke-width="3">
+            <path vector-effect="non-scaling-stroke" stroke="${west}" d="M1 56 H10 V48 H293 V8 H300"/>
+            <path vector-effect="non-scaling-stroke" stroke="${ost[2]}" d="M1 128 H10 V56 H293 V44 H300"/>
+          </g>
+        </svg>
+        <g font-size="14" font-weight="600">
+          <text x="54%" y="14" fill="${west}">1 West 60 Min.</text>
+          <text x="54%" y="49" fill="${ost[2]}">2 Ost 42 Min.</text>
+          <text y="146" fill="#c4cfca">1. Jan.</text>
+          <text x="52%" y="146" text-anchor="end" fill="#c4cfca">31. Jan.</text>
+        </g>
+      </svg>` + totals;
+  }
+
   const zones = new Set([...document.querySelector('#zones').options].map(option => option.value));
   for (const choice of form.querySelectorAll('[name=view]')) {
     const details = document.querySelector('#settings').content.firstElementChild.cloneNode(true);
@@ -287,7 +369,32 @@
       ranking.dispatchEvent(new Event('change', { bubbles: true }));
     };
     details.oninput = updateRules;
-    ranking.onchange = validateSelection;
+    const preview = document.createElement('button');
+    preview.type = 'button';
+    preview.className = 'preview-button';
+    preview.textContent = 'Beispiel ansehen';
+    preview.setAttribute('aria-label', 'Beispiel ansehen · ' + choice.labels[0].textContent.trim());
+    choice.closest('label').after(preview);
+    function showExample() {
+      activeExample = preview;
+      example.querySelector('summary span').textContent = choice.labels[0].textContent.trim();
+      example.querySelector('section').innerHTML =
+        (songs ? songExample(choice.value, ranking.value === 'plays') : artistExample(choice.value)) +
+        '<p>Ohne persönliche Filter und Minutengrenzen.</p>';
+      placeExample();
+    }
+    preview.onclick = event => {
+      example.open = true;
+      showExample();
+      if (event.detail === 0) example.querySelector('summary').focus({ preventScroll: true });
+      example.scrollIntoView({ block: 'nearest' });
+    };
+    details.addEventListener('input', showExample);
+    summary.onclick = showExample;
+    ranking.onchange = () => {
+      showExample();
+      validateSelection();
+    };
     choice.onchange = () => {
       if (choice.checked) choice.closest('label').after(rules, details);
       else {
@@ -299,6 +406,8 @@
     };
     updateRules();
     choice.onchange();
+    choice.addEventListener('change', showExample);
+    if (choice.checked) showExample();
   }
   form.addEventListener('invalid', event => {
     const details = event.target.closest('details');

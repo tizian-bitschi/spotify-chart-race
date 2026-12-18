@@ -239,3 +239,63 @@ test('Nur der Gesamtfilm ist vorausgewählt und mindestens eine Ausgabe ist Pfli
   expect(Object.keys(await download(page, job))).toEqual(['songs-30/winners.csv']);
   expect(web('cat /media-requests')).toBe('');
 });
+
+test('Song-Tagesstände am 31. Januar und Hörpause im kurzen Fenster', async ({ page, folder }) => {
+  await login(page, 'anna');
+  await page.getByRole('button', { name: /Beispiel ansehen.*Song.*7 Tage/ }).press('Enter');
+  await page.getByRole('checkbox', { name: /Song.*7/ }).press('Space');
+  const files = await download(page, await submitData(page, historyZip([
+    wiedergabe('2024-01-02', 'Ost', 'Schnee', 2160000),
+    wiedergabe('2024-01-02', 'West', 'Flut', 240000),
+    wiedergabe('2024-01-31', 'Ost', 'Schnee', 360000),
+    wiedergabe('2024-01-31', 'West', 'Flut', 1200000),
+  ])));
+  const labels = await songLabels(page);
+  for (const days of [7, 30]) {
+    const csv = new TextDecoder().decode(files['songs-' + days + '/winners.csv']);
+    const titles = csv.trim().split(/\r?\n/).slice(1).map(row => row.split(';')[2]);
+    expect(titles).toEqual(days === 7 ? ['Schnee', 'Flut'] : ['Schnee']);
+    const file = join(folder, days + '.html');
+    writeFileSync(file, files['songs-' + days + '/Songs.html']);
+    await page.goto(pathToFileURL(file).href);
+    const day = page.getByRole('slider');
+    if (days === 7) {
+      await day.fill('7');
+      await expect(page.locator('output')).toHaveText('2024-01-09');
+      expect(await labels()).toContain('No listening');
+    }
+    await day.press('End');
+    await expect(page.locator('output')).toHaveText('2024-01-31');
+    const chart = (await labels()).join('|');
+    expect(chart).toMatch(days === 7
+      ? /20\.0 MIN\|Flut\|West.*\|Schnee\|Ost\|6\.0/
+      : /42\.0 MIN\|Schnee\|Ost.*\|Flut\|West\|24\.0/);
+  }
+});
+
+test('Artist-Endstände zählen beide Songs von Ost und nur insgesamt auch West', async ({ page, folder }) => {
+  await login(page, 'anna');
+  for (const name of [/Song.*7/, /Artist-Top/, /Balken/, /Linien/]) {
+    await page.getByRole('checkbox', { name }).press('Space');
+  }
+  const files = await download(page, await submitData(page, historyZip([
+    wiedergabe('2024-01-01', 'West', 'Tau', 1200000),
+    wiedergabe('2024-01-31', 'Ost', 'Schnee', 180000),
+    wiedergabe('2024-01-31', 'Ost', 'Eis', 240000),
+  ])));
+  expect(Object.keys(files)).toHaveLength(10);
+  for (const artist of ['artists-30', 'artists-bars', 'artists-lines']) {
+    const windowed = artist === 'artists-30';
+    const csv = new TextDecoder().decode(files[artist + (windowed ? '/Top-10.csv' : '/Top-30.csv')]);
+    expect(csv.trim().split(/\r?\n/).slice(1)).toEqual(windowed
+      ? ['1;Ost;7,00;2;2'] : ['1;West;20,00;1;1', '2;Ost;7,00;2;2']);
+    const html = Object.keys(files).find(key => key.startsWith(artist + '/') && key.endsWith('.html'))!;
+    const file = join(folder, artist + '.html');
+    writeFileSync(file, files[html]);
+    await page.goto(pathToFileURL(file).href);
+    await page.getByRole('slider').press('End');
+    await expect(page.getByRole('cell')).toHaveText(windowed
+      ? ['1', 'Ost', '7', '2', '2']
+      : ['1', 'West', '20', '1', '1', '2', 'Ost', '7', '2', '2']);
+  }
+});
