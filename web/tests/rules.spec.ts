@@ -170,10 +170,10 @@ test('Plattformen werden nur bei exakter Übereinstimmung ausgeschlossen', async
   await page.getByRole('link', { name: /Zurück zum Entwurf/ }).click();
   await expect(page.getByRole('checkbox', { name: /Artist-Top-10/ })).toBeChecked();
   await goToStep(page, 'Prüfen');
-  const rows = page.getByRole('region', { name: 'Zusammenfassung' }).locator('#selection > div');
-  await expect(rows.filter({ hasText: 'Songs · 7 Tage' })).toContainText('UTC · ohne web');
-  await expect(rows.filter({ hasText: 'Songs · 30 Tage' })).toContainText('alle Plattformen');
-  await expect(rows.filter({ hasText: 'Artists · 30 Tage' })).toContainText('Europe/Berlin · alle Plattformen');
+  const summary = page.getByRole('region', { name: 'Zusammenfassung' });
+  await expect(summary.getByRole('group', { name: 'Songs · 7 Tage' })).toContainText('UTC · ohne web');
+  await expect(summary.getByRole('group', { name: 'Songs · 30 Tage' })).toContainText('alle Plattformen');
+  await expect(summary.getByRole('group', { name: 'Artists · 30 Tage' })).toContainText('Europe/Berlin · alle Plattformen');
   const files = await download(page, await submitDraft(page));
   const artists = new TextDecoder().decode(files['artists-30/Top-10.csv']);
   expect(artists.trim().split(/\r?\n/).slice(1)).toEqual(['1;West;6,00;1;1', '2;Ost;3,00;1;1']);

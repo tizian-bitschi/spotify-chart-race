@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip } from '../../browser/fixture';
@@ -9,6 +9,13 @@ export const layouts = {
   Desktop: { width: 1280, height: 720 },
   Smartphone: { width: 360, height: 800 },
 };
+
+export async function tabTo(target: Locator) {
+  for (let i = 0; i < 20 && !await target.evaluate(el => el === document.activeElement); i++)
+    await target.page().keyboard.press('Tab');
+  await expect(target).toBeFocused();
+  await expect(target).toBeInViewport({ ratio: 1 });
+}
 
 export async function exportFilms(signIn: () => Promise<Page>, folder: string) {
   const page = await signIn();

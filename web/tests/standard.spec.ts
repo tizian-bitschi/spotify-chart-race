@@ -2,7 +2,7 @@ import { unzipSync, zipSync } from 'fflate';
 import { readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
-import { layouts } from './acceptance';
+import { layouts, tabTo } from './acceptance';
 import { chooseFile, goToStep, download, submitDraft, test, upload } from './jobs';
 import { expectYearChangeFilm, yearChangeHistory } from './leader';
 import { login } from './login';
@@ -39,10 +39,7 @@ for (const [device, viewport] of Object.entries(layouts)) {
       ['Weiter zur Ausgabe', 'Was möchtest du mitnehmen?'],
       ['Auswahl prüfen', 'Alles bereit?'],
     ]) {
-      const next = page.getByRole('button', { name: action });
-      for (let i = 0; i < 20 && !await next.evaluate(el => el === document.activeElement); i++)
-        await page.keyboard.press('Tab');
-      await expect(next).toBeFocused();
+      await tabTo(page.getByRole('button', { name: action }));
       await page.keyboard.press('Enter');
       await expect(page.getByRole('heading', { name: title })).toBeFocused();
       if (title === 'Welche Charts?') await expect(page.getByRole('checkbox', { name: /Song.*30/ })).toBeChecked();
@@ -53,9 +50,7 @@ for (const [device, viewport] of Object.entries(layouts)) {
     await expect(page.getByText(/Server.*Hörproben/)).toBeVisible();
     await expect(page.getByText(/eine Stunde/).first()).toBeVisible();
     expect(web('cat /media-requests')).toBe('');
-    for (let i = 0; i < 20 && !await start.evaluate(el => el === document.activeElement); i++)
-      await page.keyboard.press('Tab');
-    await expect(start).toBeFocused();
+    await tabTo(start);
     expect(uploads).toEqual([]);
     const accepted = page.waitForResponse(r => r.status() === 202);
     await page.keyboard.press('Enter');

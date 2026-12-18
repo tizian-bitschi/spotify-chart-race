@@ -237,7 +237,7 @@ for (const status of [502, 504]) {
   });
 }
 
-for (const change of ['Auswahl', 'Wertung']) {
+for (const change of ['Auswahl', 'Wertung', 'Regel im offenen Dialog']) {
   test('Späte Annahme schützt die inzwischen geänderte ' + change + ' vor dem Ersetzen', async ({ page }) => {
     let uploadId: string;
     const { delayed, release } = delayResponse();
@@ -257,7 +257,11 @@ for (const change of ['Auswahl', 'Wertung']) {
     const lines = page.getByRole('checkbox', { name: /Linien/ });
     const settings = page.getByRole('button', { name: /Anpassen.*30 Tage/ });
     const ranking = page.getByRole('combobox', { name: 'Wertung' });
-    if (change === 'Wertung') {
+    const platforms = page.getByRole('textbox', { name: /Plattformen/ });
+    if (change === 'Regel im offenen Dialog') {
+      await settings.click();
+      await platforms.fill('Android');
+    } else if (change === 'Wertung') {
       await settings.click();
       await ranking.selectOption('plays');
       await page.getByRole('button', { name: 'Übernehmen' }).click();
@@ -265,13 +269,21 @@ for (const change of ['Auswahl', 'Wertung']) {
       await lines.check();
     }
     release();
+    if (change === 'Regel im offenen Dialog') {
+      await expect(page.getByText('Ohne Film neu erstellen')).toBeAttached();
+      await expect(platforms).toHaveValue('Android');
+      await expect(platforms).toBeFocused();
+      await ranking.selectOption('plays');
+      await page.getByRole('button', { name: 'Übernehmen' }).click();
+    }
+    await expect(page.getByRole('listitem').getByRole('heading')).toBeFocused();
     await page.getByRole('button', { name: 'Ohne Film neu erstellen' }).click();
     await page.getByRole('button', { name: 'Entwurf behalten' }).click();
     await goToStep(page, 'Hörverlauf');
     await expect(picker).toHaveValue('');
     await chooseFile(page, Buffer.from('zip'));
     await goToStep(page, 'Charts');
-    if (change === 'Wertung') {
+    if (change !== 'Auswahl') {
       await settings.click();
       await expect(ranking).toHaveValue('plays');
     } else {

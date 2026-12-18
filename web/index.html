@@ -539,6 +539,8 @@
   }
   function reviewRow(title, description, edit) {
     const row = document.createElement('div');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', title);
     const heading = document.createElement('div');
     heading.className = 'review-title';
     heading.appendChild(document.createElement('strong')).textContent = title;
@@ -1497,6 +1499,11 @@
     if (active) link.href = '#' + active.url;
     else link.removeAttribute('href');
 
+    if ((checking || acceptedUrl) && settings.open) {
+      settings.onclose = () => updateUpload(jobs);
+      return;
+    }
+    settings.onclose = null;
     if (checking) {
       const arrived = jobs.find(job => job.uploadId === checking.uploadId);
       if (arrived) {
