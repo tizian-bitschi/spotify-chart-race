@@ -3,12 +3,13 @@ import { createServer, STATUS_CODES } from 'node:http';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Jobs, QuotaExceeded } from './jobs.mjs';
-import { parseViews } from './processing.mjs';
+import { parseViews, zones } from './processing.mjs';
 import { prepare, UploadError } from './upload.mjs';
 
 const root = '/jobs';
 const socket = '/run/charts/web.sock';
-const template = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const template = readFileSync(new URL('./index.html', import.meta.url), 'utf8')
+  .replace('{{zones}}', [...zones].map(zone => '<option>' + escape(zone) + '</option>').join(''));
 
 function escape(value) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -37,7 +38,10 @@ async function handle(jobs, request, response) {
   const match = /^\/jobs\/([0-9a-f]{32})(\/download)?$/.exec(url);
   if (method === 'GET') {
     if (url === '/') return send(response, 200, template.replaceAll('{{user}}', () => escape(owner)), 'text/html');
-    if (url === '/jobs') return json(response, jobs.personal(owner));
+    if (url === '/jobs') {
+      response.setHeader('X-Chart-User', owner);
+      return json(response, jobs.personal(owner));
+    }
     if (!match) return send(response, 404);
     if (!match[2]) return json(response, jobs.find(owner, match[1]));
     const fd = jobs.download(owner, match[1]);
@@ -55,15 +59,21 @@ async function handle(jobs, request, response) {
     return send(response, 415);
   }
   const query = url.slice('/charts?'.length);
+  let selection;
   try {
-    parseViews(query);
+    const { views, outputs } = parseViews(query);
+    selection = { views: views.map(view => view.name), outputs };
+    const uploadId = request.headers['x-chart-upload'];
+    if (/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(uploadId)) {
+      selection.uploadId = uploadId;
+    }
   } catch (error) {
     return send(response, 400, error.message);
   }
   const job = await jobs.accept(owner, async work => {
     writeFileSync(join(work, 'settings.txt'), query);
     await prepare(request, work);
-  });
+  }, selection);
   json(response, job, 202);
 }
 
@@ -73,7 +83,11 @@ export function start({ now = Date.now, timeoutMs = () => 3_600_000 } = {}) {
     handle(jobs, request, response).catch(error => {
       if (response.headersSent) return response.destroy();
       if (error instanceof QuotaExceeded) return send(response, 429, error.message);
-      if (error instanceof UploadError) return send(response, error.status, error.message);
+      if (error instanceof UploadError) {
+        response.setHeader('X-Chart-Rejected', '1');
+        if ([400, 413].includes(error.status)) response.setHeader('X-Chart-Error-Field', 'file');
+        return send(response, error.status, error.message);
+      }
       send(response, 500, 'Die Auswertung ist fehlgeschlagen. Versuche es später erneut.');
     });
   });

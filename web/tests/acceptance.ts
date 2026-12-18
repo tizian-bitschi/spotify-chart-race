@@ -15,11 +15,14 @@ export async function exportFilms(signIn: () => Promise<Page>, folder: string) {
   await expect(page.getByLabel(/Gesamtfilm/)).toBeChecked();
   await page.getByLabel(/Jahresfilme/).check();
   await page.getByRole('checkbox', { name: /Song.*7/ }).check();
+  const summary = page.getByRole('region', { name: 'Zusammenfassung' });
+  await expect(summary).toContainText('2 Gesamtfilme');
+  await expect(summary).toContainText('Je ein Film pro enthaltenem Jahr und Ansicht');
   const zip = historyZip(yearChangeHistory);
   console.log(zip.length, 'Byte ZIP,', Buffer.byteLength(JSON.stringify(yearChangeHistory)), 'Byte entpackt');
   const start = Date.now();
   const job = await submit(page, zip);
-  await expect(page.getByRole('listitem').first()).toContainText('Rendering', { timeout: 30000 });
+  await expect(page.getByRole('listitem').first()).toContainText('Filmproduktion · Rendering läuft', { timeout: 30000 });
   await page.close();
   const again = await signIn();
   const row = again.getByRole('listitem').first();

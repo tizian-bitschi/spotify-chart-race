@@ -5,74 +5,167 @@
 <title>Meine Spotify-Charts</title>
 <style>
   :root { color-scheme: dark; font: 100%/1.5 system-ui, sans-serif; background: #101413; color: #fafafa }
-  body { margin: auto; max-width: 60rem; padding: 0 6vw; overflow-wrap: anywhere }
-  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-           gap: .75rem; padding: 1.25rem 0; border-bottom: 1px solid #33413b }
-  strong { display: flex; align-items: center; gap: .7rem }
-  svg { color: #1ed760 }
-  span { font-size: .9rem; color: #c4cfca }
-  h1 { font-size: clamp(2rem, 7vw, 4rem); line-height: 1.1; letter-spacing: -.04em }
-  form { max-width: 32rem; display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) }
-  fieldset { display: grid; min-width: 0; gap: .75rem; border: 1px solid #33413b; border-radius: .75rem }
-  input { accent-color: #1ed760 }
-  label { font-weight: 700 }
-  details { margin-left: 1.5rem; min-width: 0 }
-  summary { cursor: pointer; color: #1ed760 }
-  details label { display: grid; margin: .75rem 0; font-weight: 500; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
-  details input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #536059; min-width: 0 }
+  * { box-sizing: border-box }
+  body { margin: auto; width: min(1160px, 100% - 32px); padding-bottom: 3rem; overflow-wrap: anywhere }
+  header, nav, strong, label, .picker, a { display: flex; align-items: center; gap: .75rem }
+  header { flex-wrap: wrap; justify-content: space-between; padding: 1rem 0; border-bottom: 1px solid #425249 }
+  nav { flex-wrap: wrap; column-gap: 1.5rem }
+  a, svg, summary { color: #54ed8a }
+  a { width: fit-content; text-underline-offset: .25em }
+  span, p { font-size: .875rem; color: #c4cfca; margin: 0 }
+  h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; letter-spacing: -.04em; margin: .65em 0 }
+  form, .options, .order { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem }
+  fieldset, .order { margin: 0; min-width: 0; padding: 1rem; border: 1px solid #425249; border-radius: .75rem }
+  fieldset { padding-top: .5rem }
+  legend, h2 { font-size: 1.375rem; font-weight: 700 }
+  .order { background: #19241f; align-self: start }
+  .order h2 { margin: 0 }
+  #selection { font-weight: 600; white-space: pre-line }
+  input { accent-color: #54ed8a }
+  label, a, summary, input:not([type=checkbox]), button, select, textarea { min-height: 44px }
+  :focus-visible { outline: 3px solid #ffdc7f; outline-offset: 3px }
+  label, summary, button, input[type=checkbox] { cursor: pointer }
+  input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 0 }
+  .picker { margin-top: .75rem; flex-wrap: wrap }
+  .picker label { position: relative; background: #d7e5df; border-radius: 2rem; padding: .5rem 1rem; color: #101413; font-weight: 650 }
+  .picker label:has(:focus-visible) { outline: 3px solid #ffdc7f; outline-offset: 3px }
+  #history { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+  fieldset [role=alert], #file-error, [role=status] { color: #ffcf95 }
+  fieldset [role=alert]:empty, #file-error:empty, [role=status]:empty { display: none }
+  #filename { min-width: 0 }
+  details { margin-left: 2rem; min-width: 0 }
+  ol details { margin-left: 0 }
+  ol section { margin-top: .75rem }
+  ol section strong { color: #ffcf95 }
+  summary { line-height: 44px }
+  #views label[hidden] { display: none }
+  #views [role=alert] { color: #ffcf95 }
+  #views details button { margin-top: .75rem; background: transparent; color: #fafafa; border: 1px solid #c4cfca }
+  .preview-button { background: transparent; color: #54ed8a; padding: 0; margin-left: 2rem; font-size: .875rem }
+  #example { margin: 0 0 1rem; padding: 0 .75rem; background: #19241f; border-radius: .75rem }
+  #example summary { line-height: 1.5; padding: .65rem 0 }
+  #example summary span { display: block; color: #fafafa }
+  #example h3 { margin: .65rem 0 .25rem; font-size: 1rem }
+  #example table { width: 100%; border-spacing: 0 .25rem; font-size: .875rem }
+  #example td { padding: .2rem; border-bottom: 4px solid transparent;
+    background: linear-gradient(var(--color) 0 0) 0 100% / var(--size) 4px no-repeat border-box }
+  #example td span { float: right; color: inherit }
+  #example p:last-child { padding: .5rem 0 .75rem }
+  .rules { margin-left: 2rem }
+  details label { display: grid; margin: .75rem 0; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
+  details input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #81958b; min-width: 0 }
   textarea { resize: vertical }
   input, button, select, textarea { font: inherit; max-width: 100% }
-  button, input::file-selector-button {
-    font: inherit; font-weight: 650; color: #101413; background: #1ed760;
-    padding: .8rem 1.25rem; border: 0; border-radius: 2rem; cursor: pointer
-  }
-  input::file-selector-button { background: #d7e5df; margin-right: .75rem }
-  button:disabled { opacity: .6; cursor: not-allowed }
+  button { font-weight: 650; color: #101413; background: #54ed8a; padding: .8rem 1.25rem; border: 0; border-radius: 2rem }
+  button:disabled { background: #91a299; cursor: not-allowed }
   ol { padding: 0; list-style: none }
-  li { border-top: 1px solid #33413b; padding: 1rem 0 }
-  a { color: #1ed760 }
-  p { color: #c4cfca; margin: 0 }
+  li { border-top: 1px solid #425249; padding: 1rem 0 }
+  .deadline { margin-bottom: .5rem }
+  @media (min-width: 960px) {
+    form { grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 32px }
+    .order { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto }
+  }
+  @media (max-height: 600px) {
+    .order { position: static; max-height: none; gap: .75rem }
+    header, h1 { margin: 0; padding: .5rem 0 }
+  }
+  #active-job[hidden], #offline [hidden] { display: none }
+  dialog { max-width: min(28rem, 85vw); box-sizing: border-box; background: #19211e; color: #fafafa;
+           border: 1px solid #536059; border-radius: .75rem; padding: 1.25rem }
+  dialog::backdrop { background: #000a }
+  dialog button, li button { margin-top: .75rem }
+  dialog button:last-child, li > div > button { background: transparent; color: #fafafa; border: 1px solid #c4cfca }
 </style>
-<header>
+<header data-user="{{user}}">
   <strong>
     <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="4" stroke-linecap="round">
       <path d="M4 13v6 M12 4v24 M20 10v12 M28 7v18"/>
     </svg>
     Spotify-Charts
   </strong>
+  <nav><a href="#create">Erstellen</a><a href="#jobs">Meine Aufträge</a></nav>
   <span>Angemeldet als {{user}}</span>
 </header>
 <main>
   <h1>Meine Charts</h1>
-  <form>
-    <label for="history">Spotify-ZIP mit erweitertem Hörverlauf</label>
-    <input id="history" type="file" accept=".zip,application/zip" required>
-    <fieldset>
-      <legend>Ansichten</legend>
-      <label><input type="checkbox" name="view" value="songs-30" checked> Song-Top-10 · 30 Tage</label>
-      <label><input type="checkbox" name="view" value="songs-7"> Song-Top-10 · 7 Tage</label>
-      <label><input type="checkbox" name="view" value="artists-30"> Artist-Top-10 · 30 Tage</label>
-      <label><input type="checkbox" name="view" value="artists-bars"> Gesamtwertung der Artists · Balken</label>
-      <label><input type="checkbox" name="view" value="artists-lines"> Gesamtwertung der Artists · Linien</label>
-    </fieldset>
-    <fieldset id="outputs">
-      <legend>Ausgaben je Ansicht</legend>
-      <label><input type="checkbox" name="output" value="film" checked> MP4-Gesamtfilm</label>
-      <label><input type="checkbox" name="output" value="years"> MP4-Jahresfilme</label>
-      <label><input type="checkbox" name="output" value="html"> Interaktive HTML-Ansicht (offline)</label>
-      <label><input type="checkbox" name="output" value="csv"> CSV-Tabelle</label>
-    </fieldset>
-    <button>Auswertung starten</button>
-    <p role="status"></p>
+  <p id="problems" hidden><a href="#jobs">Fehlgeschlagene oder abgebrochene Aufträge ansehen</a></p>
+  <form id="create">
+    <div class="options">
+      <fieldset>
+        <legend>Hörverlauf</legend>
+        <p id="draft"></p>
+        <p id="file-help">Wähle den erweiterten Spotify-Export als ZIP mit Streaming_History_Audio*.json (maximal 95&nbsp;MB).</p>
+        <div class="picker">
+          <label><b>Datei auswählen</b>
+            <input id="history" type="file" aria-label="Spotify-ZIP auswählen" aria-describedby="draft file-help filename file-error" accept=".zip,application/zip" required>
+          </label>
+          <span id="filename"></span>
+        </div>
+        <p id="file-error"></p>
+      </fieldset>
+      <fieldset id="views" aria-describedby="views-error">
+        <legend>Ansichten</legend>
+        <p id="views-error" role="alert"></p>
+        <label><input type="checkbox" name="view" value="songs-30" checked> Song-Top-10 · 30 Tage</label>
+        <label><input type="checkbox" name="view" value="songs-7"> Song-Top-10 · 7 Tage</label>
+        <label><input type="checkbox" name="view" value="artists-30"> Artist-Top-10 · 30 Tage</label>
+        <label><input type="checkbox" name="view" value="artists-bars"> Gesamtwertung der Artists · Balken</label>
+        <label><input type="checkbox" name="view" value="artists-lines"> Gesamtwertung der Artists · Linien</label>
+      </fieldset>
+      <fieldset id="outputs" aria-describedby="outputs-error">
+        <legend>Ausgaben je Ansicht</legend>
+        <p id="outputs-error" role="alert"></p>
+        <label><input type="checkbox" name="output" value="film" checked> MP4-Gesamtfilm</label>
+        <label><input type="checkbox" name="output" value="years"> MP4-Jahresfilme</label>
+        <label><input type="checkbox" name="output" value="html"> Interaktives Offline-HTML</label>
+        <label><input type="checkbox" name="output" value="csv"> CSV-Tabelle</label>
+      </fieldset>
+    </div>
+    <div id="review">
+    <details id="example">
+      <summary>Erfundenes Beispiel · 31. Januar<span></span></summary>
+      <section aria-label="Erfundenes Beispiel"></section>
+    </details>
+    <section class="order" aria-labelledby="order-title">
+      <h2 id="order-title">Zusammenfassung</h2>
+      <div id="selection"></div>
+      <p>Erst beim Start lädst du die ZIP auf den Server hoch. Dort werten wir deinen Hörverlauf aus. <span id="media-info"></span></p>
+      <p>Pro Konto sind ein wartender oder laufender Auftrag und fünf angenommene Aufträge in 60 Minuten erlaubt. Fehler und Abbrüche zählen ab Annahme mit, abgelehnte Uploads zählen nicht.</p>
+      <a id="active-job" hidden>Status des aktiven Auftrags</a>
+      <p role="status"></p>
+      <p id="interruption" role="status"></p>
+      <button type="submit">Film starten</button>
+      <p>Nach Fertigstellung hast du eine Stunde Zeit für den Download. Danach löschen wir die ZIP.</p>
+    </section>
+    </div>
   </form>
-  <h2>Meine Aufträge</h2>
-  <p>Nach dem Upload kannst du die Seite schließen und später wiederkommen.</p>
-  <p id="offline"></p>
-  <ol aria-live="polite"></ol>
+  <section aria-labelledby="jobs">
+  <h2 id="jobs">Meine Aufträge</h2>
+  <p>Die ZIP steht nach Fertigstellung eine Stunde zum Download bereit.</p>
+  <p id="unpack" hidden>Entpacke die ZIP. Jede Ansicht hat einen eigenen Ordner. Die Dateien enthalten private Angaben zu deinem Hörverlauf.</p>
+  <div id="offline" hidden>
+    <p>Status nicht erreichbar. Der letzte Stand ist veraltet.</p>
+    <button>Erneut prüfen</button>
+    <a href="/" target="_blank" rel="noopener" hidden>Erneut anmelden</a>
+  </div>
+  <p id="empty" hidden>Keine Aufträge vorhanden.</p>
+  <ol></ol>
+  </section>
 </main>
+<template id="cancellation">
+  <button>Auftrag abbrechen</button>
+  <dialog aria-labelledby="cancel-title" aria-describedby="cancel-loss">
+    <h2 id="cancel-title">Auftrag abbrechen?</h2>
+    <p id="cancel-loss">Alle Ergebnisse gehen verloren. Der Versuch zählt weiterhin zu deinen fünf Aufträgen in 60 Minuten.</p>
+    <button autofocus>Weiterlaufen lassen</button>
+    <button>Abbruch bestätigen</button>
+  </dialog>
+  <p role="alert"></p>
+</template>
+<datalist id="zones">{{zones}}</datalist>
 <template id="settings">
-  <details>
-    <summary>Einstellungen</summary>
+  <details name="rules">
+    <summary role="button">Anpassen</summary>
     <div>
       <label>Wertung
         <select name="ranking">
@@ -85,80 +178,359 @@
       </label>
     </div>
     <p>Zeitwertung bei mehr als 30 Sekunden Hördauer, auch bei übersprungenen Songs.</p>
-    <label>Zeitzone <input name="zone" required value="Europe/Berlin"></label>
+    <label>Zeitzone <input name="zone" list="zones" required value="Europe/Berlin"></label>
     <label>Plattformen ausschließen
       <textarea name="exclude" rows="2" placeholder="Ein exakter Name pro Zeile"></textarea>
     </label>
+    <p>Gib pro Zeile einen exakten Wert aus dem Spotify-Feld „platform“ ein. Lass das Feld leer, um alle Plattformen einzubeziehen.</p>
+    <button type="button">Zurücksetzen</button>
   </details>
 </template>
 <script>
   const form = document.querySelector('form');
   const file = form.querySelector('input');
-  const button = form.querySelector('button');
+  const button = form.querySelector('button[type=submit]');
   const message = form.querySelector('[role=status]');
-  const views = form.querySelector('fieldset');
+  const interruption = form.querySelector('#interruption');
+  let checking;
+  let acceptedUrl;
+  const views = form.querySelector('#views');
   const outputs = form.querySelector('#outputs');
+  function fileError(text) {
+    form.querySelector('#file-error').textContent = text;
+    file.setAttribute('aria-invalid', String(Boolean(text)));
+  }
+  const fileTooLarge = () => file.files[0]?.size > 95_000_000;
+  file.onchange = () => {
+    const zip = file.files[0];
+    fileError(fileTooLarge() ? 'Wähle eine kleinere ZIP mit höchstens 95 MB.' : '');
+    const action = zip ? 'ändern' : 'auswählen';
+    file.setAttribute('aria-label', 'Spotify-ZIP ' + action);
+    form.querySelector('.picker b').textContent = 'Datei ' + action;
+    form.querySelector('#filename').textContent = zip
+      ? zip.name + ' · ' + zip.size.toLocaleString('de-DE') + ' Byte' : '';
+    validateSelection();
+  };
+  function clearHistoryFile() {
+    file.value = '';
+    file.onchange();
+  }
+  function choiceLabel(choice) {
+    return choice.labels[0].textContent.trim();
+  }
+  function selection() {
+    const choices = [...views.querySelectorAll('[name=view]:checked')];
+    const formats = new Set([...outputs.querySelectorAll(':checked')].map(choice => choice.value));
+    return { choices, formats };
+  }
+  function showSelection({ choices, formats }) {
+    const selected = choices.map(choice => {
+      const ranking = form.elements.namedItem(choice.value + '.ranking');
+      return choiceLabel(choice) + ' · ' + (ranking?.selectedOptions[0].textContent ?? 'Zeitwertung');
+    });
+    const count = selected.length;
+    const years = formats.has('years');
+    const film = formats.has('film');
+    const contents = [];
+    if (film) contents.push(count === 1 ? '1 Gesamtfilm' : count + ' Gesamtfilme');
+    if (years) contents.push('Je ein Film pro enthaltenem Jahr und Ansicht');
+    if (formats.has('html')) contents.push('Interaktives Offline-HTML');
+    if (formats.has('csv')) {
+      const tables = [];
+      if (choices.some(choice => choice.value.startsWith('songs-'))) tables.push('Spitzenreiter der Songs');
+      if (choices.some(choice => choice.value.startsWith('artists-'))) tables.push('Endstand der Artists');
+      contents.push('CSV · ' + tables.join(' und '));
+    }
+    form.querySelector('#selection').textContent = count && formats.size
+      ? [...selected, 'ZIP · Ein Ordner pro Ansicht', ...contents].join('\n') : '';
+    form.querySelector('#media-info').textContent = film || years
+      ? 'Für Filme rufen wir Bilder und Hörproben bei Spotify ab.'
+      : 'Ohne Medienabruf und Filmproduktion.';
+    button.textContent = years || (film && count > 1) ? 'Filme starten'
+      : film ? 'Film starten' : 'Auswertung starten';
+  }
+  function updateStart({ choices, formats }) {
+    button.disabled = Boolean(checking || acceptedUrl) || fileTooLarge() || !choices.length || !formats.size;
+  }
   function validateSelection() {
-    const error = !views.querySelector('[name=view]:checked') ? 'Wähle mindestens eine Ansicht.'
-      : !outputs.querySelector(':checked') ? 'Wähle mindestens eine Ausgabe.' : '';
-    message.textContent = error;
-    button.disabled = Boolean(error);
+    const current = selection();
+    showSelection(current);
+    updateStart(current);
+    const { choices, formats } = current;
+    form.querySelector('#views-error').textContent = choices.length ? '' : 'Wähle mindestens eine Ansicht.';
+    form.querySelector('#outputs-error').textContent = formats.size ? '' : 'Wähle mindestens eine Ausgabe.';
+    const focused = document.activeElement;
+    if ((!choices.length && focused.name === 'view') || (!formats.size && focused.name === 'output')) {
+      focused.labels[0].scrollIntoView({ block: 'nearest' });
+    }
+    if (!acceptedUrl) message.textContent = fileTooLarge() ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.' : '';
   }
   outputs.onchange = validateSelection;
-  for (const choice of form.querySelectorAll('[name=view]')) {
-    const details = document.querySelector('#settings').content.firstElementChild.cloneNode(true);
-    const ranking = details.querySelector('select');
-    if (choice.value.startsWith('songs-')) {
-      const rule = details.querySelector('p');
-      const timeRule = rule.textContent;
-      ranking.onchange = () => {
-        const plays = ranking.value === 'plays';
-        details.querySelector('[name$=".cap"]').disabled = plays;
-        rule.textContent = plays ? 'Anzahlwertung ab 30 Sekunden Hördauer, ohne übersprungene Songs.' : timeRule;
-      };
-    } else {
-      details.querySelector('div').remove();
-    }
-    for (const field of details.querySelectorAll('[name]')) field.name = choice.value + '.' + field.name;
-    choice.onchange = () => {
-      if (choice.checked) choice.closest('label').after(details);
-      else details.remove();
-      validateSelection();
-    };
-    choice.onchange();
+  const example = document.querySelector('#example');
+  const review = document.querySelector('#review');
+  const desktop = matchMedia('(min-width: 960px)');
+  const spacious = matchMedia('(min-width: 960px) and (min-height: 1000px)');
+  let activeExample;
+  function placeExample() {
+    if (desktop.matches) {
+      if (example.parentElement !== review) review.prepend(example);
+    } else if (activeExample.nextElementSibling !== example) activeExample.after(example);
+    example.hidden = !desktop.matches && !example.open;
   }
-  form.addEventListener('invalid', event => {
-    const details = event.target.closest('details');
-    if (details) details.open = true;
-  }, true);
-  form.onsubmit = async event => {
-    event.preventDefault();
-    const params = new URLSearchParams(new FormData(form));
-    button.disabled = views.disabled = outputs.disabled = file.disabled = true;
-    message.textContent = 'ZIP wird hochgeladen …';
-    try {
-      const response = await fetch('/charts?' + params, {
-        method: 'POST', headers: {'Content-Type': 'application/zip'}, body: file.files[0],
-      });
-      if (!response.ok && response.headers.get('Content-Type')?.startsWith('text/plain')) {
-        message.textContent = await response.text();
-        return;
-      }
-      if (response.status !== 202) throw new Error();
-      message.textContent = 'Auftrag angenommen.';
-      refresh();
-    } catch {
-      message.textContent = 'Upload fehlgeschlagen. Prüfe unten, ob der Auftrag angekommen ist.';
-    } finally {
-      button.disabled = views.disabled = outputs.disabled = file.disabled = false;
+  example.open = spacious.matches;
+  desktop.onchange = placeExample;
+  example.ontoggle = () => {
+    if (!desktop.matches && !example.open) {
+      example.hidden = true;
+      activeExample.focus();
     }
   };
 
-  function show(job) {
-    const row = document.createElement('li');
-    const time = new Date(job.created).toLocaleString('de-DE');
+  function bars(title, rows, unit = 'Minuten') {
+    return `<h3>${title}</h3><table aria-label="${title}">${rows.map(([name, value, color], index) =>
+      `<tr><td style="--color:${color};--size:${value / rows[0][1] * 100}%">${index + 1} ${name} <span>${value} ${unit}</span></td></tr>`
+    ).join('')}</table>`;
+  }
+
+  // Hördauer und Wiedergaben am 1., 2. und 31. Januar. Alle anderen Tage sind Hörpausen.
+  const exampleArtists = [
+    { name: 'West', color: '#ffac84', songs: [
+      { title: 'Tau', minutes: [36, 0, 0], plays: [9, 0, 0] },
+      { title: 'Flut', minutes: [0, 4, 20], plays: [0, 1, 5] },
+    ] },
+    { name: 'Ost', color: '#82cfff', songs: [
+      { title: 'Schnee', minutes: [0, 36, 6], plays: [0, 12, 2] },
+    ] },
+  ];
+  const sum = values => values.reduce((total, value) => total + value, 0);
+
+  function songExample(view, plays) {
+    function windowBars(title, start) {
+      const rows = exampleArtists.flatMap(({ songs, color }) => songs.map(song =>
+        [song.title, sum((plays ? song.plays : song.minutes).slice(start)), color]
+      )).filter(row => row[1]).sort((a, b) => b[1] - a[1]);
+      return bars(title, rows, plays ? 'Wiedergaben' : 'Minuten');
+    }
+    const short = windowBars('7 Tage · 25.–31. Januar', 2);
+    const long = windowBars('30 Tage · 2.–31. Januar', 1);
+    return view === 'songs-7' ? short + long : long + short;
+  }
+
+  function artistExample(view) {
+    const windowed = view === 'artists-30';
+    const title = windowed ? 'Top 10 · 2.–31. Januar' : 'Top 30 · 1.–31. Januar';
+    const artists = exampleArtists.map(({ name, color, songs }) => {
+      const start = windowed ? 1 : 0;
+      const series = [1, 2, 3].map(end => sum(songs.map(song => sum(song.minutes.slice(start, end)))));
+      const parts = songs.map(song => song.title + ' ' + sum(song.minutes.slice(start)));
+      return { name, color, series, total: series[2], parts };
+    }).sort((a, b) => b.total - a.total);
+    const totals = (windowed ? '<p>Der 1. Januar liegt außerhalb der 30 Tage.</p>' : '') + '<p>' + artists.map(a => a.name + ' · ' + a.parts.join(' + ') + ' Minuten').join('<br>') + '</p>';
+    if (view !== 'artists-lines') return bars(title, artists.map(a => [a.name, a.total, a.color])) + totals;
+
+    const y = minutes => 128 - 120 * minutes / artists[0].total;
+    const descriptions = artists.map(({ name, series }, i) =>
+      `${i + 1}. ${name} steigt von ${series[0]} über ${series[1]} auf ${series[2]} Minuten.`);
+    const paths = artists.map(({ color, series }) =>
+      `<path vector-effect="non-scaling-stroke" stroke="${color}" d="M1 ${y(series[0])} H10 V${y(series[1])} H293 V${y(series[2])} H300"/>`);
+    const labels = artists.map(({ name, color, total }, i) =>
+      `<text x="54%" y="${y(total) + 6}" fill="${color}">${i + 1} ${name} ${total} Min.</text>`);
+    return `<h3>${title}</h3>
+      <svg width="100%" height="150" role="img"
+        aria-label="Gesamtwertung am 1., 2. und 31. Januar. ${descriptions.join(' ')} Vom 2. bis zum 30. Januar bleiben beide Werte gleich.">
+        <svg aria-hidden="true" width="52%" height="130" viewBox="0 0 300 130" preserveAspectRatio="none">
+          <g fill="none" stroke-width="3">${paths.join('')}</g>
+        </svg>
+        <g font-size="14" font-weight="600">
+          ${labels.join('')}
+          <text y="146" fill="#c4cfca">1. Jan.</text>
+          <text x="52%" y="146" text-anchor="end" fill="#c4cfca">31. Jan.</text>
+        </g>
+      </svg>` + totals;
+  }
+
+  const zones = new Set([...document.querySelector('#zones').options].map(option => option.value));
+  const resetViews = [];
+  const settings = document.querySelector('#settings').content;
+  for (const choice of form.querySelectorAll('[name=view]')) {
+    const details = settings.firstElementChild.cloneNode(true);
+    const summary = details.querySelector('summary');
+    summary.setAttribute('aria-label', 'Anpassen · ' + choiceLabel(choice));
+    const rules = document.createElement('p');
+    rules.className = 'rules';
+    const ranking = details.querySelector('select');
+    const cap = details.querySelector('[name=cap]');
+    const zone = details.querySelector('[name=zone]');
+    const exclude = details.querySelector('textarea');
+    const rule = details.querySelector('p');
+    const timeRule = rule.textContent;
+    const songs = choice.value.startsWith('songs-');
+    if (!songs) details.querySelector('div').remove();
+    for (const field of details.querySelectorAll('[name]')) field.name = choice.value + '.' + field.name;
+    function showFieldErrors(field) {
+      const error = document.createElement('p');
+      error.id = field.name + '-error';
+      error.setAttribute('role', 'alert');
+      field.setAttribute('aria-describedby', error.id);
+      field.closest('label').after(error);
+      field.oninvalid = () => {
+        error.textContent = field.validationMessage;
+        field.setAttribute('aria-invalid', 'true');
+      };
+      function clear() {
+        error.textContent = '';
+        field.removeAttribute('aria-invalid');
+      }
+      field.oninput = clear;
+      return clear;
+    }
+    const clearZoneError = showFieldErrors(zone);
+    const clearCapError = songs ? showFieldErrors(cap) : null;
+    function updateRules() {
+      const plays = ranking.value === 'plays';
+      cap.disabled = cap.closest('label').hidden = plays;
+      if (plays) clearCapError?.();
+      cap.setCustomValidity(cap.validity.badInput || (cap.value && (!/^\d{1,10}$/.test(cap.value) ||
+        cap.validity.rangeUnderflow || cap.validity.rangeOverflow))
+        ? 'Gib 1 bis 4.294.967.295 ganze Minuten ein oder lass das Feld leer.' : '');
+      zone.setCustomValidity(zones.has(zone.value) ? '' : 'Unbekannte Zeitzone. Wähle eine Zone aus der Liste.');
+      rule.textContent = plays ? 'Anzahlwertung ab 30 Sekunden Hördauer, ohne übersprungene Songs.' : timeRule;
+      const platforms = exclude.value.split('\n').filter(Boolean);
+      rules.textContent = [
+        ranking.selectedOptions[0].textContent,
+        !plays && cap.value && 'max. ' + cap.value + ' Min. je Wiedergabe',
+        zone.value,
+        platforms.length ? 'ohne ' + platforms.join(', ') : 'alle Plattformen',
+      ].filter(Boolean).join(' · ');
+    }
+    function resetRules() {
+      ranking.value = 'minutes';
+      cap.value = exclude.value = '';
+      zone.value = zone.defaultValue;
+      clearCapError?.();
+      clearZoneError();
+      updateRules();
+    }
+    details.querySelector('button').onclick = () => {
+      resetRules();
+      ranking.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    resetViews.push(selected => {
+      choice.checked = selected?.length ? selected.includes(choice.value) : choice.defaultChecked;
+      details.open = false;
+      resetRules();
+      choice.onchange();
+      if (choice.checked) showExample();
+    });
+    details.oninput = updateRules;
+    const preview = document.createElement('button');
+    preview.type = 'button';
+    preview.className = 'preview-button';
+    preview.textContent = 'Beispiel ansehen';
+    preview.setAttribute('aria-label', 'Beispiel ansehen · ' + choiceLabel(choice));
+    choice.closest('label').after(preview);
+    function showExample() {
+      activeExample = preview;
+      example.querySelector('summary span').textContent = choiceLabel(choice);
+      example.querySelector('section').innerHTML =
+        (songs ? songExample(choice.value, ranking.value === 'plays') : artistExample(choice.value)) +
+        '<p>Ohne persönliche Filter und Minutengrenzen.</p>';
+      placeExample();
+    }
+    preview.onclick = event => {
+      example.open = true;
+      showExample();
+      if (event.detail === 0) example.querySelector('summary').focus({ preventScroll: true });
+      example.scrollIntoView({ block: 'nearest' });
+    };
+    details.addEventListener('input', showExample);
+    summary.onclick = showExample;
+    ranking.onchange = () => {
+      showExample();
+      validateSelection();
+    };
+    choice.onchange = () => {
+      if (choice.checked) choice.closest('label').after(rules, details);
+      else {
+        details.open = false;
+        details.remove();
+        rules.remove();
+      }
+      validateSelection();
+    };
+    updateRules();
+    choice.onchange();
+    choice.addEventListener('change', showExample);
+    if (choice.checked) showExample();
+  }
+  form.addEventListener('invalid', event => {
+    const details = event.target.closest('details');
+    if (details && event.target === form.querySelector('input:invalid')) details.open = true;
+  }, true);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    fileError('');
+    const receipt = document.querySelector('#receipt');
+    if (receipt) {
+      receipt.previousElementSibling.removeAttribute('aria-describedby');
+      receipt.remove();
+    }
+    interruption.textContent = '';
+    const uploadId = crypto.randomUUID();
+    const historyFile = file.files[0];
+    const params = new URLSearchParams(new FormData(form));
+    button.disabled = views.disabled = outputs.disabled = file.disabled = true;
+    message.textContent = 'ZIP wird hochgeladen und geprüft. Lass die Seite geöffnet.';
+    message.scrollIntoView({ block: 'nearest' });
+    try {
+      const response = await fetch('/charts?' + params, {
+        method: 'POST', redirect: 'manual', body: historyFile,
+        headers: { 'Content-Type': 'application/zip', 'X-Chart-Upload': uploadId },
+      });
+      if (response.status >= 500 && !response.headers.has('X-Chart-Rejected')) throw new Error();
+      if (!response.ok && response.headers.get('Content-Type')?.startsWith('text/plain')) {
+        message.textContent = await response.text();
+        if (response.status === 429) refresh();
+        if (response.headers.get('X-Chart-Error-Field') === 'file') {
+          fileError(message.textContent);
+          file.disabled = false;
+          file.focus();
+        }
+        return;
+      }
+      const url = response.headers.get('Location');
+      if (response.status !== 202 || !url) throw new Error();
+      acceptedUrl = new URL(url, location.href).pathname;
+      clearHistoryFile();
+      document.querySelector('#draft').textContent = '';
+      message.textContent = 'Auftrag angenommen. Du kannst die Seite schließen.';
+      refresh();
+    } catch {
+      checking = { uploadId, historyFile };
+      message.textContent = '';
+      interruption.textContent = 'Verbindung unterbrochen. Ausgang ungeklärt. Wir prüfen deine Aufträge.';
+      refresh();
+    } finally {
+      views.disabled = outputs.disabled = file.disabled = false;
+      updateStart(selection());
+    }
+  };
+
+  const viewLabels = new Map(Array.from(views.querySelectorAll('[name=view]'),
+    choice => [choice.value, choiceLabel(choice)]));
+  const viewLabel = key => viewLabels.get(key) ?? key;
+
+  function jobHeading(job) {
+    if (!job.views?.length || !job.outputs?.length) return null;
+    const names = job.views.map(viewLabel);
+    const formats = { film: 'MP4-Gesamtfilm', years: 'MP4-Jahresfilme', html: 'HTML', csv: 'CSV' };
+    return names.join(', ') + ' · ' + job.outputs.map(output => formats[output]).join(', ');
+  }
+
+  function describe(job) {
     const state = {
-      waiting: 'Warteschlange · Platz ' + job.position,
+      waiting: 'Warteschlange · Platz ' + job.position + (job.position === 1 ? ' · Dein Auftrag ist als Nächstes dran.' : ''),
       running: job.phase || 'Hörverlauf wird ausgewertet …',
       saving: 'Auftragsstatus wird gespeichert …',
       done: 'Fertig',
@@ -166,66 +538,335 @@
       failed: job.timedOut
         ? 'Auswertung fehlgeschlagen. Zeitlimit erreicht. Wähle weniger Ansichten oder nur HTML und CSV.'
         : job.missingSoundtrack
-        ? 'MP4-Export fehlgeschlagen. Die gesamte Tonspur fehlt. Versuche es mit HTML oder CSV ohne Film.'
-        : 'Auswertung fehlgeschlagen. Prüfe, ob das Spotify-ZIP den erweiterten Hörverlauf und Wiedergaben über 30 Sekunden enthält. Lade das ZIP für einen neuen Versuch erneut hoch.',
+        ? 'MP4-Export fehlgeschlagen. Die gesamte Tonspur fehlt. Du kannst HTML oder CSV ohne Film erstellen.'
+        : 'Auswertung fehlgeschlagen. Prüfe, ob die ZIP den erweiterten Spotify-Hörverlauf enthält und die Wertung zu deinen Wiedergaben passt.',
     };
-    row.textContent = time + ' · ' + state[job.state];
-    if (['waiting', 'running'].includes(job.state)) {
-      const cancel = document.createElement('button');
-      cancel.textContent = 'Abbrechen';
-      cancel.onclick = async () => {
-        cancel.disabled = true;
+    return state[job.state];
+  }
+
+  function createRow(job) {
+    const row = document.createElement('li');
+    const heading = document.createElement('h3');
+    heading.tabIndex = -1;
+    heading.id = job.url;
+    const title = jobHeading(job);
+    const accepted = 'Angenommen am ' + new Date(job.created).toLocaleString('de-DE');
+    heading.textContent = title ?? accepted;
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    const content = document.createElement('div');
+    row.append(heading);
+    if (title) row.append(accepted);
+    row.append(status, content);
+    return { row, heading, status, content };
+  }
+
+  function prepareDraft(job) {
+    if (file.disabled) return;
+    const defaultZone = settings.querySelector('[name=zone]').defaultValue;
+    const formats = job.outputs?.filter(key => key === 'html' || key === 'csv') ?? [];
+    if (!formats.length) formats.push('html');
+    for (const reset of resetViews) reset(job.views);
+    for (const output of outputs.querySelectorAll('input')) output.checked = formats.includes(output.value);
+    clearHistoryFile();
+    const draft = form.querySelector('#draft');
+    draft.textContent = (job.views?.length && job.outputs?.length
+      ? 'Ansichten übernommen. '
+      : 'Standardauswahl für fehlende Auftragsangaben. ') +
+      'Neuer Entwurf ohne Film mit ' + formats.map(key => key.toUpperCase()).join(' und ') +
+      '. Einstellungen zurückgesetzt auf Zeitwertung, ' + defaultZone + ', alle Plattformen und unbegrenzte Hördauer. ' +
+      'Wähle die ZIP erneut aus. Wir speichern deinen Hörverlauf nach der Verarbeitung nicht.';
+    file.focus();
+    draft.scrollIntoView({ block: 'center' });
+  }
+
+  function isActive(job) {
+    return job.state === 'waiting' || job.state === 'running';
+  }
+
+  function showActions(row, job) {
+    if (job.state === 'failed' || job.state === 'cancelled') {
+      const hint = document.createElement('p');
+      hint.textContent = 'Wähle die ZIP erneut aus. Wir bewahren den hochgeladenen Hörverlauf nicht auf.';
+      row.append(hint);
+    }
+    if (job.state === 'failed' && job.missingSoundtrack) {
+      const retry = document.createElement('button');
+      retry.textContent = 'Ohne Film neu erstellen';
+      retry.onclick = () => prepareDraft(job);
+      row.append(retry);
+    }
+    if (isActive(job)) {
+      const controls = document.querySelector('#cancellation').content.cloneNode(true);
+      const [cancel, keep, confirm] = controls.querySelectorAll('button');
+      const dialog = controls.querySelector('dialog');
+      const error = controls.querySelector('[role=alert]');
+      cancel.onclick = () => {
+        if (!cancel.hasAttribute('aria-disabled')) dialog.showModal();
+      };
+      keep.onclick = () => dialog.close();
+      confirm.onclick = async () => {
+        dialog.close();
+        cancel.setAttribute('aria-disabled', 'true');
+        error.textContent = '';
         try {
-          const response = await fetch(job.url, {method: 'DELETE'});
-          if (!response.ok || response.redirected) throw new Error();
-          refresh();
+          const response = await fetch(job.url, {method: 'DELETE', redirect: 'manual'});
+          if (!response.ok) throw new Error();
         } catch {
-          message.textContent = 'Abbruch fehlgeschlagen. Prüfe den Auftragsstatus.';
-          cancel.disabled = false;
+          error.textContent = 'Abbruch fehlgeschlagen. Prüfe den Auftragsstatus.';
+        } finally {
+          await refresh();
+          cancel.removeAttribute('aria-disabled');
         }
       };
-      row.append(' ', cancel);
+      row.append(controls);
     }
     if (job.state === 'done') {
-      const reports = Object.entries(job.warnings);
-      for (const [view, warnings] of reports) {
-        const title = document.createElement('strong');
-        title.textContent = views.querySelector('input[value="' + view + '"]').labels[0].textContent;
-        row.append(title);
-        for (const warning of warnings) {
-          const note = document.createElement('p');
-          note.textContent = warning;
-          row.append(note);
-        }
-      }
+      const deadline = document.createElement('p');
+      deadline.className = 'deadline';
       const link = document.createElement('a');
       link.href = job.url + '/download';
       link.textContent = 'ZIP herunterladen';
-      row.append(reports.length ? '' : ' · ', link);
+      row.append(deadline, link);
+      for (const [view, warnings] of Object.entries(job.warnings)) {
+        if (warnings.length) row.append(mediaNotes(view, warnings));
+      }
     }
-    return row;
   }
+
+  const mediaReasons = {
+    missingCover: 'Cover fehlt',
+    missingPortrait: 'Porträt fehlt',
+    missingPreview: 'Hörprobe fehlt',
+    shortPreview: 'Hörprobe zu kurz',
+  };
+
+  function mediaNote(warning) {
+    // Older jobs stored the entire German message.
+    if (typeof warning === 'string') return { text: warning, audio: warning.startsWith('Hörprobe ') };
+    const { kind, name } = warning;
+    return {
+      text: mediaReasons[kind] + ' · ' + name,
+      audio: kind === 'missingPreview' || kind === 'shortPreview',
+    };
+  }
+
+  function mediaNotes(view, warnings) {
+    const group = document.createElement('section');
+    const title = document.createElement('strong');
+    title.textContent = viewLabel(view);
+    group.setAttribute('aria-label', 'Medienhinweise für ' + title.textContent);
+    group.append(title);
+    const messages = warnings.map(mediaNote);
+    let notes = group;
+    if (warnings.length > 2) {
+      const effects = [];
+      if (messages.some(message => !message.audio)) effects.push('Ersatzgrafiken');
+      if (messages.some(message => message.audio)) effects.push('stille Musikeinsätze');
+      const count = document.createElement('p');
+      count.textContent = warnings.length + ' Hinweise · ' + effects.join(' und ');
+      notes = document.createElement('details');
+      const toggle = document.createElement('summary');
+      toggle.textContent = 'Alle Hinweise anzeigen';
+      notes.append(toggle);
+      group.append(count, notes);
+    }
+    for (const { text, audio } of messages) {
+      const note = document.createElement('p');
+      note.textContent = text + (audio
+        ? '. Der gesamte Musikeinsatz bleibt still.'
+        : '. Der Film zeigt eine Ersatzgrafik.');
+      notes.append(note);
+    }
+    return group;
+  }
+
+  function deadlineText(expires, now) {
+    const end = new Date(expires);
+    const time = end.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const date = end.toDateString() === new Date(now).toDateString() ? '' : ' am ' + end.toLocaleDateString('de-DE');
+    const minutes = Math.ceil((expires - now) / 60_000);
+    const remaining = minutes === 1 ? 'weniger als eine Minute' : minutes + ' Minuten';
+    return 'Löschung' + date + ' um ' + time + ' Uhr · noch ' + remaining;
+  }
+
+  function expire(entry) {
+    const focused = entry.row.contains(document.activeElement);
+    entry.content.querySelector('dialog[open]')?.close();
+    if (location.hash === '#' + entry.heading.id) history.replaceState(null, '', location.pathname);
+    entry.heading.removeAttribute('id');
+    entry.heading.removeAttribute('aria-describedby');
+    entry.heading.textContent = 'Auftrag abgelaufen';
+    entry.row.replaceChildren(entry.heading, entry.status);
+    if (focused) entry.heading.focus();
+    entry.content.replaceChildren();
+    entry.status.textContent = (entry.mode === 'done' ? 'Downloadfrist abgelaufen. ' : '') +
+      'Lade deinen Hörverlauf erneut hoch, um einen neuen Auftrag zu starten.';
+    entry.mode = 'expired';
+  }
+
+  let countdown;
+  function updateDeadlines() {
+    clearTimeout(countdown);
+    const now = Date.now();
+    let next = Infinity;
+    let hasDownload = false;
+    for (const entry of rows.values()) {
+      if (entry.mode === 'expired' || !entry.expires) continue;
+      const left = entry.expires - now;
+      if (left <= 0) {
+        expire(entry);
+        continue;
+      }
+      if (entry.mode !== 'done') {
+        next = Math.min(next, left);
+        continue;
+      }
+      hasDownload = true;
+      const deadline = entry.content.querySelector('.deadline');
+      const text = deadlineText(entry.expires, now);
+      if (deadline.textContent !== text) deadline.textContent = text;
+      next = Math.min(next, left % 60_000 || 60_000);
+    }
+    document.querySelector('#unpack').hidden = !hasDownload;
+    if (next !== Infinity) countdown = setTimeout(updateDeadlines, next);
+  }
+
+  function priority(job) {
+    if (isActive(job) || job.state === 'saving') return 0;
+    return job.state === 'done' ? 1 : 2;
+  }
+
+  let firstLoad = !location.hash;
+  for (const event of ['pointerdown', 'keydown', 'input', 'focusin']) {
+    document.addEventListener(event, () => { firstLoad = false; }, { once: true });
+  }
+  const rows = new Map();
+  function showJobs(jobs) {
+    const list = document.querySelector('ol');
+    jobs.sort((a, b) => priority(a) - priority(b) ||
+      (a.state === 'done' ? a.expiresInMs - b.expiresInMs : 0));
+    const hasResults = jobs.some(job => priority(job) < 2);
+    document.querySelector('#problems').hidden = !jobs.length || hasResults;
+    if (firstLoad && hasResults) {
+      form.before(list.closest('section'));
+    }
+    firstLoad = false;
+
+    const present = new Set(jobs.map(job => job.url));
+    for (const [url, entry] of rows) {
+      if (!present.has(url) && entry.mode !== 'expired') expire(entry);
+    }
+    jobs.forEach((job, index) => {
+      if (!rows.has(job.url)) rows.set(job.url, createRow(job));
+      const entry = rows.get(job.url);
+      const { row, heading, status, content } = entry;
+      if (entry.mode === 'expired') return;
+      const text = describe(job);
+      if (text !== status.textContent) status.textContent = text;
+      const mode = isActive(job) ? 'active' : job.state;
+      if (entry.mode !== mode) {
+        const focused = content.contains(document.activeElement);
+        content.querySelector('dialog[open]')?.close();
+        content.replaceChildren();
+        showActions(content, job);
+        entry.mode = mode;
+        if (focused) heading.focus();
+      }
+      entry.expires = job.expiresInMs == null ? null : Date.now() + job.expiresInMs;
+      if (list.children[index] !== row) {
+        const previous = list.children[index] ?? null;
+        if (row.isConnected && list.moveBefore) list.moveBefore(row, previous);
+        else list.insertBefore(row, previous);
+      }
+    });
+    document.querySelector('#empty').hidden = rows.size > 0;
+    updateDeadlines();
+  }
+
+  function updateUpload(jobs) {
+    const active = jobs.find(isActive);
+    const link = document.querySelector('#active-job');
+    if (!active && link === document.activeElement) rows.get(link.hash.slice(1))?.heading.focus();
+    link.hidden = !active;
+    if (active) link.href = '#' + active.url;
+    else link.removeAttribute('href');
+
+    if (checking) {
+      const arrived = jobs.some(job => job.uploadId === checking.uploadId);
+      interruption.textContent = arrived
+        ? 'Neuer Auftrag sichtbar. Prüfe „Meine Aufträge“, bevor du erneut startest.'
+        : 'Kein neuer Auftrag sichtbar. Prüfe vor einem neuen Start noch einmal „Meine Aufträge“.';
+      if (arrived && file.files[0] === checking.historyFile) clearHistoryFile();
+      checking = null;
+      validateSelection();
+    }
+    if (!acceptedUrl) return;
+    const entry = rows.get(acceptedUrl);
+    if (!entry || entry.mode === 'expired') {
+      acceptedUrl = null;
+      validateSelection();
+      interruption.textContent = 'Der angenommene Auftrag ist nicht mehr verfügbar. Lade deinen Hörverlauf erneut hoch.';
+      return;
+    }
+    const receipt = document.createElement('p');
+    receipt.id = 'receipt';
+    receipt.textContent = message.textContent + ' Ab Abschluss hast du eine Stunde Zeit für den Download.';
+    entry.heading.after(receipt);
+    entry.heading.setAttribute('aria-describedby', receipt.id);
+    message.textContent = '';
+    history.replaceState(null, '', '#' + acceptedUrl);
+    entry.heading.focus();
+    acceptedUrl = null;
+    validateSelection();
+  }
+
+  const offline = document.querySelector('#offline');
+  const login = offline.querySelector('a');
+  offline.querySelector('button').onclick = () => refresh();
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh();
+  });
 
   let timer;
   let request;
   async function refresh() {
+    updateDeadlines();
     clearTimeout(timer);
     request?.abort();
     request = new AbortController();
-    const offline = document.querySelector('#offline');
+    const { signal } = request;
     try {
-      const response = await fetch('/jobs', {signal: request.signal});
-      if (!response.ok) throw new Error();
+      const response = await fetch('/jobs', {signal, redirect: 'manual'});
+      if (signal.aborted) return;
+      if (!response.ok) {
+        login.hidden = response.type !== 'opaqueredirect' && ![401, 403].includes(response.status);
+        throw new Error();
+      }
       const jobs = await response.json();
-      offline.textContent = '';
-      document.querySelector('ol').replaceChildren(...jobs.map(show));
+      if (signal.aborted) return;
+      const owner = response.headers.get('X-Chart-User');
+      if (owner && owner !== document.querySelector('header').dataset.user) {
+        document.querySelector('main').replaceChildren();
+        location.reload();
+        return;
+      }
+      if (offline.contains(document.activeElement)) {
+        const heading = document.querySelector('#jobs');
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+      offline.hidden = true;
+      showJobs(jobs);
+      updateUpload(jobs);
       if (!jobs.length) return;
       const delay = Math.min(...jobs.map(job => job.state === 'saving' ? 1500 : job.expiresInMs ?? 1500));
       timer = setTimeout(refresh, delay);
       return;
     } catch (error) {
       if (error.name === 'AbortError') return;
-      offline.textContent = 'Status nicht erreichbar. Melde dich bei Bedarf erneut an.';
+      offline.hidden = false;
     }
     timer = setTimeout(refresh, 1500);
   }

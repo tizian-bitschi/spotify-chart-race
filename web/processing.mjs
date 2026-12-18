@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { join, parse } from 'node:path';
 
-const zones = new Set(fs.readFileSync(new URL('./zones.txt', import.meta.url), 'utf8').trim().split(/\r?\n/));
+export const zones = new Set(fs.readFileSync(new URL('./zones.txt', import.meta.url), 'utf8').trim().split(/\r?\n/));
 const variants = {
   'songs-30': { command: 'songs', flags: ['--mode', 'data', '--window', '30'], html: 'Songs.html', csv: 'winners.csv' },
   'songs-7': { command: 'songs', flags: ['--mode', 'data', '--window', '7'], html: 'Songs.html', csv: 'winners.csv' },
@@ -94,7 +94,7 @@ function buildFilm(work, folder, view, command, years) {
     run(...command, '--media', media, '--import-previews');
     if (!fs.existsSync(soundtrack)) throw new MissingSoundtrack();
   }
-  phase(work, 'Rendering läuft …');
+  phase(work, 'Filmproduktion · Rendering läuft …');
   if (['artists-bars', 'artists-lines'].includes(view.name)) {
     const full = join(folder, 'full');
     fs.renameSync(project, full);
@@ -116,21 +116,27 @@ function buildFilm(work, folder, view, command, years) {
 }
 
 function mediaGaps(folder, view, project) {
-  const gaps = new Set();
+  const gaps = {
+    missingCover: new Set(),
+    missingPortrait: new Set(),
+    missingPreview: new Set(),
+    shortPreview: new Set(),
+  };
   const images = new Set(fs.readdirSync(join(project, 'assets')).map(file => parse(file).name));
   function preview(status, name) {
-    gaps.add('Hörprobe ' + (status === 'missing' ? 'fehlt' : 'zu kurz') + ' · ' + name);
+    const previews = status === 'missing' ? gaps.missingPreview : gaps.shortPreview;
+    previews.add(name);
   }
   if (view.command === 'songs') {
     const { weeks, tracks } = readJson(folder, 'charts.json');
     for (const day of weeks) {
       for (const { k } of day.rows) {
-        if (!images.has(k)) gaps.add('Cover fehlt · ' + tracks[k].artist + ' – ' + tracks[k].title);
+        if (!images.has(k)) gaps.missingCover.add(tracks[k].artist + ' – ' + tracks[k].title);
       }
     }
   } else {
     for (const [key, profile] of Object.entries(readJson(folder, 'profiles.json'))) {
-      if (!images.has(key)) gaps.add('Porträt fehlt · ' + profile.name);
+      if (!images.has(key)) gaps.missingPortrait.add(profile.name);
     }
     for (const [artist, status] of Object.entries(readJson(folder, 'silent-artists.json'))) {
       preview(status, artist);
@@ -139,7 +145,8 @@ function mediaGaps(folder, view, project) {
   for (const cue of Object.values(readJson(project, 'preview-gaps.json'))) {
     preview(cue.status, cue.artist + ' – ' + cue.title);
   }
-  return [...gaps].sort();
+  return Object.entries(gaps).flatMap(([kind, names]) =>
+    [...names].sort().map(name => ({ kind, name })));
 }
 
 function buildCharts(work, output) {

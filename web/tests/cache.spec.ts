@@ -1,5 +1,5 @@
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
-import { submit, test } from './jobs';
+import { cancelJob, submit, test } from './jobs';
 import { login } from './login';
 import { web } from './web';
 
@@ -13,13 +13,13 @@ test('Ben nutzt Annas Cover, Porträt und Hörprobe nach dem Abbruch erneut', as
   for (const account of [page, ben]) {
     for (const artist of [false, true]) {
       if (artist) {
-        await account.getByLabel(/Artist-Top-10/).check();
+        await account.getByRole('checkbox', { name: /Artist-Top-10/ }).check();
         await account.locator('[value=songs-30]').uncheck();
       }
       await submit(account, zip);
       const row = account.getByRole('listitem').first();
       await expect(row).toContainText('Rendering', { timeout: 15000 });
-      await row.getByRole('button', { name: 'Abbrechen' }).click();
+      await cancelJob(row);
       await expect(row).toContainText('Abgebrochen');
     }
     expect(web('cat /media-requests').trim().split('\n').sort()).toEqual([

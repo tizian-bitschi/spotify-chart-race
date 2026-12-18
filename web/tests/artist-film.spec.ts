@@ -12,13 +12,14 @@ test('Artist-Filme behalten die Dezemberwertung bis zum Führungswechsel im Janu
   await login(page, 'anna');
   page.setDefaultTimeout(15000);
   await page.locator('[value=songs-30]').uncheck();
-  for (const label of [/Artist-Top-10/, /Balken/, /Linien/, /Jahresfilme/, /CSV/]) await page.getByLabel(label).check();
+  for (const label of [/Artist-Top-10/, /Balken/, /Linien/, /Jahresfilme/, /CSV/]) await page.getByRole('checkbox', { name: label }).check();
   const job = await submit(page, historyZip([
     wiedergabe('2023-12-29', 'West', 'Welle', 120000, 'a'.repeat(22)),
     wiedergabe('2024-01-01', 'Ost', 'Flut', 60000, 'b'.repeat(22)),
     wiedergabe('2024-01-10', 'Ost', 'Flut', 120000, 'b'.repeat(22)),
   ]));
   const files = await download(page, job, 450_000);
+  await expect(page.getByRole('region', { name: /Medienhinweise/ })).toHaveCount(0);
   const views = ['artists-30', 'artists-bars', 'artists-lines'];
   expect(Object.keys(files).sort()).toEqual(views.flatMap(view =>
     ['Gesamtfilm.mp4', '2023.mp4', '2024.mp4', view === 'artists-30' ? 'Top-10.csv' : 'Top-30.csv']

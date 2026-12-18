@@ -106,3 +106,27 @@ test('timeout stops the supervisor and discards partial output', async t => {
   assert.equal(queue.find('anna', key).state, 'failed');
   assert.ok(!fs.existsSync(output));
 });
+
+test('only the owner sees selected views and outputs until expiry, including after restart', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
+  const { root, workers, queue } = setup(t);
+  const selection = { views: ['songs-7', 'artists-lines'], outputs: ['html', 'csv'] };
+  const accepted = await queue.accept('anna', async () => {}, selection);
+  assert.deepEqual(queue.personal('anna')[0].views, selection.views);
+  await setImmediate();
+  const { work, worker } = workers[0];
+  fs.writeFileSync(join(work, 'warnings.json'), '{}');
+  worker.emit('close', 0);
+  await setImmediate();
+  assert.ok(!fs.existsSync(work));
+
+  const restored = new Jobs(root, Date.now);
+  const [job] = restored.personal('anna');
+  assert.equal(job.state, 'done');
+  assert.equal(job.created, accepted.created);
+  assert.deepEqual(job.views, selection.views);
+  assert.deepEqual(job.outputs, selection.outputs);
+  assert.deepEqual(restored.personal('ben'), []);
+  t.mock.timers.tick(3_600_000);
+  assert.deepEqual(restored.personal('anna'), []);
+});

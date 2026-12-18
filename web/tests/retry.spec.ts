@@ -1,0 +1,183 @@
+import { readFileSync } from 'node:fs';
+import { test, expect, type Page } from '@playwright/test';
+
+const failed = {
+  state: 'failed', url: '/jobs/' + 'a'.repeat(32),
+  created: '2025-01-31T12:25:00Z', expiresInMs: 200_000, warnings: {},
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.route('https://charts.localhost:8443/', route => route.fulfill({
+    contentType: 'text/html',
+    body: readFileSync('web/index.html', 'utf8').replace('{{zones}}', '<option>Europe/Berlin</option><option>UTC</option>'),
+  }));
+});
+
+test('Altauftrag ohne Tonspur öffnet eine gekennzeichnete Standardauswahl ohne Datei', async ({ page }) => {
+  await page.route('**/jobs', route => route.fulfill({ json: [{ ...failed, missingSoundtrack: true }] }));
+  await page.goto('/');
+  await page.getByLabel('Spotify-ZIP').setInputFiles({
+    name: 'anderer.zip', mimeType: 'application/zip', buffer: Buffer.from('zip'),
+  });
+  await page.getByRole('checkbox', { name: /CSV/ }).check();
+  await page.getByRole('checkbox', { name: /Linien/ }).check();
+  const retry = page.getByRole('button', { name: 'Ohne Film neu erstellen' });
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(page.getByText(/Standardauswahl/)).toBeVisible();
+  await expect(page.getByLabel('Spotify-ZIP auswählen')).toBeFocused();
+  await expect(page.getByText(/anderer.zip/)).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2);
+  await expect(page.getByRole('checkbox', { name: /Song.*30 Tage/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /HTML/ })).toBeChecked();
+});
+
+test('Bekannte Ansichten und CSV bleiben erhalten, individuelle Regeln entfallen', async ({ page }) => {
+  await page.route('**/jobs', route => route.fulfill({ json: [{
+    ...failed, missingSoundtrack: true, views: ['songs-7', 'artists-lines'], outputs: ['film', 'years', 'csv'],
+  }] }));
+  await page.goto('/');
+  const week = page.getByRole('checkbox', { name: /Song.*7 Tage/ });
+  await week.check();
+  const settings = page.getByRole('button', { name: /Anpassen.*7 Tage/ });
+  await settings.click();
+  await page.getByRole('spinbutton').fill('5');
+  await page.getByRole('combobox', { name: 'Wertung' }).selectOption('plays');
+  await page.getByRole('combobox', { name: 'Zeitzone' }).fill('UTC');
+  await page.getByRole('textbox', { name: /Plattformen/ }).fill('web');
+  await week.uncheck();
+  await page.getByRole('button', { name: 'Ohne Film neu erstellen' }).click();
+  await expect(week).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Linien/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /CSV/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(3);
+  await expect(page.getByText(/zurückgesetzt/)).toBeVisible();
+  await settings.click();
+  await expect(page.getByRole('combobox', { name: 'Wertung' })).toHaveValue('minutes');
+  await expect(page.getByRole('spinbutton')).toHaveValue('');
+  await expect(page.getByRole('combobox', { name: 'Zeitzone' })).toHaveValue('Europe/Berlin');
+  await expect(page.getByRole('textbox', { name: /Plattformen/ })).toHaveValue('');
+});
+
+for (const [result, reason] of [
+  [{ timedOut: true }, /Zeitlimit.*weniger Ansichten/],
+  [{}, /ZIP.*Wertung/],
+  [{ state: 'cancelled' }, /Abgebrochen/],
+] as const) {
+  test('Erneute Dateiauswahl nach ' + reason, async ({ page }) => {
+    const job = { ...failed, views: ['songs-30'], outputs: ['film'], ...result };
+    await page.route('**/jobs', route => route.fulfill({ json: [] }));
+    await page.goto('/');
+    await page.route('**/jobs', route => route.fulfill({ json: [job] }));
+    await page.route('**/charts?**', route => route.fulfill({ status: 202, headers: { Location: job.url } }));
+    await page.getByLabel('Spotify-ZIP').setInputFiles({
+      name: 'spotify.zip', mimeType: 'application/zip', buffer: Buffer.from('zip'),
+    });
+    await page.getByRole('button', { name: 'Film starten' }).click();
+    const row = page.getByRole('listitem');
+    await expect(row).toContainText(reason);
+    await expect(row).toContainText(/ZIP erneut/);
+    await expect(row.getByRole('link')).toHaveCount(0);
+    await expect(page.getByLabel('Spotify-ZIP auswählen')).toHaveValue('');
+  });
+}
+
+async function startUpload(page: Page) {
+  const picker = page.getByLabel('Spotify-ZIP');
+  await picker.setInputFiles({ name: 'musik.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') });
+  const start = page.getByRole('button', { name: /starten/ });
+  await start.click();
+  return { picker, start };
+}
+
+test('Zeitüberschreitung der ZIP-Prüfung erhält Datei und Auswahl', async ({ page }) => {
+  await page.route('**/jobs', route => route.fulfill({ json: [] }));
+  const reason = 'Die ZIP-Prüfung hat zu lange gedauert. Bitte erneut versuchen.';
+  await page.route('**/charts?**', route => route.fulfill({
+    status: 503, headers: { 'X-Chart-Rejected': '1' }, contentType: 'text/plain', body: reason,
+  }));
+  await page.goto('/');
+  const csv = page.getByLabel(/CSV/);
+  const view = page.getByRole('checkbox', { name: /Song.*7 Tage/ });
+  await csv.check();
+  await view.check();
+  const { picker, start } = await startUpload(page);
+  await expect(page.getByText(reason, { exact: true })).toBeVisible();
+  await expect(picker).toHaveValue(/musik\.zip$/);
+  await expect(csv).toBeChecked();
+  await expect(view).toBeChecked();
+  await expect(start).toBeEnabled();
+});
+
+test('Nach Statusausfall und Ablauf des angenommenen Auftrags ist ein neuer Upload möglich', async ({ page }) => {
+  await page.route('**/jobs', route => route.fulfill({ json: [] }));
+  await page.goto('/');
+  await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+  await page.route('**/charts?**', route => route.fulfill({ status: 202, headers: { Location: failed.url } }));
+  await page.route('**/jobs', route => route.fulfill({ status: 503 }), { times: 1 });
+  const { picker, start } = await startUpload(page);
+  await expect(start).toBeDisabled();
+  await page.getByRole('button', { name: 'Erneut prüfen' }).click();
+  await expect(page.getByText(/Lade deinen Hörverlauf erneut hoch/)).toBeVisible();
+  await expect(picker).toHaveValue('');
+  await expect(start).toBeEnabled();
+});
+
+for (const { source, other } of [
+  { source: 'anderer Tab', other: true },
+  { source: 'Altauftrag bei verspäteter erster Liste', other: false },
+]) {
+  test('Unterbrochener Upload behält die Datei bei neu sichtbarem Auftrag: ' + source, async ({ page }) => {
+    const job = { ...failed, uploadId: other ? '20ffbb11-9291-4f61-aeb1-b186382ec401' : undefined };
+    await page.route('**/jobs', route => route.fulfill({ json: [job] }));
+    let release!: () => void;
+    const delayed = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/jobs', async route => {
+      if (!other) await delayed;
+      await route.fulfill({ json: other ? [] : [job] });
+    }, { times: 1 });
+    await page.goto('/');
+    if (other) await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+    await page.route('**/charts?**', route => route.abort());
+    const { picker } = await startUpload(page);
+    await expect(page.getByRole('listitem')).toContainText('fehlgeschlagen');
+    release();
+    await expect(picker).toHaveValue(/musik\.zip$/);
+    await expect(page.getByText(/Kein neuer Auftrag sichtbar/)).toBeVisible();
+  });
+}
+
+test('Bei Gruppenfehlern bleibt die fokussierte Auswahl am unteren Bildschirmrand sichtbar', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.route('**/jobs', route => route.fulfill({ json: [] }));
+  await page.goto('/');
+  for (const name of [/Song.*30 Tage/, /Gesamtfilm/]) {
+    const choice = page.getByRole('checkbox', { name });
+    await choice.focus();
+    await choice.evaluate(input => input.scrollIntoView({ block: 'end' }));
+    await page.keyboard.press('Space');
+    await expect(choice).not.toBeChecked();
+    await expect(choice).toBeFocused();
+    await expect(choice).toBeInViewport({ ratio: 1 });
+  }
+});
+
+for (const status of [502, 504]) {
+  test('Gateway-Fehler ' + status + ' nach Annahme prüft den Upload vor einem neuen Start', async ({ page }) => {
+    let uploadId: string;
+    let posts = 0;
+    await page.route('**/jobs', route => route.fulfill({ json: uploadId ? [{ ...failed, uploadId }] : [] }));
+    await page.goto('/');
+    await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+    await page.route('**/charts?**', route => {
+      posts++;
+      uploadId = route.request().headers()['x-chart-upload'];
+      return route.fulfill({ status, contentType: 'text/plain', body: 'Gateway error' });
+    });
+    const { picker, start } = await startUpload(page);
+    await expect(page.getByText(/Neuer Auftrag sichtbar/)).toBeVisible();
+    await expect(picker).toHaveValue('');
+    await expect(start).toBeEnabled();
+    expect(posts).toBe(1);
+  });
+}
