@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#79 · Meine Aufträge</title>
+<style>
+body{max-width:940px;margin:auto;padding:1rem;background:#111119;color:#fafafa;font:16px/1.5 system-ui}
+section{padding:1rem;margin:1rem 0;background:#20202e;border-radius:12px}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(1.6rem,4vw,2.4rem)}h2{font-size:1.15rem}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:1rem}
+dt,small{color:#c3c3cf}dd{overflow-wrap:anywhere;margin:0;font-weight:600}
+button{color:inherit;background:transparent;border:1px solid #878797;padding:.55rem .8rem;border-radius:8px;font:inherit;cursor:pointer;margin:.2rem}
+button:disabled{opacity:.55;cursor:default}
+strong,output{color:#68edb4}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:#111119;background:#68edb4}
+</style>
+<small>WEGWERFPROTOTYP · #79 · Lokale Simulation ohne echte Dateien oder Netzwerk</small>
+<h1>Meine Aufträge</h1>
+<p>Welche Fortschrittsangaben liefert der Server, und bis wann kann jedes Konto seine ZIP laden?</p>
+<section><h2>Aktueller Stand</h2><output id="message"></output><dl id="fields"></dl></section>
+<section><h2>Frei ausprobieren</h2><div id="actions"></div></section>
+<section><h2>Geführte Abläufe</h2><p>Ein Klick auf den Titel startet den Ablauf von vorne.</p>
+<div id="tabs"></div><p id="description"></p><div id="steps"></div></section>
+<p><strong>Ergebnis</strong> Der Server bestimmt Platz, Phase und Filmzähler. Die Downloadstunde beginnt mit der Fertigstellung. Ein Kontowechsel zeigt nur die eigenen Aufträge.</p>
+<script>
+
+const initial={user:'Anna',draft:false,minute:0,phase:'Warteschlange · Platz 2',finish:null,downloads:0}
+const clock=m=>String(13+Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+const stages=['Warteschlange · Platz 2','Warteschlange · Platz 1','Medienabruf','Rendering läuft …','Rendering läuft · Film 1 von 2','Rendering läuft · Film 2 von 2','Fertig']
+function transition(s,a){
+ if(a==='reset') return [initial,'Neuer Durchlauf.']
+ if(a==='user') return [{...s,user:s.user==='Anna'?'Ben':'Anna',draft:false},'Konto gewechselt.']
+ if(a==='draft') return [{...s,draft:!s.draft},'Der Entwurf bleibt in der Sitzung.']
+ if(a==='login') return [{...s,draft:false},'Erneut angemeldet. Die Löschzeit bleibt gleich.']
+ if(a==='minute'||a==='hour') return [{...s,minute:s.minute+(a==='minute'?1:59)},'Nur die Uhr ist vorgerückt.']
+ if(a==='load'){
+  if(s.user!=='Anna'||s.draft||s.finish===null||s.minute>=s.finish+60) return [s,'Annas neue ZIP ist hier nicht verfügbar.']
+  return [{...s,downloads:s.downloads+1},'Download simuliert. Die Frist bleibt gleich.']
+ }
+ const i=stages.indexOf(s.phase)
+ if(s.finish!==null) return [s,'Der Auftrag ist abgeschlossen.']
+ if(a==='done'&&i<3) return [s,'Das Rendering hat noch nicht begonnen.']
+ const next=a==='done'?6:i+1
+ return [{...s,phase:stages[next],finish:next===6?s.minute:null},'Neue Servermeldung für Anna.']
+}
+const actions={report:'Nächste Servermeldung',done:'Abschluss melden',minute:'+1 Minute',hour:'+59 Minuten',load:'Annas neue ZIP laden',draft:'Entwurf / Aufträge',login:'Erneut anmelden',user:'Konto wechseln',reset:'Zurücksetzen'}
+const scenarios=[
+ ['Fortschritt','Beobachte den Wechsel vom Warteschlangenplatz zur Phase und zum bestätigten Filmzähler.',['report','report','report','minute','report','report','done','load']],
+ ['Löschfrist','Simuliere ein Ergebnis ohne Filmzähler. Prüfe den Download nach 59 und 60 Minuten.',['report','report','report','done','hour','load','minute','load']],
+ ['Konten und Entwurf','Wechsle die Ansicht und prüfe den Zugriff von Ben auf Annas Ergebnis.',['draft','report','draft','report','report','done','user','load','user','login','load']]
+]
+</script>
+<script>
+let state=initial, selected=-1, position=0
+const el=id=>document.getElementById(id)
+function button(id,title,click){
+ const b=document.createElement('button')
+ b.textContent=title
+ b.onclick=click
+ el(id).append(b)
+ return b
+}
+function draw(note){
+ el('message').textContent=note
+ const s=state
+
+ const anna=s.user==='Anna'
+ const fields={'Angemeldet':s.user,'Testuhr':clock(s.minute),'Ansicht':s.draft?'Entwurf':'Meine Aufträge',
+ 'Entwurf':anna?'Songs · 30 Tage · Gesamtfilm':'Artists · Linien · CSV'}
+ if(!s.draft){
+  const remaining=end=>s.minute>=end?'Abgelaufen':'✓ ZIP verfügbar bis '+clock(end)+' · noch '+(end-s.minute)+' Min.'
+  const orders=anna?[['Neuer Auftrag',s.finish===null?s.phase:remaining(s.finish+60)],['Altauftrag',remaining(20)]]:[['CSV-Auswertung',remaining(35)]]
+  if(anna&&s.finish!==null) orders.reverse()
+  orders.forEach(([name,status],i)=>fields[(i+1)+'. '+name]=status)
+  if(anna){
+   fields['Abschluss des neuen Auftrags']=s.finish===null?'Ausstehend':clock(s.finish)
+   fields['Downloads der neuen ZIP']=s.downloads
+  }
+ }
+
+ el('fields').innerHTML=Object.entries(fields).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+ Array.from(el('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+ el('steps').replaceChildren()
+ const scenario=scenarios[selected]
+ el('description').textContent=scenario?.[1]??'Wähle einen Ablauf.'
+ scenario?.[2].forEach((a,i)=>{
+   button('steps',(i<position?'✓ ':i+1+'. ')+actions[a],()=>{position++;run(a)}).disabled=i!==position
+ })
+}
+function run(a){
+ const [next,note]=transition(state,a)
+ state=next
+ draw(note)
+}
+Object.entries(actions).forEach(([a,title])=>button('actions',title,()=>{selected=-1;run(a)}))
+scenarios.forEach(([title],i)=>button('tabs',title,()=>{selected=i;position=0;run('reset')}))
+el('tabs').firstChild.click()
+</script>
+</html>
