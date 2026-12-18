@@ -74,7 +74,12 @@
   #settings footer { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; align-items: center }
   #settings footer .primary { margin-left: auto }
   #settings footer button:first-child { margin-right: auto; color: var(--muted) }
-  #settings input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #65657e; min-width: 0 }
+  #settings input:not([type=checkbox]), select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #65657e; min-width: 0 }
+  #settings #platform-options label { display: flex; align-items: center; gap: 10px; margin: 0;
+    overflow-wrap: anywhere; white-space: pre-wrap }
+  #platform-options { max-height: 22vh; overflow: auto; padding-inline: 5px }
+  #platform-status { color: var(--muted) }
+  #detect { color: var(--accent) }
   textarea { resize: vertical }
   .actions { justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 22px }
   .actions .primary { margin-left: auto }
@@ -277,6 +282,7 @@
               <input id="history" type="file" aria-label="Spotify-ZIP auswählen" aria-describedby="draft file-help filename file-error" accept=".zip,application/zip" required>
             </label>
           </div>
+          <p id="platform-reset" aria-live="polite"></p>
           <p id="file-error" role="alert"></p>
           <details>
             <summary>Wo finde ich meinen Hörverlauf?</summary>
@@ -452,6 +458,9 @@
     </fieldset>
     <p>Zeitwertung bei mehr als 30 Sekunden Hördauer, auch bei übersprungenen Songs.</p>
     <label>Zeitzone <input name="zone" list="zones" required value="Europe/Berlin"></label>
+    <button id="detect" type="button">Plattformen erkennen</button>
+    <p id="platform-status" role="status"></p>
+    <div id="platform-options"></div>
     <label>Plattformen ausschließen
       <textarea name="exclude" rows="2" placeholder="Ein exakter Name pro Zeile"></textarea>
     </label>
@@ -479,6 +488,7 @@
   }
   const fileTooLarge = () => file.files[0]?.size > 95_000_000;
   file.onchange = () => {
+    clearPlatforms();
     const zip = file.files[0];
     fileError(fileTooLarge() ? 'Wähle eine kleinere ZIP mit höchstens 95 MB.' : '');
     const action = zip ? 'ändern' : 'auswählen';
@@ -854,6 +864,7 @@
     for (const [name, value] of Object.entries(rules.get(choice.value) ?? {})) {
       editor.elements.namedItem(name).value = value;
     }
+    syncPlatforms();
     updateRules();
     settings.showModal();
     editor.onsubmit = event => {
@@ -865,10 +876,82 @@
       validateSelection();
     };
   }
-  const [reset, cancel] = editor.querySelectorAll('button');
+  const detect = editor.querySelector('#detect');
+  const statusText = editor.querySelector('#platform-status');
+  const options = editor.querySelector('#platform-options');
+  const exclude = editor.elements.exclude;
+  function syncPlatforms() {
+    const selected = new Set(exclude.value.split('\n'));
+    for (const box of options.querySelectorAll('input')) box.checked = selected.has(box.value);
+  }
+  exclude.oninput = syncPlatforms;
+  options.onchange = ({ target }) => {
+    const values = new Set(exclude.value.split('\n').filter(Boolean));
+    if (target.checked) values.add(target.value);
+    else values.delete(target.value);
+    exclude.value = [...values].join('\n');
+  };
+  let scan;
+  function stopScan() {
+    scan?.worker.terminate();
+    clearTimeout(scan?.timer);
+    scan = undefined;
+    detect.removeAttribute('aria-disabled');
+  }
+  function clearPlatforms() {
+    stopScan();
+    detect.hidden = false;
+    statusText.textContent = '';
+    options.replaceChildren();
+    exclude.value = '';
+    const resetNotice = form.querySelector('#platform-reset');
+    resetNotice.textContent = '';
+    for (const saved of rules.values()) {
+      if (saved.exclude) resetNotice.textContent = 'Plattformausschlüsse zurückgesetzt. Alle Plattformen zählen wieder.';
+      saved.exclude = '';
+    }
+  }
+  detect.onclick = () => {
+    if (scan) return;
+    statusText.textContent = 'Plattformen werden lokal ermittelt …';
+    detect.setAttribute('aria-disabled', 'true');
+    const source = file.files[0];
+    function finish(names) {
+      if (source !== file.files[0]) return;
+      stopScan();
+      if (!names?.length) {
+        statusText.textContent = 'Keine Plattformen erkannt. Gib die Namen manuell ein.';
+        return;
+      }
+      const focusList = document.activeElement === detect;
+      detect.hidden = true;
+      statusText.textContent = 'Wähle die Plattformen aus, die du ausschließen möchtest.';
+      for (const name of names) {
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = name;
+        label.append(box, name);
+        options.append(label);
+      }
+      syncPlatforms();
+      if (focusList) options.querySelector('input').focus();
+    }
+    try {
+      const worker = new Worker('/platforms.mjs', { type: 'module' });
+      scan = { worker, timer: setTimeout(finish, 20000) };
+      worker.onmessage = event => finish(event.data);
+      worker.onerror = () => finish();
+      worker.postMessage(source);
+    } catch {
+      finish();
+    }
+  };
+  const [reset, cancel] = editor.querySelectorAll('footer button');
   cancel.onclick = () => settings.close();
   reset.onclick = () => {
     editor.reset();
+    syncPlatforms();
     updateRules();
   };
   editor.onreset = () => {

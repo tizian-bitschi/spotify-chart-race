@@ -8,6 +8,7 @@ import { prepare, UploadError } from './upload.mjs';
 
 const root = '/jobs';
 const socket = '/run/charts/web.sock';
+const platforms = readFileSync(new URL('./platforms.mjs', import.meta.url), 'utf8');
 const template = readFileSync(new URL('./index.html', import.meta.url), 'utf8')
   .replace('{{zones}}', [...zones].map(zone => '<option>' + escape(zone) + '</option>').join(''));
 
@@ -37,6 +38,7 @@ async function handle(jobs, request, response) {
   const { method, url } = request;
   const match = /^\/jobs\/([0-9a-f]{32})(\/download)?$/.exec(url);
   if (method === 'GET') {
+    if (url === '/platforms.mjs') return send(response, 200, platforms, 'text/javascript');
     if (url === '/') return send(response, 200, template.replaceAll('{{user}}', () => escape(owner)), 'text/html');
     if (url === '/jobs') {
       response.setHeader('X-Chart-User', owner);

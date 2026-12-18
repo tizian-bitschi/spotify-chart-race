@@ -1,3 +1,4 @@
+import { zipSync } from 'fflate';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -155,7 +156,10 @@ test('Plattformen werden nur bei exakter Übereinstimmung ausgeschlossen', async
     { ...wiedergabe('2024-01-01', 'Ost', 'Flut', 180000), platform: 'web-player' },
   ]);
   await settings.click();
-  await page.getByLabel('Plattformen ausschließen').last().fill('web');
+  await page.getByRole('button', { name: 'Plattformen erkennen' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('checkbox', { name: 'web-player' })).toBeVisible();
+  await dialog.getByRole('checkbox', { name: 'web', exact: true }).check();
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await goToStep(page, 'Prüfen');
   await expect(page.getByText(/ohne web/)).toBeVisible();
@@ -205,4 +209,56 @@ test('Abbrechen und Escape verwerfen Änderungen und geben den Fokus zurück', a
   }
   await settings.click();
   await expect(zone).toHaveValue('Europe/Berlin');
+});
+
+test('Dateiwechsel verwirft laufende Erkennung und Ausschlüsse, manuelle Eingabe bleibt möglich', async ({ page }) => {
+  const settings = await compare(page, [{ platform: 'alt' }]);
+  const detect = page.getByRole('button', { name: 'Plattformen erkennen' });
+  const manual = page.getByLabel('Plattformen ausschließen');
+  const apply = page.getByRole('button', { name: 'Übernehmen' });
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/platforms.mjs', async route => {
+    await delayed;
+    await route.continue();
+  }, { times: 1 });
+  await settings.click();
+  await manual.fill('alt');
+  await page.getByLabel('Zeitzone').fill('UTC');
+  await detect.click();
+  await expect(page.getByText(/lokal ermittelt/)).toBeVisible({ timeout: 400 });
+  await apply.click();
+  await chooseFile(page, Buffer.from('ungültig'));
+  release();
+  await expect(page.getByText(/Plattformausschlüsse zurückgesetzt/)).toBeVisible();
+  await goToStep(page, 'Charts');
+  await settings.click();
+  await expect(manual).toHaveValue('');
+  await expect(page.getByLabel('Zeitzone')).toHaveValue('UTC');
+  await detect.click();
+  await expect(page.getByText(/Keine Plattformen erkannt/)).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'alt', exact: true })).toHaveCount(0);
+  await manual.fill('Desktop');
+  await apply.click();
+  await goToStep(page, 'Prüfen');
+  await expect(page.getByText(/UTC · ohne Desktop/)).toBeVisible();
+});
+
+test('Nur Audiohistorien liefern eindeutige Plattformen mit unveränderter Schreibweise', async ({ page }) => {
+  await login(page, 'anna');
+  await chooseFile(page, Buffer.from(zipSync({
+    'Spotify/Streaming_History_Audio_0.json': [Buffer.from('[{"platform":"Web"}]'), { level: 0 }],
+    'Spotify/Streaming_History_Audio_1.json': Buffer.from('[{"platform":"Web"},{"platform":" web "}]'),
+    'Spotify/Streaming_History_Video_0.json': Buffer.from('[{"platform":"Video"}]'),
+    'Spotify/Account.json': Buffer.from('ungültig'),
+  })));
+  await goToStep(page, 'Charts');
+  await page.getByRole('button', { name: /Anpassen.*Song/ }).click();
+  await page.getByRole('button', { name: 'Plattformen erkennen' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('checkbox')).toHaveCount(2);
+  await dialog.getByRole('checkbox', { name: 'web', exact: true }).check();
+  await expect(dialog.getByLabel('Plattformen ausschließen')).toHaveValue(' web ');
+  await dialog.getByRole('button', { name: 'Zurücksetzen' }).click();
+  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(0);
 });
