@@ -69,6 +69,14 @@ for (const [width, height, scale] of [
     test('Vorschau und Hauptaktionen bleiben per Tastatur erreichbar', async ({ page }) => {
       await login(page, 'anna');
       const button = (name: string | RegExp) => page.getByRole('button', { name });
+      async function tabTo(action: string | RegExp) {
+        const next = button(action);
+        for (let i = 0; i < 20 && !await next.evaluate(el => el === document.activeElement); i++)
+          await page.keyboard.press('Tab');
+        await expect(next).toBeFocused();
+        await expect(next).toBeInViewport({ ratio: 1 });
+      }
+
       const heading = page.getByRole('heading', { level: 1 });
       const example = page.getByRole('region', { name: /Erfundenes Beispiel/ });
       const fifth = example.getByRole('listitem').last();
@@ -83,19 +91,17 @@ for (const [width, height, scale] of [
       for (const action of ['Weiter zu den Charts', 'Weiter zur Ausgabe', 'Auswahl prüfen', 'Film starten']) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         if (width <= 900) {
-          await button(/^(Zur Vorschau|Beispiel ansehen) ↓$/).press('Enter');
+          await tabTo(/^(Zur Vorschau|Beispiel ansehen) ↓$/);
+          await page.keyboard.press('Enter');
           const preview = page.getByRole('complementary', { name: 'Vorschau' });
           await expect(preview).toBeFocused();
           await expect(preview).toBeInViewport();
-          await button(/Zurück zur Auswahl/).press('Enter');
+          await tabTo(/Zurück zur Auswahl/);
+          await page.keyboard.press('Enter');
           await expect(heading).toBeFocused();
           await expect(heading).toBeInViewport();
         }
-        const next = button(action);
-        for (let i = 0; i < 20 && !await next.evaluate(el => el === document.activeElement); i++)
-          await page.keyboard.press('Tab');
-        await expect(next).toBeFocused();
-        await expect(next).toBeInViewport({ ratio: 1 });
+        await tabTo(action);
         if (action === 'Film starten') break;
         await page.keyboard.press('Enter');
         await expect(heading).toBeFocused({ timeout: 400 });
