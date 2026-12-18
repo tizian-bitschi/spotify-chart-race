@@ -83,8 +83,8 @@ test('Beide Gesamtwertungen ersetzen das Porträt und lassen die letzte Hörprob
   test.setTimeout(300_000);
   await login(page, 'anna');
   await page.locator('[value=songs-30]').uncheck();
-  await page.getByLabel(/Balken/).check();
-  await page.getByLabel(/Linien/).check();
+  await page.getByRole('checkbox', { name: /Balken/ }).check();
+  await page.getByRole('checkbox', { name: /Linien/ }).check();
   const job = await submit(page, historyZip([
     wiedergabe('2024-01-01', 'West', 'Welle', 60000, 'a'.repeat(22)),
     wiedergabe('2024-01-02', 'Ost', 'Flut', 120000, 'g'.repeat(22)),
@@ -117,8 +117,8 @@ test('Artist-Filme nennen alle Spitzenreiter eines stillen Musikeinsatzes', asyn
   test.setTimeout(300_000);
   await login(page, 'anna');
   await page.locator('[value=songs-30]').uncheck();
-  await page.getByLabel(/Artist-Top-10/).check();
-  await page.getByLabel(/Balken/).check();
+  await page.getByRole('checkbox', { name: /Artist-Top-10/ }).check();
+  await page.getByRole('checkbox', { name: /Balken/ }).check();
   const job = await submit(page, historyZip([
     wiedergabe('2024-01-01', 'West', 'Welle', 60000, 'a'.repeat(22)),
     wiedergabe('2024-01-02', 'Nord', 'Schnee', 120000, 'n'.repeat(22)),

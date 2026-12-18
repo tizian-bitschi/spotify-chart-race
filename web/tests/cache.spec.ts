@@ -13,7 +13,7 @@ test('Ben nutzt Annas Cover, Porträt und Hörprobe nach dem Abbruch erneut', as
   for (const account of [page, ben]) {
     for (const artist of [false, true]) {
       if (artist) {
-        await account.getByLabel(/Artist-Top-10/).check();
+        await account.getByRole('checkbox', { name: /Artist-Top-10/ }).check();
         await account.locator('[value=songs-30]').uncheck();
       }
       await submit(account, zip);

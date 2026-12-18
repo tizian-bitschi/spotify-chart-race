@@ -67,11 +67,11 @@ for (const interruption of ['vor Annahme', 'nach Annahme', 'mit Statusausfall'])
     if (offline) {
       await expect(page.getByText(/Ausgang ungeklärt/)).toBeVisible();
       await expect(start).toBeDisabled();
-      await page.getByLabel(/Song.*7 Tage/).check();
+      await page.getByRole('checkbox', { name: /Song.*7 Tage/ }).check();
       await expect(start).toBeDisabled();
       offline = false;
       await page.getByRole('button', { name: 'Erneut prüfen' }).click();
-      await expect(page.getByLabel(/Song.*7 Tage/)).toBeChecked();
+      await expect(page.getByRole('checkbox', { name: /Song.*7 Tage/ })).toBeChecked();
     }
     await expect(page.getByText(arrived ? /Neuer Auftrag sichtbar/ : /Kein neuer Auftrag sichtbar/)).toBeVisible();
     await expect(page.getByRole('listitem')).toHaveCount(arrived ? 1 : 0);

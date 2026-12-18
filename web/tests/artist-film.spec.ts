@@ -12,7 +12,7 @@ test('Artist-Filme behalten die Dezemberwertung bis zum Führungswechsel im Janu
   await login(page, 'anna');
   page.setDefaultTimeout(15000);
   await page.locator('[value=songs-30]').uncheck();
-  for (const label of [/Artist-Top-10/, /Balken/, /Linien/, /Jahresfilme/, /CSV/]) await page.getByLabel(label).check();
+  for (const label of [/Artist-Top-10/, /Balken/, /Linien/, /Jahresfilme/, /CSV/]) await page.getByRole('checkbox', { name: label }).check();
   const job = await submit(page, historyZip([
     wiedergabe('2023-12-29', 'West', 'Welle', 120000, 'a'.repeat(22)),
     wiedergabe('2024-01-01', 'Ost', 'Flut', 60000, 'b'.repeat(22)),
