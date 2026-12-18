@@ -39,6 +39,20 @@ test('Am Abend ist das Löschdatum sichtbar, bei Ablauf entfällt der Link auch 
   await expect(link).toHaveCount(0);
   await expect(row.getByRole('heading')).toBeFocused();
   await expect(row).toContainText('Lade deinen Hörverlauf erneut hoch');
+  await expect(row).not.toContainText(/Song-Top-10|CSV|Angenommen am/);
+});
+
+test('Beim Abschluss bleibt der Fokus beim vorher aktiven Auftrag', async ({ page }) => {
+  let running = true;
+  await page.route('**/jobs', route => route.fulfill({ json: [
+    running ? { ...result, state: 'running' } : { ...result, expiresInMs: 600_000 },
+  ] }));
+  await page.goto('/');
+  const link = page.getByRole('link', { name: 'Status des aktiven Auftrags' });
+  await link.focus();
+  running = false;
+  await expect(link).toBeHidden();
+  await expect(page.getByRole('listitem').getByRole('heading')).toBeFocused();
 });
 
 test('Aktive Aufträge stehen vor den Downloads mit der kürzesten Restdauer', async ({ page }) => {

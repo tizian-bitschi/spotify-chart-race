@@ -1,7 +1,7 @@
 import { unzipSync, zipSync } from 'fflate';
 import { readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, historyZip } from '../../browser/fixture';
+import { expect, historyZip, wiedergabe } from '../../browser/fixture';
 import { layouts } from './acceptance';
 import { download, submit, test, upload } from './jobs';
 import { expectYearChangeFilm, yearChangeHistory } from './leader';
@@ -77,6 +77,11 @@ for (const [device, viewport] of Object.entries(layouts)) {
 
 test('Zu große ZIP lokal ablehnen, fehlenden Audio-Hörverlauf korrigieren', async ({ page, folder }) => {
   await login(page, 'anna');
+  const settings = page.getByRole('button', { name: /Anpassen.*Song.*30 Tage/ });
+  await settings.click();
+  const ranking = page.getByRole('combobox', { name: 'Wertung' });
+  await ranking.selectOption('plays');
+  await settings.click();
   const posts: string[] = [];
   page.on('request', r => { if (r.method() === 'POST') posts.push(r.url()); });
   const path = join(folder, 'gross.zip');
@@ -96,9 +101,20 @@ test('Zu große ZIP lokal ablehnen, fehlenden Audio-Hörverlauf korrigieren', as
   await expect(page.getByRole('listitem')).toHaveCount(0);
   await page.getByLabel(/Gesamtfilm/).uncheck();
   await page.getByLabel(/CSV/).check();
-  const job = await submit(page, historyZip(yearChangeHistory));
+  await expect(picker).toHaveAttribute('aria-invalid', 'true');
+  await expect(picker).toHaveAccessibleDescription(/Audio/);
+  await settings.click();
+  await expect(ranking).toHaveValue('plays');
+  await settings.click();
+  const job = await submit(page, historyZip([
+    wiedergabe('2024-01-01', 'West', 'Welle', 30000),
+    { ...wiedergabe('2024-01-01', 'Ost', 'Flut', 31000), skipped: true },
+  ]));
   const files = await download(page, job);
   expect(Object.keys(files)).toEqual(['songs-30/winners.csv']);
+  const leaders = new TextDecoder().decode(files['songs-30/winners.csv']);
+  expect(leaders).toContain(';West;Welle;');
+  expect(leaders).not.toContain(';Ost;Flut;');
   await expect(page.getByRole('listitem')).toHaveCount(1);
   expect(posts).toHaveLength(2);
 });

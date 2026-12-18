@@ -16,14 +16,14 @@ for (const action of ['Doppelklick', 'Enter']) {
     await page.getByLabel('Spotify-ZIP').setInputFiles(file);
     await page.getByLabel(/CSV/).check();
     await page.getByLabel(/Gesamtfilm/).uncheck();
+    await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
     let posts = 0;
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
     await page.route('**/charts?*', async route => {
       posts++;
       await pending;
-      const response = await route.fetch();
-      await route.fulfill({ response });
+      await route.continue();
     });
     const start = order.getByRole('button', { name: /starten/ });
     const accepted = page.waitForResponse('**/charts?*');
@@ -32,12 +32,24 @@ for (const action of ['Doppelklick', 'Enter']) {
     await expect(order.getByRole('status')).toContainText('Lass die Seite geöffnet', { timeout: 400 });
     await expect(start).toBeDisabled();
     await expect(page.getByRole('listitem')).toHaveCount(0);
+    let showJobs!: () => void;
+    const delayed = new Promise<void>(resolve => { showJobs = resolve; });
+    await page.route('**/jobs', async route => {
+      await delayed;
+      await route.continue();
+    });
     release();
     const response = await accepted;
     expect(response.status()).toBe(202);
+    await expect(page.getByText(/musik.zip/)).toHaveCount(0);
+    await page.getByLabel('Spotify-ZIP').setInputFiles(file);
+    await expect(start).toBeDisabled();
+    await page.locator('form').evaluate(form => (form as HTMLFormElement).requestSubmit());
+    showJobs();
     await expect(page.getByRole('listitem')).toHaveCount(1);
     const heading = page.getByRole('heading', { name: /Song.*30 Tage.*CSV/ });
     await expect(heading).toBeFocused();
+    await expect(start).toBeEnabled();
     await expect(page).toHaveURL(new RegExp('#' + response.headers().location + '$'));
     await expect(page.getByText(/Du kannst die Seite schließen/)).toBeVisible();
     expect(posts).toBe(1);
@@ -55,10 +67,20 @@ for (const interruption of ['vor Annahme', 'nach Annahme', 'mit Statusausfall'])
     let offline = interruption === 'mit Statusausfall';
     const arrived = interruption === 'nach Annahme';
     await page.route('**/jobs', route => offline ? route.abort() : route.continue());
-    await page.route('**/charts?*', async route => {
+    if (arrived) {
+      // Der Server nimmt den Auftrag an, der Browser verliert die Antwort.
+      await page.evaluate(() => {
+        const send = window.fetch;
+        window.fetch = async (...args) => {
+          const response = await send(...args);
+          if (response.status === 202) throw new TypeError('Verbindung unterbrochen');
+          return response;
+        };
+      });
+    }
+    await page.route('**/charts?*', route => {
       posts++;
-      if (arrived) await route.fetch();
-      await route.abort();
+      return arrived ? route.continue() : route.abort();
     });
     const check = page.waitForRequest('**/jobs', { timeout: 5000 });
     const start = page.getByRole('button', { name: /starten/ });

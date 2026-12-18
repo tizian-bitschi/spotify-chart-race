@@ -14,7 +14,7 @@ async function compare(page: Page) {
   return page.getByRole('button', { name: /Anpassen.*Song.*7 Tage/ });
 }
 
-async function winners(page: Page, history: object[]) {
+async function leadersByWindow(page: Page, history: object[]) {
   const files = await download(page, await submit(page, historyZip(history)));
   expect(Object.keys(files).sort()).toEqual(['songs-30/winners.csv', 'songs-7/winners.csv']);
   return [7, 30].map(days => new TextDecoder().decode(files['songs-' + days + '/winners.csv']));
@@ -30,14 +30,14 @@ for (const skip of [{ skipped: true }, { reason_end: 'fwdbtn' }]) {
     await expect(cap).toBeHidden();
     await settings.click();
     await expect(page.getByText(/Anzahlwertung · Europe\/Berlin/)).toBeVisible();
-    const [week, month] = await winners(page, [
+    const [sevenDays, thirtyDays] = await leadersByWindow(page, [
       wiedergabe('2024-01-01', 'West', 'Welle', 30000),
       { ...wiedergabe('2024-01-01', 'Ost', 'Flut', 31000), ...skip },
     ]);
-    expect(week).toContain(';West;Welle;');
-    expect(week).not.toContain(';Ost;Flut;');
-    expect(month).toContain(';Ost;Flut;');
-    expect(month).not.toContain(';West;Welle;');
+    expect(sevenDays).toContain(';West;Welle;');
+    expect(sevenDays).not.toContain(';Ost;Flut;');
+    expect(thirtyDays).toContain(';Ost;Flut;');
+    expect(thirtyDays).not.toContain(';West;Welle;');
   });
 }
 
@@ -64,16 +64,16 @@ test('Minutengrenze bleibt im Entwurf und lässt sich einzeln zurücksetzen', as
     wiedergabe('2024-01-01', 'Ost', 'B', 240000),
     wiedergabe('2024-01-01', 'Ost', 'B', 240000),
   ];
-  const [week, month] = await winners(page, history);
-  expect(week).toContain(';Ost;B;');
-  expect(month).toContain(';West;A;');
+  const [sevenDays, thirtyDays] = await leadersByWindow(page, history);
+  expect(sevenDays).toContain(';Ost;B;');
+  expect(thirtyDays).toContain(';West;A;');
   await page.getByRole('link', { name: 'Erstellen' }).click();
   if (!await cap.isVisible()) await settings.click();
   await page.getByRole('button', { name: 'Zurücksetzen' }).click();
   await expect(cap).toHaveValue('');
   await other.click();
   await expect(zone).toHaveValue('UTC');
-  for (const csv of await winners(page, history)) expect(csv).toContain(';West;A;');
+  for (const csv of await leadersByWindow(page, history)) expect(csv).toContain(';West;A;');
   await page.getByRole('link', { name: 'Erstellen' }).click();
   await choice.uncheck();
   const files = await download(page, await submit(page, historyZip(history)));
@@ -135,13 +135,13 @@ test('Plattformen werden nur bei exakter Übereinstimmung ausgeschlossen', async
   await page.getByLabel('Plattformen ausschließen').last().fill('web');
   await settings.click();
   await expect(page.getByText(/ohne web$/)).toBeVisible();
-  const [week, month] = await winners(page, [
+  const [sevenDays, thirtyDays] = await leadersByWindow(page, [
     { ...wiedergabe('2024-01-01', 'West', 'Welle', 360000), platform: 'web' },
     { ...wiedergabe('2024-01-01', 'Ost', 'Flut', 180000), platform: 'web-player' },
   ]);
-  expect(week).toContain(';Ost;Flut;');
-  expect(week).not.toContain(';West;Welle;');
-  expect(month).toContain(';West;Welle;');
+  expect(sevenDays).toContain(';Ost;Flut;');
+  expect(sevenDays).not.toContain(';West;Welle;');
+  expect(thirtyDays).toContain(';West;Welle;');
 });
 
 test('Alle Artist-Ansichten verwenden ausschließlich unbegrenzte Zeitwertung', async ({ page }) => {

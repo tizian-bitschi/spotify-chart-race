@@ -1,6 +1,6 @@
 import { web } from './web';
 import { test as base } from '../../browser/fixture';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
@@ -18,6 +18,11 @@ export const test = base.extend({
     await use(page);
   },
 });
+
+export async function cancelJob(scope: Page | Locator) {
+  await scope.getByRole('button', { name: 'Auftrag abbrechen' }).click();
+  await scope.getByRole('button', { name: 'Abbruch bestätigen' }).click();
+}
 
 export async function upload(page: Page, buffer: Buffer) {
   await page.getByLabel('Spotify-ZIP').setInputFiles({

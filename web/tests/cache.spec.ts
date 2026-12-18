@@ -1,5 +1,5 @@
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
-import { submit, test } from './jobs';
+import { cancelJob, submit, test } from './jobs';
 import { login } from './login';
 import { web } from './web';
 
@@ -19,8 +19,7 @@ test('Ben nutzt Annas Cover, Porträt und Hörprobe nach dem Abbruch erneut', as
       await submit(account, zip);
       const row = account.getByRole('listitem').first();
       await expect(row).toContainText('Rendering', { timeout: 15000 });
-      await row.getByRole('button', { name: 'Auftrag abbrechen' }).click();
-      await row.getByRole('button', { name: 'Abbruch bestätigen' }).click();
+      await cancelJob(row);
       await expect(row).toContainText('Abgebrochen');
     }
     expect(web('cat /media-requests').trim().split('\n').sort()).toEqual([

@@ -3,7 +3,7 @@ import { expect, historyZip, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
 import { layouts } from './acceptance';
 import type { Page } from '@playwright/test';
-import { download, submit, submitData, upload, advance, test } from './jobs';
+import { cancelJob, download, submit, submitData, upload, advance, test } from './jobs';
 import { web } from './web';
 
 function restart() {
@@ -93,12 +93,10 @@ test('Statusausfall und abgelehnter Abbruch erhalten Entwurf und laufenden Auftr
     await expect(choice).toBeChecked();
     await page.route('**' + job, route => route.fulfill({ status: 409 }), { times: 1 });
     const button = row.getByRole('button', { name: 'Auftrag abbrechen' });
-    await button.click();
-    await page.getByRole('button', { name: 'Abbruch bestätigen' }).click();
+    await cancelJob(row);
     await expect(row.getByRole('alert')).toContainText('Abbruch fehlgeschlagen');
     await expect(button).toBeEnabled();
-    await button.click();
-    await page.getByRole('button', { name: 'Abbruch bestätigen' }).click();
+    await cancelJob(row);
     await expect(row).toContainText('Abgebrochen');
   } finally {
     release();
@@ -133,8 +131,7 @@ chmod +x /usr/local/sbin/chart-web`);
         await page.reload();
         await expect(page.locator('li').first()).toContainText('fehlgeschlagen');
       } else {
-        await page.getByRole('button', { name: 'Auftrag abbrechen' }).click();
-        await page.getByRole('button', { name: 'Abbruch bestätigen' }).click();
+        await cancelJob(page);
         await expect(page.locator('li').first()).toContainText('Abgebrochen');
       }
       cleaned(job);
@@ -182,8 +179,7 @@ test('Ben bricht seinen wartenden Auftrag ab und Anna beendet die laufende Verar
     await expect(page.getByText(/Warteschlange · Platz 1/)).toBeVisible();
     web('rm -f /usr/local/sbin/chart-race');
     await tryEscape(anna, 'Hörverlauf wird ausgewertet');
-    await anna.getByRole('button', { name: 'Auftrag abbrechen' }).click();
-    await anna.getByRole('button', { name: 'Abbruch bestätigen' }).click();
+    await cancelJob(anna);
     await expect(anna.locator('li').first()).toContainText('Abgebrochen');
     await expect(anna.getByRole('link', { name: 'ZIP herunterladen' })).toHaveCount(0);
     cleaned(running);
@@ -254,8 +250,7 @@ test('Erneute Anmeldung zeigt den nächsten Ablauf zuerst und den laufenden Auft
     const files = await download(page, first);
     expect(Object.keys(files).sort()).toEqual(['songs-30/Songs.html', 'songs-30/winners.csv']);
     expect(Buffer.from(files['songs-30/winners.csv']).toString()).toContain(';West;Welle;');
-    await rows.first().getByRole('button', { name: 'Auftrag abbrechen' }).click();
-    await page.getByRole('button', { name: 'Abbruch bestätigen' }).click();
+    await cancelJob(rows.first());
     await expect(rows.last()).toContainText('Abgebrochen');
   } finally {
     release();
@@ -366,8 +361,7 @@ test('Von zwei gleichzeitigen Starts nimmt die Anwendung nur einen an', async ({
     await expect(rejected.getByText(/Dein Auftrag wartet noch oder läuft|Dein Upload läuft noch/)).toBeVisible();
     await page.reload();
     await expect(page.locator('li')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Auftrag abbrechen' }).click();
-    await page.getByRole('button', { name: 'Abbruch bestätigen' }).click();
+    await cancelJob(page);
     await expect(page.locator('li')).toContainText('Abgebrochen');
   } finally {
     release();
@@ -393,8 +387,7 @@ test('Annas sechster Auftrag ist erst eine Stunde nach der ersten Annahme mögli
     await expect(page.getByText(/spotify.zip/)).toBeVisible();
     await status.click();
     await expect(page.getByRole('listitem').getByRole('heading')).toBeFocused();
-    await page.getByRole('button', { name: 'Auftrag abbrechen' }).click();
-    await page.getByRole('button', { name: 'Abbruch bestätigen' }).click();
+    await cancelJob(page);
     await expect(page.getByText('Abgebrochen', { exact: true })).toBeVisible();
     await expect(status).toBeHidden();
     await expect(extra).toBeChecked();

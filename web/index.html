@@ -192,6 +192,7 @@
   const message = form.querySelector('[role=status]');
   const interruption = form.querySelector('#interruption');
   let checking;
+  let acceptedUrl;
   const views = form.querySelector('#views');
   const outputs = form.querySelector('#outputs');
   function fileError(text) {
@@ -200,6 +201,7 @@
   }
   file.onchange = () => {
     const zip = file.files[0];
+    fileError(zip?.size > 95_000_000 ? 'Wähle eine kleinere ZIP mit höchstens 95 MB.' : '');
     const action = zip ? 'ändern' : 'auswählen';
     file.setAttribute('aria-label', 'Spotify-ZIP ' + action);
     form.querySelector('.picker b').textContent = 'Datei ' + action;
@@ -235,11 +237,10 @@
     button.textContent = years || (film && count > 1) ? 'Filme starten'
       : film ? 'Film starten' : 'Auswertung starten';
     const tooLarge = file.files[0]?.size > 95_000_000;
-    fileError(tooLarge ? 'Wähle eine kleinere ZIP mit höchstens 95 MB.' : '');
     form.querySelector('#views-error').textContent = count ? '' : 'Wähle mindestens eine Ansicht.';
     form.querySelector('#outputs-error').textContent = formats.size ? '' : 'Wähle mindestens eine Ausgabe.';
-    message.textContent = tooLarge ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.' : '';
-    button.disabled = Boolean(checking) || tooLarge || !count || !formats.size;
+    if (!acceptedUrl) message.textContent = tooLarge ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.' : '';
+    button.disabled = Boolean(checking || acceptedUrl) || tooLarge || !count || !formats.size;
   }
   outputs.onchange = validateSelection;
   const example = document.querySelector('#example');
@@ -425,12 +426,10 @@
     const details = event.target.closest('details');
     if (details && event.target === form.querySelector('input:invalid')) details.open = true;
   }, true);
-  let acceptedUrl;
-  form.addEventListener('input', () => { acceptedUrl = null; });
   form.onsubmit = async event => {
     event.preventDefault();
     if (button.disabled) return;
-    acceptedUrl = null;
+    fileError('');
     const receipt = document.querySelector('#receipt');
     if (receipt) {
       receipt.previousElementSibling.removeAttribute('aria-describedby');
@@ -471,7 +470,7 @@
       refresh();
     } finally {
       views.disabled = outputs.disabled = file.disabled = false;
-      button.disabled = Boolean(checking);
+      button.disabled = Boolean(checking || acceptedUrl);
     }
   };
 
@@ -535,6 +534,10 @@
     draft.scrollIntoView({ block: 'center' });
   }
 
+  function isActive(job) {
+    return job.state === 'waiting' || job.state === 'running';
+  }
+
   function showActions(row, job) {
     if (job.state === 'failed' || job.state === 'cancelled') {
       const hint = document.createElement('p');
@@ -547,7 +550,7 @@
       retry.onclick = () => prepareDraft(job);
       row.append(retry);
     }
-    if (['waiting', 'running'].includes(job.state)) {
+    if (isActive(job)) {
       const controls = document.querySelector('#cancellation').content.cloneNode(true);
       const [cancel, keep, confirm] = controls.querySelectorAll('button');
       const dialog = controls.querySelector('dialog');
@@ -625,7 +628,13 @@
   }
 
   function expire(entry) {
-    if (entry.content.contains(document.activeElement)) entry.heading.focus();
+    const focused = entry.row.contains(document.activeElement);
+    if (location.hash === '#' + entry.heading.id) history.replaceState(null, '', location.pathname);
+    entry.heading.removeAttribute('id');
+    entry.heading.removeAttribute('aria-describedby');
+    entry.heading.textContent = 'Auftrag abgelaufen';
+    entry.row.replaceChildren(entry.heading, entry.status);
+    if (focused) entry.heading.focus();
     entry.content.replaceChildren();
     entry.status.textContent = 'Downloadfrist abgelaufen. Lade deinen Hörverlauf erneut hoch, um einen neuen Auftrag zu starten.';
     entry.mode = 'expired';
@@ -653,7 +662,7 @@
   }
 
   function priority(job) {
-    if (['waiting', 'running', 'saving'].includes(job.state)) return 0;
+    if (isActive(job) || job.state === 'saving') return 0;
     return job.state === 'done' ? 1 : 2;
   }
 
@@ -686,9 +695,10 @@
       if (!rows.has(job.url)) rows.set(job.url, createRow(job));
       const entry = rows.get(job.url);
       const { row, heading, status, content } = entry;
+      if (entry.mode === 'expired') return;
       const text = describe(job);
       if (text !== status.textContent) status.textContent = text;
-      const mode = ['waiting', 'running'].includes(job.state) ? 'active' : job.state;
+      const mode = isActive(job) ? 'active' : job.state;
       if (entry.mode !== mode) {
         const focused = content.contains(document.activeElement);
         content.querySelector('dialog[open]')?.close();
@@ -711,10 +721,12 @@
   }
 
   function updateUpload(jobs) {
-    const active = jobs.find(job => ['waiting', 'running'].includes(job.state));
+    const active = jobs.find(isActive);
     const link = document.querySelector('#active-job');
+    if (!active && link === document.activeElement) rows.get(link.hash.slice(1))?.heading.focus();
     link.hidden = !active;
     if (active) link.href = '#' + active.url;
+    else link.removeAttribute('href');
 
     if (checking) {
       interruption.textContent = jobs.some(job => !checking.has(job.url))
@@ -724,7 +736,7 @@
       validateSelection();
     }
     const entry = rows.get(acceptedUrl);
-    if (!entry) return;
+    if (!entry || entry.mode === 'expired') return;
     const receipt = document.createElement('p');
     receipt.id = 'receipt';
     receipt.textContent = message.textContent + ' Ab Abschluss hast du eine Stunde Zeit für den Download.';
@@ -734,6 +746,7 @@
     history.replaceState(null, '', '#' + acceptedUrl);
     entry.heading.focus();
     acceptedUrl = null;
+    validateSelection();
   }
 
   const offline = document.querySelector('#offline');
@@ -775,8 +788,8 @@
       offline.hidden = true;
       showJobs(jobs);
       updateUpload(jobs);
-      if (!jobs.length) return;
-      const delay = Math.min(...jobs.map(job => job.state === 'saving' ? 1500 : job.expiresInMs ?? 1500));
+      if (!jobs.length && !acceptedUrl) return;
+      const delay = acceptedUrl ? 1500 : Math.min(...jobs.map(job => job.state === 'saving' ? 1500 : job.expiresInMs ?? 1500));
       timer = setTimeout(refresh, delay);
       return;
     } catch (error) {
