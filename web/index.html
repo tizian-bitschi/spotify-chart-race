@@ -5,68 +5,105 @@
 <title>Meine Spotify-Charts</title>
 <style>
   :root { color-scheme: dark; font: 100%/1.5 system-ui, sans-serif; background: #101413; color: #fafafa }
-  body { margin: auto; max-width: 60rem; padding: 0 6vw; overflow-wrap: anywhere }
-  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-           gap: .75rem; padding: 1.25rem 0; border-bottom: 1px solid #33413b }
-  strong { display: flex; align-items: center; gap: .7rem }
-  svg { color: #1ed760 }
-  span { font-size: .9rem; color: #c4cfca }
-  h1 { font-size: clamp(2rem, 7vw, 4rem); line-height: 1.1; letter-spacing: -.04em }
-  form { max-width: 32rem; display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) }
-  fieldset { display: grid; min-width: 0; gap: .75rem; border: 1px solid #33413b; border-radius: .75rem }
-  input { accent-color: #1ed760 }
-  label { font-weight: 700 }
-  details { margin-left: 1.5rem; min-width: 0 }
-  summary { cursor: pointer; color: #1ed760 }
-  details label { display: grid; margin: .75rem 0; font-weight: 500; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
-  details input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #536059; min-width: 0 }
+  * { box-sizing: border-box }
+  body { margin: auto; width: min(1160px, 100% - 32px); padding-bottom: 3rem; overflow-wrap: anywhere }
+  header, nav, strong, label, .picker, a { display: flex; align-items: center; gap: .75rem }
+  header { flex-wrap: wrap; justify-content: space-between; padding: 1rem 0; border-bottom: 1px solid #425249 }
+  nav { flex-wrap: wrap; column-gap: 1.5rem }
+  a, svg, summary { color: #54ed8a }
+  a { width: fit-content; text-underline-offset: .25em }
+  span, p { font-size: .875rem; color: #c4cfca; margin: 0 }
+  h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; letter-spacing: -.04em; margin: .65em 0 }
+  form, .options, .order { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem }
+  fieldset, .order { margin: 0; min-width: 0; padding: 1rem; border: 1px solid #425249; border-radius: .75rem }
+  fieldset { padding-top: .5rem }
+  legend, h2 { font-size: 1.375rem; font-weight: 700 }
+  .order { background: #19241f; align-self: start }
+  .order h2 { margin: 0 }
+  #selection { font-weight: 600; white-space: pre-line }
+  input { accent-color: #54ed8a }
+  label, a, summary, input:not([type=checkbox]), button, select, textarea { min-height: 44px }
+  :focus-visible { outline: 3px solid #ffdc7f; outline-offset: 3px }
+  label, summary, button, input[type=checkbox] { cursor: pointer }
+  input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 0 }
+  .picker { margin-top: .75rem; flex-wrap: wrap }
+  .picker label { position: relative; background: #d7e5df; border-radius: 2rem; padding: .5rem 1rem; color: #101413; font-weight: 650 }
+  .picker label:has(:focus-visible) { outline: 3px solid #ffdc7f; outline-offset: 3px }
+  #history { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+  #file-error, [role=status] { color: #ffcf95 }
+  #file-error:empty, [role=status]:empty { display: none }
+  #filename { min-width: 0 }
+  details { margin-left: 2rem; min-width: 0 }
+  summary { line-height: 44px }
+  details label { display: grid; margin: .75rem 0; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
+  details input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #81958b; min-width: 0 }
   textarea { resize: vertical }
   input, button, select, textarea { font: inherit; max-width: 100% }
-  button, input::file-selector-button {
-    font: inherit; font-weight: 650; color: #101413; background: #1ed760;
-    padding: .8rem 1.25rem; border: 0; border-radius: 2rem; cursor: pointer
-  }
-  input::file-selector-button { background: #d7e5df; margin-right: .75rem }
-  button:disabled { opacity: .6; cursor: not-allowed }
+  button { font-weight: 650; color: #101413; background: #54ed8a; padding: .8rem 1.25rem; border: 0; border-radius: 2rem }
+  button:disabled { background: #91a299; cursor: not-allowed }
   ol { padding: 0; list-style: none }
-  li { border-top: 1px solid #33413b; padding: 1rem 0 }
-  a { color: #1ed760 }
-  p { color: #c4cfca; margin: 0 }
+  li { border-top: 1px solid #425249; padding: 1rem 0 }
+  @media (min-width: 960px) {
+    form { grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 32px }
+    .order { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto }
+  }
+  @media (max-height: 600px) {
+    .order { position: static; max-height: none; gap: .75rem }
+    header, h1 { margin: 0; padding: .5rem 0 }
+  }
 </style>
-<header>
+<header data-user="{{user}}">
   <strong>
     <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="4" stroke-linecap="round">
       <path d="M4 13v6 M12 4v24 M20 10v12 M28 7v18"/>
     </svg>
     Spotify-Charts
   </strong>
+  <nav><a href="#create">Erstellen</a><a href="#jobs">Meine Aufträge</a></nav>
   <span>Angemeldet als {{user}}</span>
 </header>
 <main>
   <h1>Meine Charts</h1>
-  <form>
-    <label for="history">Spotify-ZIP mit erweitertem Hörverlauf</label>
-    <input id="history" type="file" accept=".zip,application/zip" required>
-    <fieldset>
-      <legend>Ansichten</legend>
-      <label><input type="checkbox" name="view" value="songs-30" checked> Song-Top-10 · 30 Tage</label>
-      <label><input type="checkbox" name="view" value="songs-7"> Song-Top-10 · 7 Tage</label>
-      <label><input type="checkbox" name="view" value="artists-30"> Artist-Top-10 · 30 Tage</label>
-      <label><input type="checkbox" name="view" value="artists-bars"> Gesamtwertung der Artists · Balken</label>
-      <label><input type="checkbox" name="view" value="artists-lines"> Gesamtwertung der Artists · Linien</label>
-    </fieldset>
-    <fieldset id="outputs">
-      <legend>Ausgaben je Ansicht</legend>
-      <label><input type="checkbox" name="output" value="film" checked> MP4-Gesamtfilm</label>
-      <label><input type="checkbox" name="output" value="years"> MP4-Jahresfilme</label>
-      <label><input type="checkbox" name="output" value="html"> Interaktive HTML-Ansicht (offline)</label>
-      <label><input type="checkbox" name="output" value="csv"> CSV-Tabelle</label>
-    </fieldset>
-    <button>Auswertung starten</button>
-    <p role="status"></p>
+  <form id="create">
+    <div class="options">
+      <fieldset>
+        <legend>Hörverlauf</legend>
+        <p id="file-help">Wähle den erweiterten Spotify-Export als ZIP mit Streaming_History_Audio*.json (maximal 95&nbsp;MB).</p>
+        <div class="picker">
+          <label><b>Datei auswählen</b>
+            <input id="history" type="file" aria-label="Spotify-ZIP auswählen" aria-describedby="file-help filename file-error" accept=".zip,application/zip" required>
+          </label>
+          <span id="filename"></span>
+        </div>
+        <p id="file-error"></p>
+      </fieldset>
+      <fieldset id="views">
+        <legend>Ansichten</legend>
+        <label><input type="checkbox" name="view" value="songs-30" checked> Song-Top-10 · 30 Tage</label>
+        <label><input type="checkbox" name="view" value="songs-7"> Song-Top-10 · 7 Tage</label>
+        <label><input type="checkbox" name="view" value="artists-30"> Artist-Top-10 · 30 Tage</label>
+        <label><input type="checkbox" name="view" value="artists-bars"> Gesamtwertung der Artists · Balken</label>
+        <label><input type="checkbox" name="view" value="artists-lines"> Gesamtwertung der Artists · Linien</label>
+      </fieldset>
+      <fieldset id="outputs">
+        <legend>Ausgaben je Ansicht</legend>
+        <label><input type="checkbox" name="output" value="film" checked> MP4-Gesamtfilm</label>
+        <label><input type="checkbox" name="output" value="years"> MP4-Jahresfilme</label>
+        <label><input type="checkbox" name="output" value="html"> Interaktive HTML-Ansicht (offline)</label>
+        <label><input type="checkbox" name="output" value="csv"> CSV-Tabelle</label>
+      </fieldset>
+    </div>
+    <section class="order" aria-labelledby="order-title">
+      <h2 id="order-title">Zusammenfassung</h2>
+      <div id="selection"></div>
+      <p>Erst beim Start lädst du die ZIP auf den Server hoch. Dort werten wir deinen Hörverlauf aus. Für Filme rufen wir Bilder und Hörproben bei Spotify ab.</p>
+      <button>Auswertung starten</button>
+      <p>Nach Fertigstellung hast du eine Stunde Zeit für den Download. Danach löschen wir die ZIP.</p>
+      <p role="status"></p>
+    </section>
   </form>
-  <h2>Meine Aufträge</h2>
-  <p>Nach dem Upload kannst du die Seite schließen und später wiederkommen.</p>
+  <h2 id="jobs">Meine Aufträge</h2>
+  <p>Die ZIP steht nach Fertigstellung eine Stunde zum Download bereit.</p>
   <p id="offline"></p>
   <ol aria-live="polite"></ol>
 </main>
@@ -96,10 +133,32 @@
   const file = form.querySelector('input');
   const button = form.querySelector('button');
   const message = form.querySelector('[role=status]');
-  const views = form.querySelector('fieldset');
+  const views = form.querySelector('#views');
   const outputs = form.querySelector('#outputs');
+  function fileError(text) {
+    form.querySelector('#file-error').textContent = text;
+    file.setAttribute('aria-invalid', String(Boolean(text)));
+  }
+  file.onchange = () => {
+    const zip = file.files[0];
+    const action = zip ? 'ändern' : 'auswählen';
+    file.setAttribute('aria-label', 'Spotify-ZIP ' + action);
+    form.querySelector('.picker b').textContent = 'Datei ' + action;
+    form.querySelector('#filename').textContent = zip
+      ? zip.name + ' · ' + zip.size.toLocaleString('de-DE') + ' Byte' : '';
+    validateSelection();
+  };
   function validateSelection() {
-    const error = !views.querySelector('[name=view]:checked') ? 'Wähle mindestens eine Ansicht.'
+    const selected = [...views.querySelectorAll('[name=view]:checked')].map(choice => {
+      const ranking = form.elements.namedItem(choice.value + '.ranking');
+      return choice.labels[0].textContent.trim() + ' · ' + (ranking?.selectedOptions[0].textContent ?? 'Zeitwertung');
+    });
+    const formats = [...outputs.querySelectorAll(':checked')].map(choice => choice.labels[0].textContent.trim());
+    form.querySelector('#selection').textContent = [...selected, formats.join(', ')].join('\n');
+    const tooLarge = file.files[0]?.size > 95_000_000;
+    fileError(tooLarge ? 'Wähle eine kleinere ZIP mit höchstens 95 MB.' : '');
+    const error = tooLarge ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.'
+      : !views.querySelector('[name=view]:checked') ? 'Wähle mindestens eine Ansicht.'
       : !outputs.querySelector(':checked') ? 'Wähle mindestens eine Ausgabe.' : '';
     message.textContent = error;
     button.disabled = Boolean(error);
@@ -112,6 +171,7 @@
       const rule = details.querySelector('p');
       const timeRule = rule.textContent;
       ranking.onchange = () => {
+        validateSelection();
         const plays = ranking.value === 'plays';
         details.querySelector('[name$=".cap"]').disabled = plays;
         rule.textContent = plays ? 'Anzahlwertung ab 30 Sekunden Hördauer, ohne übersprungene Songs.' : timeRule;
@@ -133,19 +193,25 @@
   }, true);
   form.onsubmit = async event => {
     event.preventDefault();
+    if (button.disabled) return;
     const params = new URLSearchParams(new FormData(form));
     button.disabled = views.disabled = outputs.disabled = file.disabled = true;
-    message.textContent = 'ZIP wird hochgeladen …';
+    message.textContent = 'ZIP wird hochgeladen und geprüft. Lass die Seite geöffnet.';
     try {
       const response = await fetch('/charts?' + params, {
         method: 'POST', headers: {'Content-Type': 'application/zip'}, body: file.files[0],
       });
       if (!response.ok && response.headers.get('Content-Type')?.startsWith('text/plain')) {
         message.textContent = await response.text();
+        if (response.status === 400 && /ZIP|Audio/i.test(message.textContent)) {
+          fileError(message.textContent);
+          file.disabled = false;
+          file.focus();
+        }
         return;
       }
       if (response.status !== 202) throw new Error();
-      message.textContent = 'Auftrag angenommen.';
+      message.textContent = 'Auftrag angenommen. Du kannst die Seite schließen.';
       refresh();
     } catch {
       message.textContent = 'Upload fehlgeschlagen. Prüfe unten, ob der Auftrag angekommen ist.';
