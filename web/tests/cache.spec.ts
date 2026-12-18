@@ -16,7 +16,7 @@ test('Ben nutzt Annas Cover, Porträt und Hörprobe nach dem Abbruch erneut', as
       if (artist) {
         await goToStep(account, 'Charts');
         await account.getByRole('checkbox', { name: /Artist-Top-10/ }).check();
-        await account.locator('[value=songs-30]').uncheck();
+        await account.getByRole('checkbox', { name: /Song.*30 Tage/ }).uncheck();
       }
       await submitDraft(account);
       const row = account.getByRole('region', { name: 'Meine Aufträge' }).getByRole('listitem').first();

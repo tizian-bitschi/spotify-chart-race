@@ -17,7 +17,7 @@ test('Artist-Filme behalten die Dezemberwertung bis zum Führungswechsel im Janu
     wiedergabe('2024-01-10', 'Ost', 'Flut', 120000, 'b'.repeat(22)),
   ]));
   await goToStep(page, 'Charts');
-  await page.locator('[value=songs-30]').uncheck();
+  await page.getByRole('checkbox', { name: /Song.*30 Tage/ }).uncheck();
   for (const label of [/Artist-Top-10/, /Balken/, /Linien/]) await page.getByRole('checkbox', { name: label }).check();
   await goToStep(page, 'Ausgabe');
   for (const label of [/Jahresfilme/, /CSV/]) await page.getByRole('checkbox', { name: label }).check();
