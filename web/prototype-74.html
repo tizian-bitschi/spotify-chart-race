@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#74 · Charts vergleichen</title>
+<style>
+body{max-width:940px;margin:auto;padding:1rem;background:#111119;color:#fafafa;font:16px/1.5 system-ui}
+section{padding:1rem;margin:1rem 0;background:#20202e;border-radius:12px}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(1.6rem,4vw,2.4rem)}h2{font-size:1.15rem}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:1rem}
+dt,small{color:#c3c3cf}dd{overflow-wrap:anywhere;margin:0;font-weight:600}
+button{color:inherit;background:transparent;border:1px solid #878797;padding:.55rem .8rem;border-radius:8px;font:inherit;cursor:pointer;margin:.2rem}
+button:disabled{opacity:.55;cursor:default}
+strong,output{color:#68edb4}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:#111119;background:#68edb4}
+</style>
+<small>WEGWERFPROTOTYP · #74 · Lokale Simulation ohne echte Dateien oder Netzwerk</small>
+<h1>Charts vergleichen</h1>
+<p>Ändert ein Blick auf eine andere Ansicht die Auswahl oder den betrachteten Tag?</p>
+<section><h2>Aktueller Stand</h2><output id="message"></output><dl id="fields"></dl></section>
+<section><h2>Frei ausprobieren</h2><div id="actions"></div></section>
+<section><h2>Geführte Abläufe</h2><p>Ein Klick auf den Titel startet den Ablauf von vorne.</p>
+<div id="tabs"></div><p id="description"></p><div id="steps"></div></section>
+<p><strong>Ergebnis</strong> Der Tag bleibt erhalten. Nur die Auswahl bestimmt die Ergebnisordner. Ohne Auswahl ist der nächste Schritt gesperrt.</p>
+<script>
+const exampleSongs = [
+    { name: 'Schnee', artist: 'Ost', color: '#bba4ff', key: 'f8eecb401d6013d3', cover: 'rings', minutes: [
+      12, 8, 24, 20, 16, 20, 28, 12,  20, 16, 20, 24, 16, 16, 24, 24,
+      16, 24, 28, 16, 24, 16, 20, 23,  4, 8, 12, 8, 4, 8, 4,
+    ] },
+    { name: 'Echo', artist: 'Nord', color: '#8cbaff', key: '712e6afc5fc84aaa', cover: 'fan', minutes: [
+      24, 20, 20, 24, 12, 24, 20, 16,  12, 12, 16, 12, 8, 20, 12, 8,
+      24, 16, 20, 24, 20, 20, 16, 20,  24, 28, 24, 16, 28, 24, 20,
+    ] },
+    { name: 'Komet', artist: 'Süd', color: '#ffcf64', key: '425e764b74f76c00', cover: 'spiral', minutes: [
+      16, 28, 20, 16, 24, 24, 20, 12,  16, 20, 20, 20, 16, 12, 20, 16,
+      12, 8, 16, 12, 8, 12, 12, 12,  16, 20, 12, 16, 20, 24, 24,
+    ] },
+    { name: 'Tau', artist: 'West', color: '#71dfcb', key: '755d4f88e9d0e345', cover: 'bow', minutes: [
+      20, 8, 12, 16, 8, 16, 12, 8,  12, 16, 16, 8, 20, 12, 16, 12,
+      16, 8, 12, 16, 12, 12, 8, 16,  8, 8, 16, 16, 16, 8, 12,
+    ] },
+    { name: 'Flut', artist: 'West', color: '#ff9977', key: 'e79b79a5b678c470', cover: 'wave', minutes: [
+      8, 12, 8, 16, 12, 12, 8, 4,  8, 4, 12, 4, 8, 8, 12, 4,
+      16, 24, 20, 16, 28, 24, 16, 27,  28, 20, 28, 24, 16, 28, 24,
+    ] },
+    { name: 'Mond', artist: 'Mitte', color: '#ec99ca', key: 'dd10d0cb1362388a', cover: 'sun', minutes: [
+      4, 8, 8, 8, 8, 8, 12, 4,  8, 12, 8, 12, 8, 4, 8, 4,
+      12, 4, 4, 8, 8, 8, 8, 4,  12, 8, 4, 8, 4, 12, 8,
+    ] },
+  ];
+  function exampleRanking(view, day, plays = false) {
+    const songs = view.startsWith('songs-');
+    const days = view === 'songs-7' ? 7 : view.endsWith('-30') ? 30 : day;
+    const count = songs && plays;
+    const entries = new Map();
+    for (const song of exampleSongs) {
+      const { artist, color } = song;
+      const name = songs ? song.name : artist;
+      const entry = entries.get(name) ?? {
+        name, artist, color, cover: song.cover, key: songs ? song.key : name.toLowerCase(), value: 0, secondary: 0,
+      };
+      for (const minutes of song.minutes.slice(Math.max(0, day - days), day)) {
+        const repetitions = Math.ceil(minutes / 4);
+        entry.value += count ? repetitions : minutes;
+        entry.secondary += count ? minutes : repetitions;
+      }
+      entries.set(name, entry);
+    }
+    return [...entries.values()].sort((a, b) =>
+      b.value - a.value || b.secondary - a.secondary || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  }
+
+
+
+
+const labels={'songs-30':'Songs · 30 Tage','songs-7':'Songs · 7 Tage','artists-30':'Artists · 30 Tage','artists-bars':'Artists · Balken','artists-lines':'Artists · Linien'}
+const initial={day:24,chosen:['songs-30'],view:'songs-30'}
+function transition(s,a){
+ if(a==='reset') return [initial,'Neuer Durchlauf.']
+ if(a==='next') return [s,s.chosen.length?'Die Ausgabe erhält alle gewählten Ansichten.':'Wähle mindestens eine Ansicht.']
+ if(a==='day') return [{...s,day:s.day===24?31:24},'Tag für alle Beispiele geändert.']
+ const [op,key]=a.split('/')
+ if(op==='see') return [{...s,view:key},'Beispiel geöffnet. Die Auswahl bleibt gleich.']
+ const add=!s.chosen.includes(key)
+ const chosen=Object.keys(labels).filter(k=>k===key?add:s.chosen.includes(k))
+ return [{...s,chosen,view:add?key:chosen[0]??null},add?'Ansicht hinzugefügt.':'Ansicht entfernt.']
+}
+const actions={}
+for(const [key,name] of Object.entries(labels)){
+ actions['see/'+key]='Ansehen · '+name
+ actions['toggle/'+key]='An-/abwählen · '+name
+}
+Object.assign(actions,{day:'24. / 31. Januar',next:'Weiter zur Ausgabe',reset:'Zurücksetzen'})
+const scenarios=[
+ ['Vergleichen','Vergleiche die Song-Wertungsfenster am 31. Januar. Prüfe danach die Ordner.',['day','see/songs-7','see/songs-30','next']],
+ ['Gesamtwertung','Vergleiche Balken und Linien am selben Tag. Füge nur die Linien zur ZIP hinzu.',['see/artists-bars','see/artists-lines','toggle/artists-lines','see/songs-7','next']],
+ ['Leere Auswahl','Entferne beide Ansichten und prüfe die Sperre.',['toggle/artists-lines','toggle/artists-lines','toggle/songs-30','next','toggle/artists-30','next']]
+]
+</script>
+<script>
+let state=initial, selected=-1, position=0
+const el=id=>document.getElementById(id)
+function button(id,title,click){
+ const b=document.createElement('button')
+ b.textContent=title
+ b.onclick=click
+ el(id).append(b)
+ return b
+}
+function draw(note){
+ el('message').textContent=note
+ const s=state
+
+ const top=s.view?exampleRanking(s.view,s.day).slice(0,5):[]
+ const fields={
+ 'Tagesstand':s.day+'. Januar',
+ 'Vorschau':s.view?labels[s.view]+(s.chosen.includes(s.view)?' · ausgewählt':' · nicht ausgewählt'):'Keine Ansicht',
+ 'Top 5 im Beispiel':top.map((e,i)=>(i+1)+'. '+e.name+' '+e.value+' Min.').join(' · ')||'–',
+ 'Beispiel wechseln':s.chosen.length>1?s.chosen.map(k=>labels[k]).join(' / '):'Ausgeblendet',
+ 'Ergebnisordner':s.chosen.map(k=>k+' · Top '+(k==='artists-lines'||k==='artists-bars'?30:10)).join(' / ')||'Keine',
+ 'Weiter':s.chosen.length?'Freigegeben':'Wähle mindestens eine Ansicht.'}
+ if(s.view==='artists-lines') fields['Linie von West · Minuten']=Array.from({length:s.day},(_,i)=>exampleRanking(s.view,i+1).find(r=>r.name==='West').value).join(' → ')
+ el('fields').innerHTML=Object.entries(fields).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+ Array.from(el('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+ el('steps').replaceChildren()
+ const scenario=scenarios[selected]
+ el('description').textContent=scenario?.[1]??'Wähle einen Ablauf.'
+ scenario?.[2].forEach((a,i)=>{
+   button('steps',(i<position?'✓ ':i+1+'. ')+actions[a],()=>{position++;run(a)}).disabled=i!==position
+ })
+}
+function run(a){
+ const [next,note]=transition(state,a)
+ state=next
+ draw(note)
+}
+Object.entries(actions).forEach(([a,title])=>button('actions',title,()=>{selected=-1;run(a)}))
+scenarios.forEach(([title],i)=>button('tabs',title,()=>{selected=i;position=0;run('reset')}))
+el('tabs').firstChild.click()
+</script>
+</html>
