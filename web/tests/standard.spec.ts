@@ -3,7 +3,7 @@ import { readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
 import { layouts } from './acceptance';
-import { chooseFile, goToStep, download, submit, test, upload } from './jobs';
+import { chooseFile, goToStep, download, submitDraft, test, upload } from './jobs';
 import { expectYearChangeFilm, yearChangeHistory } from './leader';
 import { login } from './login';
 import { web } from './web';
@@ -96,7 +96,7 @@ test('Zu große ZIP lokal ablehnen, fehlenden Audio-Hörverlauf korrigieren', as
   await settings.click();
   const ranking = page.getByRole('combobox', { name: 'Wertung' });
   await ranking.selectOption('plays');
-  await settings.click();
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
   await goToStep(page, 'Hörverlauf');
   const posts: string[] = [];
   page.on('request', r => { if (r.method() === 'POST') posts.push(r.url()); });
@@ -114,23 +114,25 @@ test('Zu große ZIP lokal ablehnen, fehlenden Audio-Hörverlauf korrigieren', as
   await expect(picker).toBeFocused();
   await expect(picker).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByRole('alert')).toContainText('Audio');
-  await expect(page.getByRole('listitem')).toHaveCount(0);
+
   await expect(page.getByRole('button', { name: 'Charts', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Prüfen', exact: true })).toBeDisabled();
   await expect(picker).toHaveAttribute('aria-invalid', 'true');
   await expect(picker).toHaveAccessibleDescription(/Audio/);
-  await chooseFile(page, historyZip(yearChangeHistory));
-  await goToStep(page, 'Charts');
-  await settings.click();
-  await expect(ranking).toHaveValue('plays');
-  await settings.click();
-  await goToStep(page, 'Ausgabe');
-  await page.getByLabel(/Gesamtfilm/).uncheck();
-  await page.getByLabel(/CSV/).check();
-  const job = await submit(page, historyZip([
+  await page.getByRole('link', { name: 'Meine Aufträge' }).click();
+  await expect(page.getByRole('listitem')).toHaveCount(0);
+  await chooseFile(page, historyZip([
     wiedergabe('2024-01-01', 'West', 'Welle', 30000),
     { ...wiedergabe('2024-01-01', 'Ost', 'Flut', 31000), skipped: true },
   ]));
+  await goToStep(page, 'Charts');
+  await settings.click();
+  await expect(ranking).toHaveValue('plays');
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
+  await goToStep(page, 'Ausgabe');
+  await page.getByLabel(/Gesamtfilm/).uncheck();
+  await page.getByLabel(/CSV/).check();
+  const job = await submitDraft(page);
   const files = await download(page, job);
   expect(Object.keys(files)).toEqual(['songs-30/winners.csv']);
   const leaders = new TextDecoder().decode(files['songs-30/winners.csv']);

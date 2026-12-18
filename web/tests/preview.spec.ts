@@ -91,6 +91,7 @@ for (const width of [1280, 320]) {
     }
     await page.getByRole('button', { name: /Anpassen.*Song.*30 Tage/ }).click();
     await page.getByRole('combobox', { name: 'Wertung' }).selectOption('plays');
+    await page.getByRole('button', { name: 'Übernehmen' }).click();
     await expect(example.getByRole('heading')).toHaveText('Songs · 30 Tage');
     await expect(rows.first()).toHaveText('1 Echo 140 Wiedergaben');
   });
