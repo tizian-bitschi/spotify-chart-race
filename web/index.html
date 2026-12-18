@@ -1126,7 +1126,7 @@
 
   const rows = new Map();
   function showJobs(jobs) {
-    const list = document.querySelector('ol');
+    const list = orders.querySelector('ol');
     jobs.sort((a, b) => priority(a) - priority(b) ||
       (a.state === 'done' ? a.expiresInMs - b.expiresInMs : 0));
     const present = new Set(jobs.map(job => job.url));

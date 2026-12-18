@@ -28,11 +28,12 @@ export async function exportFilms(signIn: () => Promise<Page>, folder: string) {
   console.log(zip.length, 'Byte ZIP,', Buffer.byteLength(JSON.stringify(yearChangeHistory)), 'Byte entpackt');
   const start = Date.now();
   const job = await submitDraft(page);
-  await expect(page.getByRole('listitem').first()).toContainText('Filmproduktion · Rendering läuft', { timeout: 30000 });
+  const orders = page.getByRole('region', { name: 'Meine Aufträge' });
+  await expect(orders.getByRole('listitem').first()).toContainText('Filmproduktion · Rendering läuft', { timeout: 30000 });
   await page.close();
   const again = await signIn();
   await again.getByRole('link', { name: 'Meine Aufträge' }).click();
-  const row = again.getByRole('listitem').first();
+  const row = again.getByRole('region', { name: 'Meine Aufträge' }).getByRole('listitem').first();
   await expect(row).toContainText(/Fertig|fehlgeschlagen/, { timeout: 600000 });
   await expect(row).toContainText('Fertig');
   console.log(Date.now() - start, 'ms vom Upload bis Fertig');

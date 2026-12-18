@@ -16,7 +16,9 @@ for (const [device, viewport] of Object.entries(layouts)) {
     await page.setViewportSize(viewport);
     await login(page, 'ben');
     await page.getByRole('link', { name: 'Meine Aufträge' }).click();
-    await expect(page.getByRole('listitem')).toHaveCount(0);
+    const orders = page.getByRole('region', { name: 'Meine Aufträge' });
+    await expect(orders).toBeVisible();
+    await expect(orders.getByRole('listitem')).toHaveCount(0);
     expect(await page.evaluate(async url => (await fetch(url + '/download')).status, job)).toBe(404);
   });
 }
