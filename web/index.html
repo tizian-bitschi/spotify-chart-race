@@ -154,6 +154,15 @@
     }
   };
 
+  function jobHeading(job) {
+    if (!job.views?.length || !job.outputs?.length) {
+      return 'Angenommen am ' + new Date(job.created).toLocaleString('de-DE');
+    }
+    const names = job.views.map(view => form.querySelector('input[value="' + view + '"]').labels[0].textContent.trim());
+    const formats = { film: 'MP4-Gesamtfilm', years: 'MP4-Jahresfilme', html: 'HTML', csv: 'CSV' };
+    return names.join(', ') + ' · ' + job.outputs.map(output => formats[output]).join(', ');
+  }
+
   function show(job) {
     const row = document.createElement('li');
     const time = new Date(job.created).toLocaleString('de-DE');
@@ -169,7 +178,11 @@
         ? 'MP4-Export fehlgeschlagen. Die gesamte Tonspur fehlt. Versuche es mit HTML oder CSV ohne Film.'
         : 'Auswertung fehlgeschlagen. Prüfe, ob das Spotify-ZIP den erweiterten Hörverlauf und Wiedergaben über 30 Sekunden enthält. Lade das ZIP für einen neuen Versuch erneut hoch.',
     };
-    row.textContent = time + ' · ' + state[job.state];
+    const heading = document.createElement('h3');
+    heading.textContent = jobHeading(job);
+    row.append(heading);
+    if (job.views?.length && job.outputs?.length) row.append('Angenommen am ' + time + ' · ');
+    row.append(state[job.state]);
     if (['waiting', 'running'].includes(job.state)) {
       const cancel = document.createElement('button');
       cancel.textContent = 'Abbrechen';

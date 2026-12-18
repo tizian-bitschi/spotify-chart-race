@@ -37,7 +37,10 @@ async function handle(jobs, request, response) {
   const match = /^\/jobs\/([0-9a-f]{32})(\/download)?$/.exec(url);
   if (method === 'GET') {
     if (url === '/') return send(response, 200, template.replaceAll('{{user}}', () => escape(owner)), 'text/html');
-    if (url === '/jobs') return json(response, jobs.personal(owner));
+    if (url === '/jobs') {
+      response.setHeader('X-Chart-User', owner);
+      return json(response, jobs.personal(owner));
+    }
     if (!match) return send(response, 404);
     if (!match[2]) return json(response, jobs.find(owner, match[1]));
     const fd = jobs.download(owner, match[1]);
@@ -55,15 +58,17 @@ async function handle(jobs, request, response) {
     return send(response, 415);
   }
   const query = url.slice('/charts?'.length);
+  let selection;
   try {
-    parseViews(query);
+    const { views, outputs } = parseViews(query);
+    selection = { views: views.map(view => view.name), outputs };
   } catch (error) {
     return send(response, 400, error.message);
   }
   const job = await jobs.accept(owner, async work => {
     writeFileSync(join(work, 'settings.txt'), query);
     await prepare(request, work);
-  });
+  }, selection);
   json(response, job, 202);
 }
 

@@ -74,9 +74,9 @@ class Job {
   }
 
   status(waiting, now) {
-    const { created, state, finished, timed_out, missing_soundtrack, warnings } = this.data;
+    const { created, views, outputs, state, finished, timed_out, missing_soundtrack, warnings } = this.data;
     return {
-      url: '/jobs/' + this.key, created, state: this.savePending ? 'saving' : state,
+      url: '/jobs/' + this.key, created, views, outputs, state: this.savePending ? 'saving' : state,
       expiresInMs: finished ? Math.max(0, this.expires - now) : null,
       timedOut: timed_out, missingSoundtrack: missing_soundtrack, warnings,
       phase: state === 'running' ? readPhase(this.work) : null,
@@ -146,7 +146,7 @@ export class Jobs {
     }
   }
 
-  async accept(owner, prepare) {
+  async accept(owner, prepare, selection) {
     this.checkQuota(owner, this.now());
     if (this.uploading.has(owner)) {
       throw new QuotaExceeded('Dein Upload läuft noch oder wird geprüft. Warte auf den Abschluss.');
@@ -158,7 +158,7 @@ export class Jobs {
     this.uploading.add(owner);
     try {
       await prepare(work);
-      return this.submit(owner, work);
+      return this.submit(owner, work, selection);
     } finally {
       this.uploading.delete(owner);
       this.discard(work);
@@ -176,12 +176,12 @@ export class Jobs {
     }
   }
 
-  submit(owner, work) {
+  submit(owner, work, { views, outputs } = {}) {
     // Keep quota checking and committing the directory in one event-loop turn.
     const now = this.now();
     this.checkQuota(owner, now);
     const job = new Job(this.root, randomUUID().replaceAll('-', ''), {
-      owner, sequence: this.nextSequence++, created: new Date(now).toISOString(),
+      owner, views, outputs, sequence: this.nextSequence++, created: new Date(now).toISOString(),
       state: 'waiting', finished: null,
       timed_out: false, missing_soundtrack: false, warnings: {},
     });
