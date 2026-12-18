@@ -1,6 +1,6 @@
 import { web } from './web';
 import { test as base } from '../../browser/fixture';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Response } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
@@ -56,7 +56,10 @@ async function startUpload(page: Page) {
 }
 
 export async function submit(page: Page, buffer: Buffer) {
-  const accepted = await upload(page, buffer);
+  return acceptedLocation(await upload(page, buffer));
+}
+
+function acceptedLocation(accepted: Response) {
   expect(accepted.status()).toBe(202);
   return accepted.headers().location;
 }
@@ -67,9 +70,7 @@ export async function submitData(page: Page, buffer: Buffer) {
   await page.getByLabel(/Gesamtfilm/).uncheck();
   await page.getByLabel(/HTML/).check();
   await page.getByLabel(/CSV/).check();
-  const accepted = await startUpload(page);
-  expect(accepted.status()).toBe(202);
-  return accepted.headers().location;
+  return acceptedLocation(await startUpload(page));
 }
 
 export async function download(page: Page, job: string, timeout = 5000) {

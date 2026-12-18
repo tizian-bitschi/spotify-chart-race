@@ -49,6 +49,7 @@
   .primary { display: grid; place-items: center; background: var(--accent); border-radius: 10px; color: #111119;
              padding: 12px 20px; font-weight: 700; min-height: 48px }
   .picker label { position: relative; margin-top: 18px }
+  .picker .secondary { background: transparent; color: inherit; border: 1px solid var(--muted) }
   #history { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
   #filename { max-width: 100%; margin-top: 12px }
   [role=alert], [role=status] { color: #ffcf95 }
@@ -395,14 +396,10 @@
     button.textContent = 'ZIP hochladen und ' + (years || (film && count > 1) ? 'Filme starten'
       : film ? 'Film starten' : 'Auswertung starten') + ' →';
   }
-  function updateStart({ choices, formats }) {
-    updateSteps({ choices, formats });
-    button.disabled = !validFile() || Boolean(checking || acceptedUrl) || !choices.length || !formats.size;
-  }
   function validateSelection() {
     const current = selection();
     showSelection(current);
-    updateStart(current);
+    updateSteps(current);
     const { choices, formats } = current;
     form.querySelector('#views-error').textContent = choices.length ? '' : 'Wähle mindestens eine Ansicht.';
     form.querySelector('#outputs-error').textContent = formats.size ? '' : 'Wähle mindestens eine Ausgabe.';
@@ -431,6 +428,8 @@
   function updateSteps({ choices, formats }) {
     const fileOK = validFile();
     const limit = !fileOK ? 0 : !choices.length ? 1 : !formats.size ? 2 : 3;
+    button.disabled = limit < 3 || Boolean(file.disabled || checking || acceptedUrl);
+    form.querySelector('.picker label').classList.toggle('secondary', fileOK);
     reached = Math.min(reached, limit);
     steps.forEach((item, index) => {
       item.disabled = index > Math.min(limit, Math.max(reached, step + 1)) || file.disabled;
@@ -730,7 +729,7 @@
       refresh();
     } finally {
       views.disabled = outputs.disabled = file.disabled = false;
-      updateStart(selection());
+      updateSteps(selection());
     }
   };
 
