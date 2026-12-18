@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { join, parse } from 'node:path';
 
-const zones = new Set(fs.readFileSync(new URL('./zones.txt', import.meta.url), 'utf8').trim().split(/\r?\n/));
+export const zones = new Set(fs.readFileSync(new URL('./zones.txt', import.meta.url), 'utf8').trim().split(/\r?\n/));
 const variants = {
   'songs-30': { command: 'songs', flags: ['--mode', 'data', '--window', '30'], html: 'Songs.html', csv: 'winners.csv' },
   'songs-7': { command: 'songs', flags: ['--mode', 'data', '--window', '7'], html: 'Songs.html', csv: 'winners.csv' },

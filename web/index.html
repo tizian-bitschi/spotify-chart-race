@@ -35,6 +35,10 @@
   #filename { min-width: 0 }
   details { margin-left: 2rem; min-width: 0 }
   summary { line-height: 44px }
+  #views label[hidden] { display: none }
+  #views [role=alert] { color: #ffcf95 }
+  #views details button { margin-top: .75rem; background: transparent; color: #fafafa; border: 1px solid #c4cfca }
+  .rules { margin-left: 2rem }
   details label { display: grid; margin: .75rem 0; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
   details input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #81958b; min-width: 0 }
   textarea { resize: vertical }
@@ -129,9 +133,10 @@
   </dialog>
   <p role="alert"></p>
 </template>
+<datalist id="zones">{{zones}}</datalist>
 <template id="settings">
-  <details>
-    <summary>Einstellungen</summary>
+  <details name="rules">
+    <summary role="button">Anpassen</summary>
     <div>
       <label>Wertung
         <select name="ranking">
@@ -144,10 +149,12 @@
       </label>
     </div>
     <p>Zeitwertung bei mehr als 30 Sekunden Hördauer, auch bei übersprungenen Songs.</p>
-    <label>Zeitzone <input name="zone" required value="Europe/Berlin"></label>
+    <label>Zeitzone <input name="zone" list="zones" required value="Europe/Berlin"></label>
     <label>Plattformen ausschließen
       <textarea name="exclude" rows="2" placeholder="Ein exakter Name pro Zeile"></textarea>
     </label>
+    <p>Gib pro Zeile einen exakten Wert aus dem Spotify-Feld „platform“ ein. Lass das Feld leer, um alle Plattformen einzubeziehen.</p>
+    <button type="button">Zurücksetzen</button>
   </details>
 </template>
 <script>
@@ -186,32 +193,84 @@
     button.disabled = Boolean(error);
   }
   outputs.onchange = validateSelection;
+  const zones = new Set([...document.querySelector('#zones').options].map(option => option.value));
   for (const choice of form.querySelectorAll('[name=view]')) {
     const details = document.querySelector('#settings').content.firstElementChild.cloneNode(true);
+    const summary = details.querySelector('summary');
+    summary.setAttribute('aria-label', 'Anpassen · ' + choice.labels[0].textContent.trim());
+    const rules = document.createElement('p');
+    rules.className = 'rules';
     const ranking = details.querySelector('select');
-    if (choice.value.startsWith('songs-')) {
-      const rule = details.querySelector('p');
-      const timeRule = rule.textContent;
-      ranking.onchange = () => {
-        validateSelection();
-        const plays = ranking.value === 'plays';
-        details.querySelector('[name$=".cap"]').disabled = plays;
-        rule.textContent = plays ? 'Anzahlwertung ab 30 Sekunden Hördauer, ohne übersprungene Songs.' : timeRule;
-      };
-    } else {
-      details.querySelector('div').remove();
-    }
+    const cap = details.querySelector('[name=cap]');
+    const zone = details.querySelector('[name=zone]');
+    const exclude = details.querySelector('textarea');
+    const rule = details.querySelector('p');
+    const timeRule = rule.textContent;
+    const songs = choice.value.startsWith('songs-');
+    if (!songs) details.querySelector('div').remove();
     for (const field of details.querySelectorAll('[name]')) field.name = choice.value + '.' + field.name;
+    function showFieldErrors(field) {
+      const error = document.createElement('p');
+      error.id = field.name + '-error';
+      error.setAttribute('role', 'alert');
+      field.setAttribute('aria-describedby', error.id);
+      field.closest('label').after(error);
+      field.oninvalid = () => {
+        error.textContent = field.validationMessage;
+        field.setAttribute('aria-invalid', 'true');
+      };
+      function clear() {
+        error.textContent = '';
+        field.removeAttribute('aria-invalid');
+      }
+      field.oninput = clear;
+      return clear;
+    }
+    const clearZoneError = showFieldErrors(zone);
+    const clearCapError = songs ? showFieldErrors(cap) : null;
+    function updateRules() {
+      const plays = ranking.value === 'plays';
+      cap.disabled = cap.closest('label').hidden = plays;
+      if (plays) clearCapError?.();
+      cap.setCustomValidity(cap.validity.badInput || (cap.value && (!/^\d{1,10}$/.test(cap.value) ||
+        cap.validity.rangeUnderflow || cap.validity.rangeOverflow))
+        ? 'Gib 1 bis 4.294.967.295 ganze Minuten ein oder lass das Feld leer.' : '');
+      zone.setCustomValidity(zones.has(zone.value) ? '' : 'Unbekannte Zeitzone. Wähle eine Zone aus der Liste.');
+      rule.textContent = plays ? 'Anzahlwertung ab 30 Sekunden Hördauer, ohne übersprungene Songs.' : timeRule;
+      const platforms = exclude.value.split('\n').filter(Boolean);
+      rules.textContent = [
+        ranking.selectedOptions[0].textContent,
+        !plays && cap.value && 'max. ' + cap.value + ' Min. je Wiedergabe',
+        zone.value,
+        platforms.length ? 'ohne ' + platforms.join(', ') : 'alle Plattformen',
+      ].filter(Boolean).join(' · ');
+    }
+    details.querySelector('button').onclick = () => {
+      ranking.value = 'minutes';
+      cap.value = exclude.value = '';
+      zone.value = zone.defaultValue;
+      clearCapError?.();
+      clearZoneError();
+      updateRules();
+      ranking.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    details.oninput = updateRules;
+    ranking.onchange = validateSelection;
     choice.onchange = () => {
-      if (choice.checked) choice.closest('label').after(details);
-      else details.remove();
+      if (choice.checked) choice.closest('label').after(rules, details);
+      else {
+        details.open = false;
+        details.remove();
+        rules.remove();
+      }
       validateSelection();
     };
+    updateRules();
     choice.onchange();
   }
   form.addEventListener('invalid', event => {
     const details = event.target.closest('details');
-    if (details) details.open = true;
+    if (details && event.target === form.querySelector('input:invalid')) details.open = true;
   }, true);
   form.onsubmit = async event => {
     event.preventDefault();

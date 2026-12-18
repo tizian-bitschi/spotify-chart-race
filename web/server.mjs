@@ -3,12 +3,13 @@ import { createServer, STATUS_CODES } from 'node:http';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Jobs, QuotaExceeded } from './jobs.mjs';
-import { parseViews } from './processing.mjs';
+import { parseViews, zones } from './processing.mjs';
 import { prepare, UploadError } from './upload.mjs';
 
 const root = '/jobs';
 const socket = '/run/charts/web.sock';
-const template = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const template = readFileSync(new URL('./index.html', import.meta.url), 'utf8')
+  .replace('{{zones}}', [...zones].map(zone => '<option>' + escape(zone) + '</option>').join(''));
 
 function escape(value) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')

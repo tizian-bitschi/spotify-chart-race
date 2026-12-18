@@ -165,7 +165,7 @@ test('Songfilter gelten nur für die gewählte Ansicht', async ({ page }) => {
   const history = historyZip([short, short, long, ...Array(3).fill({
       ...wiedergabe('2024-01-01', 'Nord', 'Wind'), platform: 'web',
     })]);
-  const settings = page.getByText('Einstellungen', { exact: true });
+  const settings = page.getByRole('button', { name: /Anpassen.*Song/ });
   await settings.first().click();
   await expect(page.getByLabel('Zeitzone').first()).toHaveValue('Europe/Berlin');
   await page.getByRole('combobox', { name: 'Wertung' }).first().selectOption('plays');
@@ -184,12 +184,16 @@ test('Songfilter gelten nur für die gewählte Ansicht', async ({ page }) => {
 
 test('Eine unbekannte Zeitzone wird vor der Auftragsannahme erklärt', async ({ page }) => {
   await login(page, 'anna');
-  await page.getByText('Einstellungen', { exact: true }).click();
+  await page.getByRole('button', { name: /Anpassen.*Song/ }).click();
   const zone = page.getByLabel('Zeitzone');
   await zone.fill('Europe/Atlantis');
   const history = historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]);
-  expect((await upload(page, history)).status()).toBe(400);
-  await expect(page.getByRole('status')).toContainText('Unbekannte Zeitzone');
+  await page.getByLabel('Spotify-ZIP').setInputFiles({
+    name: 'spotify.zip', mimeType: 'application/zip', buffer: history,
+  });
+  await page.getByRole('button', { name: /starten/ }).click();
+  await expect(zone).toBeFocused();
+  await expect(page.getByText(/Unbekannte Zeitzone/)).toBeVisible();
   await zone.fill('America/New_York');
   await submitData(page, history);
 });
@@ -205,7 +209,7 @@ test('Ohne Ansicht ist kein Upload möglich', async ({ page }) => {
 
 test('Der Server lehnt unzulässige Kombinationen ab', async ({ page }) => {
   await login(page, 'ben');
-  for (const query of ['output=csv', 'view=songs-7', 'view=songs-7&output=unknown',
+  for (const query of ['view=songs-7&output=csv&songs-7.zone=Europe/Atlantis', 'output=csv', 'view=songs-7', 'view=songs-7&output=unknown',
     'view=artists-7&output=csv', 'view=toString&output=csv', 'view=songs-7&view=songs-7&output=csv',
     'view=artists-bars&output=csv&artists-bars.ranking=plays', 'view=songs-7&output=csv&songs-7.ranking=plays&songs-7.cap=1']) {
     const data = [...historyZip([wiedergabe('2024-01-01', 'West', 'Welle')])];
