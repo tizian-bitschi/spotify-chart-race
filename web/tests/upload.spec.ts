@@ -187,7 +187,8 @@ test('Songfilter gelten nur für die gewählte Ansicht', async ({ page }) => {
   await expect(page.getByLabel('Zeitzone').first()).toHaveValue('Europe/Berlin');
   await page.getByRole('combobox', { name: 'Wertung' }).first().selectOption('plays');
   await expect(page.getByLabel('Höchstens')).toBeDisabled();
-  await page.getByLabel('Plattformen ausschließen').first().fill('web');
+  await page.getByRole('button', { name: 'Plattformen erkennen' }).click();
+  await page.getByRole('checkbox', { name: 'web', exact: true }).check();
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await page.getByRole('checkbox', { name: /Song.*7/ }).check();
   await page.getByRole('button', { name: /Anpassen.*Song.*7 Tage/ }).click();

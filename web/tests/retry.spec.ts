@@ -65,6 +65,7 @@ test('Bekannte Ansichten und CSV bleiben erhalten, individuelle Regeln entfallen
   await page.getByRole('spinbutton').fill('5');
   await page.getByRole('combobox', { name: 'Wertung' }).selectOption('plays');
   await page.getByRole('combobox', { name: 'Zeitzone' }).fill('UTC');
+  await page.getByRole('button', { name: 'Plattformen erkennen' }).click();
   await page.getByRole('textbox', { name: /Plattformen/ }).fill('web');
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await week.uncheck();
@@ -81,6 +82,7 @@ test('Bekannte Ansichten und CSV bleiben erhalten, individuelle Regeln entfallen
   await expect(page.getByRole('combobox', { name: 'Wertung' })).toHaveValue('minutes');
   await expect(page.getByRole('spinbutton')).toHaveValue('');
   await expect(page.getByRole('combobox', { name: 'Zeitzone' })).toHaveValue('Europe/Berlin');
+  await page.getByRole('button', { name: 'Plattformen erkennen' }).click();
   await expect(page.getByRole('textbox', { name: /Plattformen/ })).toHaveValue('');
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await goToStep(page, 'Ausgabe');
@@ -260,6 +262,7 @@ for (const change of ['Auswahl', 'Wertung', 'Regel im offenen Dialog']) {
     const platforms = page.getByRole('textbox', { name: /Plattformen/ });
     if (change === 'Regel im offenen Dialog') {
       await settings.click();
+      await page.getByRole('button', { name: 'Plattformen erkennen' }).click();
       await platforms.fill('Android');
     } else if (change === 'Wertung') {
       await settings.click();

@@ -488,10 +488,12 @@
     <button id="detect" type="button">Plattformen erkennen</button>
     <p id="platform-status" role="status"></p>
     <div id="platform-options"></div>
-    <label>Plattformen ausschließen
-      <textarea name="exclude" rows="2" placeholder="Ein exakter Name pro Zeile"></textarea>
-    </label>
-    <p>Gib pro Zeile einen exakten Wert aus dem Spotify-Feld „platform“ ein. Lass das Feld leer, um alle Plattformen einzubeziehen.</p>
+    <div id="manual-platforms" hidden>
+      <label>Plattformen ausschließen
+        <textarea name="exclude" rows="2" placeholder="Ein exakter Name pro Zeile"></textarea>
+      </label>
+      <p>Gib pro Zeile einen exakten Wert aus dem Spotify-Feld „platform“ ein. Lass das Feld leer, um alle Plattformen einzubeziehen.</p>
+    </div>
     <footer>
       <button type="button">Zurücksetzen</button>
       <button type="button">Abbrechen</button>
@@ -937,6 +939,9 @@
     editor.onsubmit = event => {
       event.preventDefault();
       zone.value = zone.value.trim();
+      if (options.childElementCount) {
+        exclude.value = [...options.querySelectorAll(':checked')].map(box => box.value).join('\n');
+      }
       rules.set(choice.value, Object.fromEntries(new FormData(editor)));
       if (platformNames(exclude.value).length) resetNotice.textContent = '';
       settings.close();
@@ -947,18 +952,12 @@
   const detect = editor.querySelector('#detect');
   const statusText = editor.querySelector('#platform-status');
   const options = editor.querySelector('#platform-options');
+  const manualPlatforms = editor.querySelector('#manual-platforms');
   const exclude = editor.elements.exclude;
   function syncPlatforms() {
     const selected = new Set(platformNames(exclude.value));
     for (const box of options.querySelectorAll('input')) box.checked = selected.has(box.value);
   }
-  exclude.oninput = syncPlatforms;
-  options.onchange = ({ target }) => {
-    const values = new Set(platformNames(exclude.value));
-    if (target.checked) values.add(target.value);
-    else values.delete(target.value);
-    exclude.value = [...values].join('\n');
-  };
   let scan;
   function stopScan() {
     scan?.worker.terminate();
@@ -969,6 +968,7 @@
   function clearPlatforms() {
     stopScan();
     detect.hidden = false;
+    manualPlatforms.hidden = true;
     statusText.textContent = '';
     options.replaceChildren();
     exclude.value = '';
@@ -980,6 +980,7 @@
   }
   detect.onclick = () => {
     if (scan) return;
+    manualPlatforms.hidden = true;
     statusText.textContent = 'Plattformen werden lokal ermittelt …';
     detect.setAttribute('aria-disabled', 'true');
     const source = file.files[0];
@@ -987,6 +988,7 @@
       if (source !== file.files[0]) return;
       stopScan();
       if (!names?.length) {
+        manualPlatforms.hidden = false;
         statusText.textContent = 'Keine Plattformen erkannt. Gib die Namen manuell ein.';
         return;
       }

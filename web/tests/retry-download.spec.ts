@@ -63,7 +63,8 @@ for (const [extra, expected] of [
     await expect(ranking).toHaveValue('minutes');
     await expect(page.getByRole('spinbutton')).toHaveValue('');
     await expect(page.getByRole('combobox', { name: 'Zeitzone' })).toHaveValue('Europe/Berlin');
-    await expect(page.getByRole('textbox', { name: /Plattformen/ })).toHaveValue('');
+    await expect(page.getByRole('textbox', { name: /Plattformen/ })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Plattformen erkennen' })).toBeVisible();
     await page.getByRole('button', { name: 'Übernehmen' }).click();
     await goToStep(page, 'Ausgabe');
     await expect(box(/Gesamtfilm/)).not.toBeChecked();

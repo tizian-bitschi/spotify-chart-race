@@ -160,6 +160,8 @@ test('Plattformen werden nur bei exakter Übereinstimmung ausgeschlossen', async
   await page.getByRole('button', { name: 'Plattformen erkennen' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('checkbox', { name: 'web-player' })).toBeVisible();
+  await expect(dialog.getByLabel('Plattformen ausschließen')).toBeHidden();
+  await expect(dialog.getByText(/Gib pro Zeile/)).toBeHidden();
   await dialog.getByRole('checkbox', { name: 'web', exact: true }).check();
   await dialog.getByRole('combobox', { name: 'Zeitzone' }).fill(' UTC ');
   await page.getByRole('button', { name: 'Übernehmen' }).click();
@@ -222,7 +224,47 @@ test('Abbrechen und Escape verwerfen Änderungen und geben den Fokus zurück', a
   await expect(zone).toHaveValue('Europe/Berlin');
 });
 
-test('Dateiwechsel verwirft laufende Erkennung und Ausschlüsse, manuelle Eingabe bleibt möglich', async ({ page }) => {
+test('Leere Erkennung erlaubt manuelle Ausschlüsse bis zum Dateiwechsel', async ({ page }) => {
+  const settings = await compare(page, [{ platform: '' }]);
+  const manual = page.getByLabel('Plattformen ausschließen');
+  await settings.click();
+  await expect(manual).toBeHidden();
+  await page.getByRole('button', { name: 'Plattformen erkennen' }).click();
+  await expect(page.getByText(/Keine Plattformen erkannt/)).toBeVisible();
+  await manual.fill('Desktop');
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
+  await settings.click();
+  await expect(manual).toHaveValue('Desktop');
+  await page.keyboard.press('Escape');
+  await chooseFile(page, historyZip([{ platform: 'Web' }]));
+  await expect(page.getByText(/Plattformausschlüsse zurückgesetzt/)).toBeVisible();
+  await goToStep(page, 'Charts');
+  await settings.click();
+  await expect(manual).toBeHidden();
+  await page.getByRole('button', { name: 'Plattformen erkennen' }).click();
+  await expect(page.getByRole('dialog').getByRole('checkbox', { name: 'Web' })).toBeVisible();
+  await expect(manual).toBeHidden();
+});
+
+test('Nach erfolgreichem zweiten Versuch gelten nur sichtbare Häkchen', async ({ page }) => {
+  const settings = await compare(page, [{ platform: 'Web' }]);
+  const detect = page.getByRole('button', { name: 'Plattformen erkennen' });
+  const manual = page.getByLabel('Plattformen ausschließen');
+  await page.route('**/platforms.mjs', route => route.abort(), { times: 1 });
+  await settings.click();
+  await detect.click();
+  await manual.fill('Desktop\nWeb');
+  await detect.click();
+  await expect(page.getByRole('checkbox', { name: 'Web', exact: true })).toBeChecked();
+  await expect(manual).toBeHidden();
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
+  await goToStep(page, 'Prüfen');
+  const summary = page.getByRole('region', { name: 'Zusammenfassung' });
+  await expect(summary).toContainText('ohne Web');
+  await expect(summary).not.toContainText('Desktop');
+});
+
+test('Dateiwechsel verwirft laufende Erkennung, manuelle Eingabe bleibt nach Fehler möglich', async ({ page }) => {
   const settings = await compare(page, [{ platform: 'alt' }]);
   const detect = page.getByRole('button', { name: 'Plattformen erkennen' });
   const manual = page.getByLabel('Plattformen ausschließen');
@@ -234,20 +276,21 @@ test('Dateiwechsel verwirft laufende Erkennung und Ausschlüsse, manuelle Eingab
     await route.continue();
   }, { times: 1 });
   await settings.click();
-  await manual.fill('alt');
   await page.getByLabel('Zeitzone').fill('UTC');
   await detect.click();
   await expect(page.getByText(/lokal ermittelt/)).toBeVisible({ timeout: 400 });
+  await expect(manual).toBeHidden();
   await apply.click();
   await chooseFile(page, Buffer.from('ungültig'));
   release();
-  await expect(page.getByText(/Plattformausschlüsse zurückgesetzt/)).toBeVisible();
   await goToStep(page, 'Charts');
   await settings.click();
-  await expect(manual).toHaveValue('');
+  await expect(manual).toBeHidden();
   await expect(page.getByLabel('Zeitzone')).toHaveValue('UTC');
   await detect.click();
   await expect(page.getByText(/Keine Plattformen erkannt/)).toBeVisible();
+  await expect(manual).toHaveValue('');
+  await expect(page.getByText(/Gib pro Zeile/)).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'alt', exact: true })).toHaveCount(0);
   await manual.fill('Desktop');
   await apply.click();
@@ -271,7 +314,11 @@ test('Nur Audiohistorien liefern eindeutige Plattformen mit unveränderter Schre
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('checkbox')).toHaveCount(2);
   await dialog.getByRole('checkbox', { name: 'web', exact: true }).check();
-  await expect(dialog.getByLabel('Plattformen ausschließen')).toHaveValue(' web ');
+  await expect(dialog.getByLabel('Plattformen ausschließen')).toBeHidden();
+  await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+  await page.getByRole('button', { name: /Anpassen.*Song/ }).click();
+  await expect(dialog.getByRole('checkbox', { name: 'web', exact: true })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'Web', exact: true })).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Zurücksetzen' }).click();
   await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(0);
 });

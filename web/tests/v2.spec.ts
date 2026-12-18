@@ -19,10 +19,10 @@ for (const width of [1366, 360]) {
     await login(page, 'anna');
     await page.clock.setFixedTime(new Date('2025-01-31T13:04:00Z'));
     const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
-    async function snapshot(view: string) {
+    async function snapshot(view: string, fullPage = true) {
       await page.mouse.move(0, 0);
       await page.evaluate(() => document.fonts.ready);
-      await expect.soft(page).toHaveScreenshot(`${view}-${width}.png`, { fullPage: true });
+      await expect.soft(page).toHaveScreenshot(`${view}-${width}.png`, { fullPage });
     }
 
     await expect(page.getByRole('slider')).toHaveValue('24');
@@ -44,10 +44,20 @@ for (const width of [1366, 360]) {
     await button(/Anpassen.*Song.*30/).click();
     await button('Plattformen erkennen').click();
     await page.getByRole('checkbox', { name: 'Android' }).check();
+    await snapshot('plattformen', false);
     await button('Übernehmen').click();
     await button('Ausgabe').click();
     await button('Prüfen').click();
     await snapshot('pruefen');
+
+    await button('Hörverlauf').click();
+    await page.getByLabel('Spotify-ZIP').setInputFiles({ ...file, buffer: historyZip([{}]) });
+    await button('Charts').click();
+    await button(/Anpassen.*Song.*30/).click();
+    await button('Plattformen erkennen').click();
+    await expect(page.getByText(/Keine Plattformen erkannt/)).toBeVisible();
+    await snapshot('manuelle-eingabe', false);
+    await page.keyboard.press('Escape');
 
     // Nur für das Statusbild alle drei Zustände zur selben Zeit bereitstellen.
     const job = (time: string) => ({ created: `2025-01-31T${time}:00Z`, warnings: {} });

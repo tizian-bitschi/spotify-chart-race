@@ -49,8 +49,10 @@ Unter „Einstellungen“ legst du pro Ansicht die Zeitzone (Standard
 `chart-race time-zones` zeigt alle gültigen Zeitzonen an. „Plattformen erkennen“
 liest die Audiohistorie lokal in einem Web Worker. Die Analyse endet nach
 20 Sekunden und verarbeitet höchstens 64 MB pro JSON-Datei und 500 MB insgesamt.
-Alternativ gibst du pro Zeile einen exakten Wert des Spotify-Felds `platform`
-ein. Ein Dateiwechsel setzt die Ausschlüsse aller Ansichten zurück.
+Markiere die Plattformen, die du ausschließen möchtest. Nur wenn die Erkennung
+fehlschlägt oder keine Plattformen findet, erscheint ein Textfeld. Gib dort
+pro Zeile einen exakten Wert des Spotify-Felds `platform` ein.
+Ein Dateiwechsel setzt die Ausschlüsse aller Ansichten zurück.
 Die Zeitwertung zählt Wiedergaben über 30 Sekunden. Bei Songs kannst du
 die Minuten pro Wiedergabe begrenzen oder zur Anzahlwertung wechseln.
 Diese zählt ab 30 Sekunden und schließt übersprungene Songs aus.
