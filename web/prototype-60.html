@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#60 · ZIP auswählen</title>
+<style>
+body{max-width:48rem;margin:4vh auto;padding:0 5vw;background:#f6f7f3;color:#192822;font:1rem/1.5 system-ui}
+small{color:#006449;font-weight:700;letter-spacing:.06em}
+h1{font-size:clamp(1.6rem,5vw,2.4rem);line-height:1.15;margin:.45em 0}
+h2{font-size:1.1rem;margin:1.25em 0 .45em}
+dl{background:white;padding:.7rem 1.2rem;border-left:4px solid #006449}
+dl div{display:grid;grid-template-columns:32% auto;padding:.45rem 0;gap:1em}
+dl div+div{border-top:1px solid #dde5df}
+dt{color:#45564e}dd{margin:0;font-weight:600;white-space:pre-line}
+button{color:inherit;background:white;font:inherit;min-height:44px;padding:.45em .8em;border:1px solid #aebdb4;border-radius:6px;margin:0 .4em .4em 0}
+button:enabled{cursor:pointer}
+button:disabled{opacity:.55}
+button:enabled:hover,button[aria-pressed=true],#steps button:enabled{background:#006449;color:white}
+button:focus-visible{outline:3px solid #006449;outline-offset:2px}
+@media(max-width:32rem){dl div{display:block}}
+</style>
+<main>
+<small>CHART RACE · PROTOTYP #60 · SIMULATION</small>
+<h1>ZIP auswählen</h1>
+<p>Wann verlässt die Datei den Browser? Die Simulation zählt Übertragungen ab der Dateiauswahl.</p>
+<dl id="panel" aria-live="polite"></dl>
+<h2>Frei ausprobieren</h2>
+<div id="actions"></div>
+<h2>Geführte Beispiele</h2>
+<nav id="tabs" aria-label="Beispiel wählen und neu beginnen"></nav>
+<p id="guide"></p>
+<div id="steps"></div>
+</main>
+<script>
+const initial = {file:null, sent:null, error:''}
+function change(s,a) {
+  if (s.sent) return s
+  if (a === 'start') {
+    if (!s.file) return {...s,error:'Wähle zuerst eine ZIP.'}
+    return s.error ? s : {...s,sent:s.file}
+  }
+  const file = {zip:'Export.zip · 43 MB',big:'Archiv.zip · 96 MB',other:'Neu.zip · 12 MB'}[a]
+  return {...s,file,error:a==='big' ? 'Wähle eine ZIP bis 95 MB.' : ''}
+}
+function describe(s) {
+  return {
+    Quelle:'Erweiterter Spotify-Export mit Streaming_History_Audio*.json · bis 95 MB',
+    Auswahl:'Song-Top-10 · 30 Tage · Zeitwertung · MP4-Gesamtfilm',
+    Datei:s.file, Fehler:s.error,
+    Übertragungen:s.sent ? '1 · '+s.sent : '0 · lokal',
+    Verarbeitung:'Der Server wertet die ZIP aus und ruft Medien ab. Der Download bleibt ab Abschluss eine Stunde verfügbar.'
+  }
+}
+</script>
+<script>
+const labels = {"zip":"Export.zip wählen","big":"Große ZIP wählen","other":"Datei ändern","start":"Film erstellen"}
+const cases = [
+  [
+    "Start",
+    "Der Export bleibt bis zum Start lokal.",
+    [
+      "zip",
+      "start"
+    ]
+  ],
+  [
+    "Wechsel",
+    "Prüfe, welche Datei gesendet wird.",
+    [
+      "zip",
+      "other",
+      "start"
+    ]
+  ],
+  [
+    "Größenlimit",
+    "Ersetze die zu große Datei.",
+    [
+      "big",
+      "start",
+      "zip",
+      "start"
+    ]
+  ]
+]
+const el = id => document.getElementById(id)
+let state, selected, step
+
+function button(parent, text, click) {
+  const b = document.createElement('button')
+  b.textContent = text
+  b.onclick = click
+  el(parent).append(b)
+  return b
+}
+
+function draw() {
+  const panel = el('panel')
+  panel.replaceChildren()
+  for (const [label, value] of Object.entries(describe(state))) {
+    const row = document.createElement('div')
+    const key = document.createElement('dt')
+    const detail = document.createElement('dd')
+    key.textContent = label
+    detail.textContent = value || '–'
+    row.append(key, detail)
+    panel.append(row)
+  }
+  Array.from(el('tabs').children).forEach((b,i) => b.setAttribute('aria-pressed', i === selected))
+  el('steps').replaceChildren()
+  if (selected === null) {
+    el('guide').textContent = 'Wähle ein Beispiel, um von vorn zu beginnen.'
+    return
+  }
+  const [,hint,path] = cases[selected]
+  el('guide').textContent = hint + (step === path.length ? ' Beispiel beendet.' : '')
+  path.forEach((action,i) => {
+    const b = button('steps', (i+1) + '. ' + labels[action], () => {
+      state = change(state,action)
+      step++
+      draw()
+      const next = el('steps').children[step] || el('tabs').children[selected]
+      next.focus()
+    })
+    b.disabled = i !== step
+  })
+}
+
+function reset(index) {
+  state = initial
+  selected = index
+  step = 0
+  draw()
+}
+for (const [action,label] of Object.entries(labels)) {
+  button('actions',label,() => {
+    selected = null
+    state = change(state,action)
+    draw()
+  })
+}
+button('actions','Von vorn',() => reset(null))
+cases.forEach(([name],i) => button('tabs',name,() => reset(i)))
+reset(0)
+</script>
+</html>

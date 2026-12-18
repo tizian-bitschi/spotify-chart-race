@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#66 · Abbruch bestätigen</title>
+<style>
+body{max-width:48rem;margin:4vh auto;padding:0 5vw;background:#f6f7f3;color:#192822;font:1rem/1.5 system-ui}
+small{color:#006449;font-weight:700;letter-spacing:.06em}
+h1{font-size:clamp(1.6rem,5vw,2.4rem);line-height:1.15;margin:.45em 0}
+h2{font-size:1.1rem;margin:1.25em 0 .45em}
+dl{background:white;padding:.7rem 1.2rem;border-left:4px solid #006449}
+dl div{display:grid;grid-template-columns:32% auto;padding:.45rem 0;gap:1em}
+dl div+div{border-top:1px solid #dde5df}
+dt{color:#45564e}dd{margin:0;font-weight:600;white-space:pre-line}
+button{color:inherit;background:white;font:inherit;min-height:44px;padding:.45em .8em;border:1px solid #aebdb4;border-radius:6px;margin:0 .4em .4em 0}
+button:enabled{cursor:pointer}
+button:disabled{opacity:.55}
+button:enabled:hover,button[aria-pressed=true],#steps button:enabled{background:#006449;color:white}
+button:focus-visible{outline:3px solid #006449;outline-offset:2px}
+@media(max-width:32rem){dl div{display:block}}
+</style>
+<main>
+<small>CHART RACE · PROTOTYP #66 · SIMULATION</small>
+<h1>Abbruch bestätigen</h1>
+<p>Was passiert mit einem offenen Abbruchdialog, wenn der Auftrag inzwischen gespeichert wird?</p>
+<dl id="panel" aria-live="polite"></dl>
+<h2>Frei ausprobieren</h2>
+<div id="actions"></div>
+<h2>Geführte Beispiele</h2>
+<nav id="tabs" aria-label="Beispiel wählen und neu beginnen"></nav>
+<p id="guide"></p>
+<div id="steps"></div>
+</main>
+<script>
+const phases = ['Platz 1 · als Nächstes','Auswertung','Medienabruf','Filmproduktion','Speichern','Fertig','Abgebrochen']
+const initial = {index:0,dialog:false,stale:false}
+function change(s,a) {
+  if (a==='offline'||a==='retry') return {...s,stale:a==='offline'}
+  if (a==='keep') return {...s,dialog:false}
+  if (a==='next' && s.index<5) return {...s,index:s.index+1,dialog:s.dialog && s.index<3,stale:false}
+  if (s.index<4 && a==='ask') return {...s,dialog:true}
+  if (s.index<4 && a==='confirm' && s.dialog) return {...s,dialog:false,index:6}
+  return s
+}
+function describe(s) {
+  return {
+    Auftrag:phases[s.index]+(s.stale?' · veraltet, erneut prüfen':''),
+    Abbruch:s.index<4?'möglich':'gesperrt',
+    Dialog:s.dialog?'Ergebnis geht verloren. Der Versuch zählt. Fokus auf „Weiterlaufen lassen“.':'geschlossen',
+    'Gesendete Abbrüche':s.index===6?'1':'0',
+    Download:s.index===5?'verfügbar':'keiner',
+    Verbrauch:'1 von 5'
+  }
+}
+</script>
+<script>
+const labels = {"next":"Nächste Phase","ask":"Abbrechen","keep":"Weiterlaufen lassen","confirm":"Abbruch bestätigen","offline":"Statusausfall","retry":"Erneut prüfen"}
+const cases = [
+  [
+    "Bestätigung",
+    "Nur die Bestätigung sendet den Abbruch.",
+    [
+      "ask",
+      "keep",
+      "ask",
+      "confirm"
+    ]
+  ],
+  [
+    "Speichern",
+    "Der Status ändert sich bei offenem Dialog.",
+    [
+      "next",
+      "next",
+      "next",
+      "ask",
+      "next",
+      "confirm"
+    ]
+  ],
+  [
+    "Statusausfall",
+    "Prüfe den letzten bekannten Stand erneut.",
+    [
+      "next",
+      "offline",
+      "retry"
+    ]
+  ]
+]
+const el = id => document.getElementById(id)
+let state, selected, step
+
+function button(parent, text, click) {
+  const b = document.createElement('button')
+  b.textContent = text
+  b.onclick = click
+  el(parent).append(b)
+  return b
+}
+
+function draw() {
+  const panel = el('panel')
+  panel.replaceChildren()
+  for (const [label, value] of Object.entries(describe(state))) {
+    const row = document.createElement('div')
+    const key = document.createElement('dt')
+    const detail = document.createElement('dd')
+    key.textContent = label
+    detail.textContent = value || '–'
+    row.append(key, detail)
+    panel.append(row)
+  }
+  Array.from(el('tabs').children).forEach((b,i) => b.setAttribute('aria-pressed', i === selected))
+  el('steps').replaceChildren()
+  if (selected === null) {
+    el('guide').textContent = 'Wähle ein Beispiel, um von vorn zu beginnen.'
+    return
+  }
+  const [,hint,path] = cases[selected]
+  el('guide').textContent = hint + (step === path.length ? ' Beispiel beendet.' : '')
+  path.forEach((action,i) => {
+    const b = button('steps', (i+1) + '. ' + labels[action], () => {
+      state = change(state,action)
+      step++
+      draw()
+      const next = el('steps').children[step] || el('tabs').children[selected]
+      next.focus()
+    })
+    b.disabled = i !== step
+  })
+}
+
+function reset(index) {
+  state = initial
+  selected = index
+  step = 0
+  draw()
+}
+for (const [action,label] of Object.entries(labels)) {
+  button('actions',label,() => {
+    selected = null
+    state = change(state,action)
+    draw()
+  })
+}
+button('actions','Von vorn',() => reset(null))
+cases.forEach(([name],i) => button('tabs',name,() => reset(i)))
+reset(0)
+</script>
+</html>

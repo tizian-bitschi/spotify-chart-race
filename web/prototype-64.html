@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#64 · Eigene Aufträge</title>
+<style>
+body{max-width:48rem;margin:4vh auto;padding:0 5vw;background:#f6f7f3;color:#192822;font:1rem/1.5 system-ui}
+small{color:#006449;font-weight:700;letter-spacing:.06em}
+h1{font-size:clamp(1.6rem,5vw,2.4rem);line-height:1.15;margin:.45em 0}
+h2{font-size:1.1rem;margin:1.25em 0 .45em}
+dl{background:white;padding:.7rem 1.2rem;border-left:4px solid #006449}
+dl div{display:grid;grid-template-columns:32% auto;padding:.45rem 0;gap:1em}
+dl div+div{border-top:1px solid #dde5df}
+dt{color:#45564e}dd{margin:0;font-weight:600;white-space:pre-line}
+button{color:inherit;background:white;font:inherit;min-height:44px;padding:.45em .8em;border:1px solid #aebdb4;border-radius:6px;margin:0 .4em .4em 0}
+button:enabled{cursor:pointer}
+button:disabled{opacity:.55}
+button:enabled:hover,button[aria-pressed=true],#steps button:enabled{background:#006449;color:white}
+button:focus-visible{outline:3px solid #006449;outline-offset:2px}
+@media(max-width:32rem){dl div{display:block}}
+</style>
+<main>
+<small>CHART RACE · PROTOTYP #64 · SIMULATION</small>
+<h1>Eigene Aufträge</h1>
+<p>Wie bleibt die Liste beim Kontowechsel privat? Anna hat zwei neue Aufträge und einen älteren ohne Angaben.</p>
+<dl id="panel" aria-live="polite"></dl>
+<h2>Frei ausprobieren</h2>
+<div id="actions"></div>
+<h2>Geführte Beispiele</h2>
+<nav id="tabs" aria-label="Beispiel wählen und neu beginnen"></nav>
+<p id="guide"></p>
+<div id="steps"></div>
+</main>
+<script>
+const initial = {account:'Anna',expired:false}
+const jobs = [
+  ['18.12. · 15:10','Artists · Gesamtwertung als Linien','HTML und CSV'],
+  ['18.12. · 15:05','Song-Top-10 · 7 Tage','CSV'],
+  ['18.12. · 15:00']
+]
+function change(s,a) {
+  if (a==='expire') return {...s,expired:true}
+  return {...s,account:{anna:'Anna',ben:'Ben',logout:null}[a]}
+}
+function describe(s) {
+  if (!s.account) return {Konto:'abgemeldet'}
+  const visible = s.account==='Anna' && !s.expired ? jobs : []
+  return {
+    Konto:s.account,
+    Aufträge:visible.map(row=>row.join(' · ')).join('\n') || 'Keine Aufträge · Erstellen',
+    Löschung:'Eine Stunde nach Abschluss'
+  }
+}
+</script>
+<script>
+const labels = {"anna":"Anna anmelden","ben":"Ben anmelden","logout":"Abmelden","expire":"Aufträge ablaufen lassen"}
+const cases = [
+  [
+    "Wiederkehr",
+    "Anna findet dieselben Aufträge wieder.",
+    [
+      "logout",
+      "anna"
+    ]
+  ],
+  [
+    "Wechsel",
+    "Ben sieht keine Daten von Anna.",
+    [
+      "ben",
+      "anna"
+    ]
+  ],
+  [
+    "Ablauf",
+    "Auch nach neuer Anmeldung fehlen abgelaufene Angaben.",
+    [
+      "expire",
+      "logout",
+      "anna"
+    ]
+  ]
+]
+const el = id => document.getElementById(id)
+let state, selected, step
+
+function button(parent, text, click) {
+  const b = document.createElement('button')
+  b.textContent = text
+  b.onclick = click
+  el(parent).append(b)
+  return b
+}
+
+function draw() {
+  const panel = el('panel')
+  panel.replaceChildren()
+  for (const [label, value] of Object.entries(describe(state))) {
+    const row = document.createElement('div')
+    const key = document.createElement('dt')
+    const detail = document.createElement('dd')
+    key.textContent = label
+    detail.textContent = value || '–'
+    row.append(key, detail)
+    panel.append(row)
+  }
+  Array.from(el('tabs').children).forEach((b,i) => b.setAttribute('aria-pressed', i === selected))
+  el('steps').replaceChildren()
+  if (selected === null) {
+    el('guide').textContent = 'Wähle ein Beispiel, um von vorn zu beginnen.'
+    return
+  }
+  const [,hint,path] = cases[selected]
+  el('guide').textContent = hint + (step === path.length ? ' Beispiel beendet.' : '')
+  path.forEach((action,i) => {
+    const b = button('steps', (i+1) + '. ' + labels[action], () => {
+      state = change(state,action)
+      step++
+      draw()
+      const next = el('steps').children[step] || el('tabs').children[selected]
+      next.focus()
+    })
+    b.disabled = i !== step
+  })
+}
+
+function reset(index) {
+  state = initial
+  selected = index
+  step = 0
+  draw()
+}
+for (const [action,label] of Object.entries(labels)) {
+  button('actions',label,() => {
+    selected = null
+    state = change(state,action)
+    draw()
+  })
+}
+button('actions','Von vorn',() => reset(null))
+cases.forEach(([name],i) => button('tabs',name,() => reset(i)))
+reset(0)
+</script>
+</html>

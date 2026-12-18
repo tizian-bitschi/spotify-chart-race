@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#63 · Inhalt der ZIP</title>
+<style>
+body{max-width:48rem;margin:4vh auto;padding:0 5vw;background:#f6f7f3;color:#192822;font:1rem/1.5 system-ui}
+small{color:#006449;font-weight:700;letter-spacing:.06em}
+h1{font-size:clamp(1.6rem,5vw,2.4rem);line-height:1.15;margin:.45em 0}
+h2{font-size:1.1rem;margin:1.25em 0 .45em}
+dl{background:white;padding:.7rem 1.2rem;border-left:4px solid #006449}
+dl div{display:grid;grid-template-columns:32% auto;padding:.45rem 0;gap:1em}
+dl div+div{border-top:1px solid #dde5df}
+dt{color:#45564e}dd{margin:0;font-weight:600;white-space:pre-line}
+button{color:inherit;background:white;font:inherit;min-height:44px;padding:.45em .8em;border:1px solid #aebdb4;border-radius:6px;margin:0 .4em .4em 0}
+button:enabled{cursor:pointer}
+button:disabled{opacity:.55}
+button:enabled:hover,button[aria-pressed=true],#steps button:enabled{background:#006449;color:white}
+button:focus-visible{outline:3px solid #006449;outline-offset:2px}
+@media(max-width:32rem){dl div{display:block}}
+</style>
+<main>
+<small>CHART RACE · PROTOTYP #63 · SIMULATION</small>
+<h1>Inhalt der ZIP</h1>
+<p>Wie bestimmen Ansichten und gemeinsame Ausgaben den Starttext und die Zahl der Filme? Jeder Klick schaltet eine Option um.</p>
+<dl id="panel" aria-live="polite"></dl>
+<h2>Frei ausprobieren</h2>
+<div id="actions"></div>
+<h2>Geführte Beispiele</h2>
+<nav id="tabs" aria-label="Beispiel wählen und neu beginnen"></nav>
+<p id="guide"></p>
+<div id="steps"></div>
+</main>
+<script>
+const initial = {songs:true,artists:false,film:true,annual:false,html:false,csv:false}
+function change(s,a) { return {...s,[a]:!s[a]} }
+function describe(s) {
+  const views = [s.songs && 'Songs',s.artists && 'Artists'].filter(Boolean)
+  const outputs = [s.film && 'Gesamtfilm',s.annual && 'Jahresfilme',s.html && 'HTML',s.csv && 'CSV'].filter(Boolean)
+  const movies = s.film ? views.length : 0
+  const valid = views.length && outputs.length
+  return {
+    Ordner:views.join(', ') || 'Wähle eine Ansicht.',
+    'Je Ordner':outputs.join(', ') || 'Wähle eine Ausgabe.',
+    CSV:s.csv && [s.songs && 'Song-Spitzenreiter',s.artists && 'Artist-Endstand'].filter(Boolean).join(', '),
+    Gesamtfilme:String(movies),
+    Jahresfilme:s.annual && views.length ? 'Ein Film je enthaltenem Jahr und Ansicht':'keine',
+    Medienabruf:valid && (movies||s.annual)?'ja':'nein',
+    Start:!valid?'gesperrt':s.annual || movies>1?'Filme erstellen':movies?'Film erstellen':'Auswertung erstellen'
+  }
+}
+</script>
+<script>
+const labels = {"songs":"Songs","artists":"Artists","film":"Gesamtfilm","annual":"Jahresfilme","html":"Offline-HTML","csv":"CSV"}
+const cases = [
+  [
+    "Kombination",
+    "Eine zweite Ansicht ergänzt einen Ordner.",
+    [
+      "artists",
+      "annual",
+      "csv"
+    ]
+  ],
+  [
+    "Ohne Film",
+    "Beobachte den Medienabruf.",
+    [
+      "html",
+      "film",
+      "csv"
+    ]
+  ],
+  [
+    "Leere Gruppen",
+    "Behebe beide Fehler getrennt.",
+    [
+      "songs",
+      "film",
+      "csv",
+      "artists"
+    ]
+  ]
+]
+const el = id => document.getElementById(id)
+let state, selected, step
+
+function button(parent, text, click) {
+  const b = document.createElement('button')
+  b.textContent = text
+  b.onclick = click
+  el(parent).append(b)
+  return b
+}
+
+function draw() {
+  const panel = el('panel')
+  panel.replaceChildren()
+  for (const [label, value] of Object.entries(describe(state))) {
+    const row = document.createElement('div')
+    const key = document.createElement('dt')
+    const detail = document.createElement('dd')
+    key.textContent = label
+    detail.textContent = value || '–'
+    row.append(key, detail)
+    panel.append(row)
+  }
+  Array.from(el('tabs').children).forEach((b,i) => b.setAttribute('aria-pressed', i === selected))
+  el('steps').replaceChildren()
+  if (selected === null) {
+    el('guide').textContent = 'Wähle ein Beispiel, um von vorn zu beginnen.'
+    return
+  }
+  const [,hint,path] = cases[selected]
+  el('guide').textContent = hint + (step === path.length ? ' Beispiel beendet.' : '')
+  path.forEach((action,i) => {
+    const b = button('steps', (i+1) + '. ' + labels[action], () => {
+      state = change(state,action)
+      step++
+      draw()
+      const next = el('steps').children[step] || el('tabs').children[selected]
+      next.focus()
+    })
+    b.disabled = i !== step
+  })
+}
+
+function reset(index) {
+  state = initial
+  selected = index
+  step = 0
+  draw()
+}
+for (const [action,label] of Object.entries(labels)) {
+  button('actions',label,() => {
+    selected = null
+    state = change(state,action)
+    draw()
+  })
+}
+button('actions','Von vorn',() => reset(null))
+cases.forEach(([name],i) => button('tabs',name,() => reset(i)))
+reset(0)
+</script>
+</html>

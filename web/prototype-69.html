@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#69 · Ohne Film neu erstellen</title>
+<style>
+body{max-width:48rem;margin:4vh auto;padding:0 5vw;background:#f6f7f3;color:#192822;font:1rem/1.5 system-ui}
+small{color:#006449;font-weight:700;letter-spacing:.06em}
+h1{font-size:clamp(1.6rem,5vw,2.4rem);line-height:1.15;margin:.45em 0}
+h2{font-size:1.1rem;margin:1.25em 0 .45em}
+dl{background:white;padding:.7rem 1.2rem;border-left:4px solid #006449}
+dl div{display:grid;grid-template-columns:32% auto;padding:.45rem 0;gap:1em}
+dl div+div{border-top:1px solid #dde5df}
+dt{color:#45564e}dd{margin:0;font-weight:600;white-space:pre-line}
+button{color:inherit;background:white;font:inherit;min-height:44px;padding:.45em .8em;border:1px solid #aebdb4;border-radius:6px;margin:0 .4em .4em 0}
+button:enabled{cursor:pointer}
+button:disabled{opacity:.55}
+button:enabled:hover,button[aria-pressed=true],#steps button:enabled{background:#006449;color:white}
+button:focus-visible{outline:3px solid #006449;outline-offset:2px}
+@media(max-width:32rem){dl div{display:block}}
+</style>
+<main>
+<small>CHART RACE · PROTOTYP #69 · SIMULATION</small>
+<h1>Ohne Film neu erstellen</h1>
+<p>Welche Ausgaben bleiben nach einem Filmfehler im Entwurf? Wähle die ursprünglichen Begleitausgaben vor dem Wechsel.</p>
+<dl id="panel" aria-live="polite"></dl>
+<h2>Frei ausprobieren</h2>
+<div id="actions"></div>
+<h2>Geführte Beispiele</h2>
+<nav id="tabs" aria-label="Beispiel wählen und neu beginnen"></nav>
+<p id="guide"></p>
+<div id="steps"></div>
+</main>
+<script>
+const initial = {csv:false,html:false,old:false,draft:false,file:false,sent:false}
+function change(s,a) {
+  if (!s.draft) {
+    if (a==='old') return {...initial,old:true}
+    if (!s.old && ['csv','html'].includes(a)) return {...s,[a]:!s[a]}
+    if (a==='draft') return {...s,draft:true,html:s.html||!s.csv}
+  } else if (a==='file') return {...s,file:true}
+  else if (a==='send' && s.file) return {...s,sent:true}
+  return s
+}
+function describe(s) {
+  const unknown = s.old && !s.draft
+  return {
+    Erstauftrag:'Tonspur fehlt · kein Download',
+    Ansicht:unknown?'unbekannt':s.old?'Standardauswahl · Songs 30 Tage':'Songs 7 Tage · Artist-Gesamtwertung als Linien',
+    Ausgaben:unknown?'unbekannt':[!s.draft && 'Gesamtfilm und Jahresfilme',s.html && 'HTML',s.csv && 'CSV'].filter(Boolean).join(', '),
+    Regeln:s.draft?'Zurückgesetzt auf Zeit, Europe/Berlin, keine Ausschlüsse oder Minutengrenze':unknown?'unbekannt':'Songs nach Anzahl',
+    Neustart:!s.draft?'Kein Entwurf':s.sent?'Gestartet · kein Medienabruf':s.file?'ZIP gewählt · bereit':'ZIP erneut wählen',
+    Verbrauch:s.sent?'2 von 5':'1 von 5'
+  }
+}
+</script>
+<script>
+const labels = {"csv":"CSV umschalten","html":"HTML umschalten","old":"Altauftrag ohne Angaben","draft":"Ohne Film neu erstellen","file":"ZIP neu wählen","send":"Auswertung starten"}
+const cases = [
+  [
+    "Nur Film",
+    "Ohne Begleitausgabe greift HTML.",
+    [
+      "draft",
+      "send",
+      "file",
+      "send"
+    ]
+  ],
+  [
+    "CSV",
+    "Prüfe, ob HTML abgewählt bleibt.",
+    [
+      "csv",
+      "draft",
+      "file",
+      "send"
+    ]
+  ],
+  [
+    "Altauftrag",
+    "Fehlende Angaben erfordern die Standardauswahl.",
+    [
+      "old",
+      "draft"
+    ]
+  ]
+]
+const el = id => document.getElementById(id)
+let state, selected, step
+
+function button(parent, text, click) {
+  const b = document.createElement('button')
+  b.textContent = text
+  b.onclick = click
+  el(parent).append(b)
+  return b
+}
+
+function draw() {
+  const panel = el('panel')
+  panel.replaceChildren()
+  for (const [label, value] of Object.entries(describe(state))) {
+    const row = document.createElement('div')
+    const key = document.createElement('dt')
+    const detail = document.createElement('dd')
+    key.textContent = label
+    detail.textContent = value || '–'
+    row.append(key, detail)
+    panel.append(row)
+  }
+  Array.from(el('tabs').children).forEach((b,i) => b.setAttribute('aria-pressed', i === selected))
+  el('steps').replaceChildren()
+  if (selected === null) {
+    el('guide').textContent = 'Wähle ein Beispiel, um von vorn zu beginnen.'
+    return
+  }
+  const [,hint,path] = cases[selected]
+  el('guide').textContent = hint + (step === path.length ? ' Beispiel beendet.' : '')
+  path.forEach((action,i) => {
+    const b = button('steps', (i+1) + '. ' + labels[action], () => {
+      state = change(state,action)
+      step++
+      draw()
+      const next = el('steps').children[step] || el('tabs').children[selected]
+      next.focus()
+    })
+    b.disabled = i !== step
+  })
+}
+
+function reset(index) {
+  state = initial
+  selected = index
+  step = 0
+  draw()
+}
+for (const [action,label] of Object.entries(labels)) {
+  button('actions',label,() => {
+    selected = null
+    state = change(state,action)
+    draw()
+  })
+}
+button('actions','Von vorn',() => reset(null))
+cases.forEach(([name],i) => button('tabs',name,() => reset(i)))
+reset(0)
+</script>
+</html>
