@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#75 · Wertung je Ansicht</title>
+<style>
+body{max-width:940px;margin:auto;padding:1rem;background:#111119;color:#fafafa;font:16px/1.5 system-ui}
+section{padding:1rem;margin:1rem 0;background:#20202e;border-radius:12px}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(1.6rem,4vw,2.4rem)}h2{font-size:1.15rem}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:1rem}
+dt,small{color:#c3c3cf}dd{overflow-wrap:anywhere;margin:0;font-weight:600}
+button{color:inherit;background:transparent;border:1px solid #878797;padding:.55rem .8rem;border-radius:8px;font:inherit;cursor:pointer;margin:.2rem}
+button:disabled{opacity:.55;cursor:default}
+strong,output{color:#68edb4}
+button:hover:enabled,button[aria-pressed=true],#steps button:enabled{color:#111119;background:#68edb4}
+</style>
+<small>WEGWERFPROTOTYP · #75 · Lokale Simulation ohne echte Dateien oder Netzwerk</small>
+<h1>Wertung je Ansicht</h1>
+<p>Wann übernimmt eine Ansicht die bearbeiteten Regeln, und was geschieht mit einem ungültigen Minutenlimit beim Wechsel zur Anzahlwertung?</p>
+<section><h2>Aktueller Stand</h2><output id="message"></output><dl id="fields"></dl></section>
+<section><h2>Frei ausprobieren</h2><div id="actions"></div></section>
+<section><h2>Geführte Abläufe</h2><p>Ein Klick auf den Titel startet den Ablauf von vorne.</p>
+<div id="tabs"></div><p id="description"></p><div id="steps"></div></section>
+<p><strong>Ergebnis</strong> Erst Übernehmen speichert die Regeln der geöffneten Ansicht. Die Anzahlwertung ignoriert das Minutenlimit. Der Kalendertag hängt von der gespeicherten Zeitzone ab.</p>
+<script>
+
+const defaults={mode:'Zeitwertung',cap:null,zone:'Europe/Berlin'}
+const names={week:'Songs · 7 Tage',month:'Songs · 30 Tage',artist:'Artists · 30 Tage'}
+const initial={saved:{week:defaults,month:defaults,artist:defaults},view:null,draft:null}
+function transition(s,a){
+ if(a==='reset') return [initial,'Neuer Durchlauf.']
+ if(!s.view) return names[a]?[{...s,view:a,draft:s.saved[a]},'Regeln geöffnet.']:[s,'Öffne zuerst eine Ansicht.']
+ if(a==='cancel') return [{...s,view:null,draft:null},'Änderungen verworfen.']
+ if(a==='clear') return [{...s,draft:defaults},'Standardwerte im Dialog. Übernehmen speichert sie.']
+ const d={...s.draft}
+ if(a==='apply'){
+  d.zone=d.zone.trim()
+  if(!['UTC','Europe/Berlin'].includes(d.zone)) return [s,'Unbekannte Zeitzone. Wähle UTC oder Europe/Berlin.']
+  if(d.mode==='Anzahlwertung') d.cap=null
+  if(d.cap!==null&&d.cap<=0) return [s,'Gib eine positive ganze Minutenzahl ein.']
+  return [{saved:{...s.saved,[s.view]:d},view:null,draft:null},'Gespeichert für '+names[s.view]+'.']
+ }
+ if(a==='utc') d.zone=' UTC '
+ else if(a==='invalid') d.zone='Mond'
+ else if(s.view==='artist'||names[a]) return [s,'Die Ansicht bleibt geöffnet. Artists nutzen immer die Zeitwertung.']
+ else if(a==='mode') d.mode=d.mode==='Zeitwertung'?'Anzahlwertung':'Zeitwertung'
+ else if(d.mode==='Anzahlwertung') return [s,'Die Anzahlwertung hat kein Minutenlimit.']
+ else d.cap=a==='zero'?0:5
+ return [{...s,draft:d},'Änderung im Dialog.']
+}
+function describe(d){
+ return d.mode+(d.mode==='Zeitwertung'?' · '+(d.cap===null?'unbegrenzt':d.cap+' Min. je Wiedergabe'):'')+' · '+d.zone
+}
+const actions={...names,mode:'Wertung wechseln',five:'Limit 5 Minuten',zero:'Limit 0 Minuten',invalid:'Zone Mond',utc:'Zone „ UTC “',clear:'Zurücksetzen',cancel:'Abbrechen',apply:'Übernehmen',reset:'Neustart'}
+const scenarios=[
+ ['Jahresgrenze','Ändere die Zeitzone der kurzen Song-Ansicht und vergleiche die Tage.',['week','utc','five','apply','month','mode','apply']],
+ ['Verwerfen','Prüfe, wann ein Zurücksetzen dauerhaft wirkt.',['month','mode','apply','month','clear','cancel','month','clear','apply']],
+ ['Ungültige Eingaben','Korrigiere erst die Zone. Wechsle dann von Zeit zu Anzahl.',['week','invalid','zero','apply','utc','apply','mode','apply','artist','mode','cancel']]
+]
+</script>
+<script>
+let state=initial, selected=-1, position=0
+const el=id=>document.getElementById(id)
+function button(id,title,click){
+ const b=document.createElement('button')
+ b.textContent=title
+ b.onclick=click
+ el(id).append(b)
+ return b
+}
+function draw(note){
+ el('message').textContent=note
+ const s=state
+
+ const fields={'Dialog':names[s.view]||'Geschlossen','Bearbeitung':s.draft?describe(s.draft):'–','Wiedergabe':'31.12.2023 · 23:30 UTC'}
+ for(const [key,d] of Object.entries(s.saved)) fields[names[key]]=describe(d)+' · '+(d.zone==='UTC'?'31.12.2023':'01.01.2024')
+
+ el('fields').innerHTML=Object.entries(fields).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+ Array.from(el('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+ el('steps').replaceChildren()
+ const scenario=scenarios[selected]
+ el('description').textContent=scenario?.[1]??'Wähle einen Ablauf.'
+ scenario?.[2].forEach((a,i)=>{
+   button('steps',(i<position?'✓ ':i+1+'. ')+actions[a],()=>{position++;run(a)}).disabled=i!==position
+ })
+}
+function run(a){
+ const [next,note]=transition(state,a)
+ state=next
+ draw(note)
+}
+Object.entries(actions).forEach(([a,title])=>button('actions',title,()=>{selected=-1;run(a)}))
+scenarios.forEach(([title],i)=>button('tabs',title,()=>{selected=i;position=0;run('reset')}))
+el('tabs').firstChild.click()
+</script>
+</html>
