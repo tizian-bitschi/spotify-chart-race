@@ -99,8 +99,33 @@ for (const interruption of ['vor Annahme', 'nach Annahme', 'mit Statusausfall'])
     await expect(page.getByRole('listitem')).toHaveCount(arrived ? 1 : 0);
     if (arrived) await expect(page.getByRole('listitem')).toContainText('Fertig');
     await expect(start).toBeEnabled();
-    await expect(page.getByText(/musik.zip/)).toBeVisible();
+    if (arrived) await expect(page.getByLabel('Spotify-ZIP auswählen')).toHaveValue('');
+    else await expect(page.getByText(/musik.zip/)).toBeVisible();
     expect(posts).toBe(1);
+  });
+}
+
+for (const state of ['failed', 'cancelled']) {
+  test('Verlorene Antwort und ' + state + ' entfernen nur die hochgeladene Datei', async ({ page }) => {
+    await login(page, 'anna');
+    await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+    const picker = page.getByLabel('Spotify-ZIP');
+    await picker.setInputFiles(file);
+    await page.route('**/charts?*', route => route.abort());
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/jobs', async route => {
+      await pending;
+      await route.fulfill({ json: [{ url: '/jobs/test', state, created: new Date().toISOString() }] });
+    });
+    await page.getByRole('button', { name: /starten/ }).click();
+    await expect(page.getByText(/Ausgang ungeklärt/)).toBeVisible();
+    if (state === 'cancelled') await picker.setInputFiles({ ...file, name: 'neu.zip' });
+    release();
+    await expect(page.getByText(/Neuer Auftrag sichtbar/)).toBeVisible();
+    await expect(page.getByRole('listitem')).toContainText(/ZIP erneut/);
+    if (state === 'cancelled') await expect(picker).toHaveValue(/neu\.zip$/);
+    else await expect(picker).toHaveValue('');
   });
 }
 

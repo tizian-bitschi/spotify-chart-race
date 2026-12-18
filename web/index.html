@@ -209,6 +209,10 @@
       ? zip.name + ' · ' + zip.size.toLocaleString('de-DE') + ' Byte' : '';
     validateSelection();
   };
+  function clearHistoryFile() {
+    file.value = '';
+    file.onchange();
+  }
   function validateSelection() {
     const choices = [...views.querySelectorAll('[name=view]:checked')];
     const selected = choices.map(choice => {
@@ -328,8 +332,9 @@
 
   const zones = new Set([...document.querySelector('#zones').options].map(option => option.value));
   const resetViews = [];
+  const settings = document.querySelector('#settings').content;
   for (const choice of form.querySelectorAll('[name=view]')) {
-    const details = document.querySelector('#settings').content.firstElementChild.cloneNode(true);
+    const details = settings.firstElementChild.cloneNode(true);
     const summary = details.querySelector('summary');
     summary.setAttribute('aria-label', 'Anpassen · ' + choice.labels[0].textContent.trim());
     const rules = document.createElement('p');
@@ -392,7 +397,7 @@
       ranking.dispatchEvent(new Event('change', { bubbles: true }));
     };
     resetViews.push(selected => {
-      choice.checked = selected.includes(choice.value);
+      choice.checked = selected?.length ? selected.includes(choice.value) : choice.defaultChecked;
       details.open = false;
       resetRules();
       choice.onchange();
@@ -454,13 +459,14 @@
     }
     interruption.textContent = '';
     const previousJobs = new Set(rows.keys());
+    const historyFile = file.files[0];
     const params = new URLSearchParams(new FormData(form));
     button.disabled = views.disabled = outputs.disabled = file.disabled = true;
     message.textContent = 'ZIP wird hochgeladen und geprüft. Lass die Seite geöffnet.';
     message.scrollIntoView({ block: 'nearest' });
     try {
       const response = await fetch('/charts?' + params, {
-        method: 'POST', redirect: 'manual', headers: {'Content-Type': 'application/zip'}, body: file.files[0],
+        method: 'POST', redirect: 'manual', headers: {'Content-Type': 'application/zip'}, body: historyFile,
       });
       if (!response.ok && response.headers.get('Content-Type')?.startsWith('text/plain')) {
         message.textContent = await response.text();
@@ -475,13 +481,12 @@
       const url = response.headers.get('Location');
       if (response.status !== 202 || !url) throw new Error();
       acceptedUrl = new URL(url, location.href).pathname;
-      file.value = '';
-      file.onchange();
+      clearHistoryFile();
       document.querySelector('#draft').textContent = '';
       message.textContent = 'Auftrag angenommen. Du kannst die Seite schließen.';
       refresh();
     } catch {
-      checking = previousJobs;
+      checking = { previousJobs, historyFile };
       message.textContent = '';
       interruption.textContent = 'Verbindung unterbrochen. Ausgang ungeklärt. Wir prüfen deine Aufträge.';
       refresh();
@@ -537,19 +542,18 @@
 
   function prepareDraft(job) {
     if (file.disabled) return;
-    const selected = job.views?.length ? job.views : ['songs-30'];
+    const defaultZone = settings.querySelector('[name=zone]').defaultValue;
     const formats = job.outputs?.filter(key => key === 'html' || key === 'csv') ?? [];
     if (!formats.length) formats.push('html');
-    for (const reset of resetViews) reset(selected);
+    for (const reset of resetViews) reset(job.views);
     for (const output of outputs.querySelectorAll('input')) output.checked = formats.includes(output.value);
-    file.value = '';
-    file.onchange();
+    clearHistoryFile();
     const draft = form.querySelector('#draft');
     draft.textContent = (job.views?.length && job.outputs?.length
       ? 'Ansichten übernommen. '
       : 'Standardauswahl für fehlende Auftragsangaben. ') +
       'Neuer Entwurf ohne Film mit ' + formats.map(key => key.toUpperCase()).join(' und ') +
-      '. Einstellungen zurückgesetzt auf Zeitwertung, Europe/Berlin, alle Plattformen und unbegrenzte Hördauer. ' +
+      '. Einstellungen zurückgesetzt auf Zeitwertung, ' + defaultZone + ', alle Plattformen und unbegrenzte Hördauer. ' +
       'Wähle die ZIP erneut aus. Wir speichern deinen Hörverlauf nach der Verarbeitung nicht.';
     file.focus();
     draft.scrollIntoView({ block: 'center' });
@@ -767,9 +771,11 @@
     else link.removeAttribute('href');
 
     if (checking) {
-      interruption.textContent = jobs.some(job => !checking.has(job.url))
+      const arrived = jobs.some(job => !checking.previousJobs.has(job.url));
+      interruption.textContent = arrived
         ? 'Neuer Auftrag sichtbar. Prüfe „Meine Aufträge“, bevor du erneut startest.'
         : 'Kein neuer Auftrag sichtbar. Prüfe vor einem neuen Start noch einmal „Meine Aufträge“.';
+      if (arrived && file.files[0] === checking.historyFile) clearHistoryFile();
       checking = null;
       validateSelection();
     }

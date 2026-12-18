@@ -381,7 +381,8 @@ test('Annas sechster Auftrag ist erst eine Stunde nach der ersten Annahme mögli
     await page.getByRole('link', { name: 'Erstellen' }).click();
     const extra = page.getByRole('checkbox', { name: /Song.*7 Tage/ });
     await extra.check();
-    await page.getByRole('button', { name: /starten/ }).click();
+    await expect(page.getByLabel('Spotify-ZIP auswählen')).toHaveValue('');
+    expect((await upload(page, zip)).status()).toBe(429);
     await expect(page.getByText(/Dein Auftrag wartet noch oder läuft/)).toBeVisible();
     await expect(extra).toBeChecked();
     await expect(page.getByText(/spotify.zip/)).toBeVisible();
