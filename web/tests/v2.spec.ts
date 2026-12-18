@@ -14,6 +14,8 @@ for (const width of [1366, 360]) {
   test(`V2 bei ${width} px`, async ({ page, channel }) => {
     test.skip(process.platform !== 'win32' || channel !== 'chrome', 'Referenzumgebung mit Segoe UI');
     await page.setViewportSize({ width, height: 900 });
+    // Frühere Aufträge dürfen auch beim ersten Abruf nicht in die Ansicht gelangen.
+    await page.route('**/jobs', route => route.fulfill({ json: [] }));
     await login(page, 'anna');
     await page.clock.setFixedTime(new Date('2025-01-31T13:04:00Z'));
     const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
