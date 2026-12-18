@@ -116,6 +116,7 @@ test('Zu große ZIP lokal ablehnen, fehlenden Audio-Hörverlauf korrigieren', as
   await expect(page.getByRole('alert')).toContainText('Audio');
   await expect(page.getByRole('listitem')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Charts', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Prüfen', exact: true })).toBeDisabled();
   await expect(picker).toHaveAttribute('aria-invalid', 'true');
   await expect(picker).toHaveAccessibleDescription(/Audio/);
   await chooseFile(page, historyZip(yearChangeHistory));

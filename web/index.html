@@ -121,8 +121,16 @@
     #review { position: static; max-height: none; overflow: visible; border-radius: 16px; margin-top: 16px; padding: 18px }
     .jump { display: block; font-size: 14px; color: var(--muted) }
     label.choice, .choice label { gap: 10px; padding: 6px 10px }
-    .preview-button { left: 40px }
-    .actions { flex-wrap: wrap }
+    .preview-button { left: 36px }
+    .choice label > svg, label.choice > svg { width: 30px }
+    .options > section > p { font-size: 15px }
+    .options h2 { font-size: 12px; margin-top: 10px }
+    .options .jump { margin-top: 8px; color: #cbbaff }
+    .actions { flex-wrap: wrap; font-size: 14px; margin-top: 14px; padding-top: 12px; justify-content: space-between }
+    .actions:has(#back:not([hidden])) .primary { margin-left: 0 }
+  }
+  @media (max-width: 380px) {
+    .actions:has([type=submit]:not([hidden])) { flex-direction: column; align-items: flex-start }
   }
 </style>
 <header data-user="{{user}}">
@@ -176,32 +184,32 @@
             <h2>Songs · Top 10</h2>
             <div class="choice">
               <label><input type="checkbox" name="view" value="songs-30" aria-label="Song-Top-10 · 30 Tage" checked>
-                <svg aria-hidden="true" width="38" height="30"><path fill="#bba4ff" d="M1 2h36v6H1z"/><path fill="#ff9977" d="M1 12h24v6H1z"/><path fill="#71dfcb" d="M1 22h16v5H1z"/></svg>
+                <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><path fill="#bba4ff" d="M1 2h36v6H1z"/><path fill="#ff9977" d="M1 12h24v6H1z"/><path fill="#71dfcb" d="M1 22h16v5H1z"/></svg>
                 <span>30 Tage</span>
               </label>
             </div>
             <div class="choice">
               <label><input type="checkbox" name="view" value="songs-7" aria-label="Song-Top-10 · 7 Tage">
-                <svg aria-hidden="true" width="38" height="30"><path fill="#ff9977" d="M1 2h29v6H1z"/><path fill="#71dfcb" d="M1 12h19v6H1z"/><path fill="#ffcf64" d="M1 22h9v5H1z"/></svg>
+                <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><path fill="#ff9977" d="M1 2h29v6H1z"/><path fill="#71dfcb" d="M1 12h19v6H1z"/><path fill="#ffcf64" d="M1 22h9v5H1z"/></svg>
                 <span>7 Tage</span>
               </label>
             </div>
             <h2>Artists</h2>
             <div class="choice">
               <label><input type="checkbox" name="view" value="artists-30" aria-label="Artist-Top-10 · 30 Tage">
-                <svg aria-hidden="true" width="38" height="30"><path fill="#71dfcb" d="M1 2h36v6H1z"/><path fill="#ffcf64" d="M1 12h24v6H1z"/><path fill="#8cbaff" d="M1 22h16v5H1z"/></svg>
+                <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><path fill="#71dfcb" d="M1 2h36v6H1z"/><path fill="#ffcf64" d="M1 12h24v6H1z"/><path fill="#8cbaff" d="M1 22h16v5H1z"/></svg>
                 <span>Top 10 · 30 Tage</span>
               </label>
             </div>
             <div class="choice">
               <label><input type="checkbox" name="view" value="artists-bars" aria-label="Gesamtwertung der Artists · Balken">
-                <svg aria-hidden="true" width="38" height="30"><path fill="#ffcf64" d="M1 2h36v6H1z"/><path fill="#8cbaff" d="M1 12h24v6H1z"/><path fill="#bba4ff" d="M1 22h16v5H1z"/></svg>
+                <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><path fill="#ffcf64" d="M1 2h36v6H1z"/><path fill="#8cbaff" d="M1 12h24v6H1z"/><path fill="#bba4ff" d="M1 22h16v5H1z"/></svg>
                 <span>Top 30 · Balken<small>Gesamter Hörverlauf</small></span>
               </label>
             </div>
             <div class="choice">
               <label><input type="checkbox" name="view" value="artists-lines" aria-label="Gesamtwertung der Artists · Linien">
-                <svg aria-hidden="true" width="38" height="30"><g fill="none" stroke-width="3"><path stroke="#bba4ff" d="M1 28L13 9L24 15L37 2"/><path stroke="#ff9977" d="M1 22L13 19L23 7L37 13"/></g></svg>
+                <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><g fill="none" stroke-width="3"><path stroke="#bba4ff" d="M1 28L13 9L24 15L37 2"/><path stroke="#ff9977" d="M1 22L13 19L23 7L37 13"/></g></svg>
                 <span>Top 30 · Linien<small>Gesamter Hörverlauf</small></span>
               </label>
             </div>
@@ -214,20 +222,20 @@
             <p id="outputs-error" role="alert"></p>
             <h2>Filme · Spotify liefert Bilder und Hörproben</h2>
             <label class="choice"><input type="checkbox" name="output" value="film" checked>
-              <svg aria-hidden="true" width="38" height="30"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#bba4ff" d="M14 8l11 7-11 7z"/></svg>
+              <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#bba4ff" d="M14 8l11 7-11 7z"/></svg>
               <span>Gesamtfilm<small>Ein MP4 pro Ansicht</small></span>
             </label>
             <label class="choice"><input type="checkbox" name="output" value="years">
-              <svg aria-hidden="true" width="38" height="30"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ff9977" d="M14 8l11 7-11 7zM5 0h27v2H5z"/></svg>
+              <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ff9977" d="M14 8l11 7-11 7zM5 0h27v2H5z"/></svg>
               <span>Jahresfilme<small>Ein MP4 pro Jahr und Ansicht</small></span>
             </label>
             <h2>Ohne Medienabruf</h2>
             <label class="choice"><input type="checkbox" name="output" value="html">
-              <svg aria-hidden="true" width="38" height="30"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#71dfcb" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6z"/></svg>
+              <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#71dfcb" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6z"/></svg>
               <span>Offline-HTML<small>Interaktive Charts im Browser</small></span>
             </label>
             <label class="choice"><input type="checkbox" name="output" value="csv">
-              <svg aria-hidden="true" width="38" height="30"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ffcf64" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6zM15 8h2v18h-2z"/></svg>
+              <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ffcf64" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6zM15 8h2v18h-2z"/></svg>
               <span>CSV-Tabelle<small>Spitzenreiter oder Endstand</small></span>
             </label>
           </fieldset>
@@ -245,12 +253,12 @@
         </section>
         <p role="status"></p>
         <p id="interruption" role="status"></p>
+        <button type="button" class="jump">Zur Vorschau ↓</button>
         <div class="actions" hidden>
           <button type="button" id="back">← Zurück</button>
           <button type="button" id="next" class="primary"></button>
           <button type="submit" class="primary" hidden>Film starten</button>
         </div>
-        <button type="button" class="jump">Zur Vorschau ↓</button>
       </div>
       <aside id="review" tabindex="-1" aria-label="Vorschau">
         <details id="example" open>
@@ -389,7 +397,7 @@
   }
   function updateStart({ choices, formats }) {
     updateSteps({ choices, formats });
-    button.disabled = !file.files.length || Boolean(checking || acceptedUrl) || fileTooLarge() || !choices.length || !formats.size;
+    button.disabled = !validFile() || Boolean(checking || acceptedUrl) || !choices.length || !formats.size;
   }
   function validateSelection() {
     const current = selection();
@@ -416,8 +424,12 @@
   let step = 0;
   let reached = 0;
 
+  function validFile() {
+    return file.files.length > 0 && file.getAttribute('aria-invalid') !== 'true';
+  }
+
   function updateSteps({ choices, formats }) {
-    const fileOK = file.files.length && file.getAttribute('aria-invalid') !== 'true';
+    const fileOK = validFile();
     const limit = !fileOK ? 0 : !choices.length ? 1 : !formats.size ? 2 : 3;
     reached = Math.min(reached, limit);
     steps.forEach((item, index) => {
@@ -450,6 +462,7 @@
     panels.forEach((panel, i) => panel.hidden = i !== index);
     example.hidden = index === 3;
     archive.hidden = index !== 3;
+    form.querySelector('.jump').textContent = index === 1 ? 'Beispiel ansehen ↓' : 'Zur Vorschau ↓';
     updateSteps(selection());
     panels[index].querySelector('h1').focus({ preventScroll: true });
     window.scrollTo(0, 0);
