@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 const failed = {
   state: 'failed', url: '/jobs/' + 'a'.repeat(32),
@@ -82,16 +82,40 @@ for (const [result, reason] of [
   });
 }
 
+async function startUpload(page: Page) {
+  const picker = page.getByLabel('Spotify-ZIP');
+  await picker.setInputFiles({ name: 'musik.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') });
+  const start = page.getByRole('button', { name: /starten/ });
+  await start.click();
+  return { picker, start };
+}
+
+test('Zeitüberschreitung der ZIP-Prüfung erhält Datei und Auswahl', async ({ page }) => {
+  await page.route('**/jobs', route => route.fulfill({ json: [] }));
+  const reason = 'Die ZIP-Prüfung hat zu lange gedauert. Bitte erneut versuchen.';
+  await page.route('**/charts?**', route => route.fulfill({
+    status: 503, headers: { 'X-Chart-Rejected': '1' }, contentType: 'text/plain', body: reason,
+  }));
+  await page.goto('/');
+  const csv = page.getByLabel(/CSV/);
+  const view = page.getByRole('checkbox', { name: /Song.*7 Tage/ });
+  await csv.check();
+  await view.check();
+  const { picker, start } = await startUpload(page);
+  await expect(page.getByText(reason, { exact: true })).toBeVisible();
+  await expect(picker).toHaveValue(/musik\.zip$/);
+  await expect(csv).toBeChecked();
+  await expect(view).toBeChecked();
+  await expect(start).toBeEnabled();
+});
+
 test('Nach Statusausfall und Ablauf des angenommenen Auftrags ist ein neuer Upload möglich', async ({ page }) => {
   await page.route('**/jobs', route => route.fulfill({ json: [] }));
   await page.goto('/');
   await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
   await page.route('**/charts?**', route => route.fulfill({ status: 202, headers: { Location: failed.url } }));
   await page.route('**/jobs', route => route.fulfill({ status: 503 }), { times: 1 });
-  const picker = page.getByLabel('Spotify-ZIP');
-  await picker.setInputFiles({ name: 'musik.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') });
-  const start = page.getByRole('button', { name: /starten/ });
-  await start.click();
+  const { picker, start } = await startUpload(page);
   await expect(start).toBeDisabled();
   await page.getByRole('button', { name: 'Erneut prüfen' }).click();
   await expect(page.getByText(/Lade deinen Hörverlauf erneut hoch/)).toBeVisible();
@@ -115,9 +139,7 @@ for (const { source, other } of [
     await page.goto('/');
     if (other) await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
     await page.route('**/charts?**', route => route.abort());
-    const picker = page.getByLabel('Spotify-ZIP');
-    await picker.setInputFiles({ name: 'musik.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') });
-    await page.getByRole('button', { name: /starten/ }).click();
+    const { picker } = await startUpload(page);
     await expect(page.getByRole('listitem')).toContainText('fehlgeschlagen');
     release();
     await expect(picker).toHaveValue(/musik\.zip$/);
@@ -152,10 +174,7 @@ for (const status of [502, 504]) {
       uploadId = route.request().headers()['x-chart-upload'];
       return route.fulfill({ status, contentType: 'text/plain', body: 'Gateway error' });
     });
-    const picker = page.getByLabel('Spotify-ZIP');
-    await picker.setInputFiles({ name: 'musik.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') });
-    const start = page.getByRole('button', { name: /starten/ });
-    await start.click();
+    const { picker, start } = await startUpload(page);
     await expect(page.getByText(/Neuer Auftrag sichtbar/)).toBeVisible();
     await expect(picker).toHaveValue('');
     await expect(start).toBeEnabled();
