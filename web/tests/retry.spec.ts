@@ -99,9 +99,11 @@ test('Nach Statusausfall und Ablauf des angenommenen Auftrags ist ein neuer Uplo
   await expect(start).toBeEnabled();
 });
 
-for (const source of ['anderer Tab', 'Altauftrag bei verspäteter erster Liste']) {
+for (const { source, other } of [
+  { source: 'anderer Tab', other: true },
+  { source: 'Altauftrag bei verspäteter erster Liste', other: false },
+]) {
   test('Unterbrochener Upload behält die Datei bei neu sichtbarem Auftrag: ' + source, async ({ page }) => {
-    const other = source === 'anderer Tab';
     const job = { ...failed, uploadId: other ? '20ffbb11-9291-4f61-aeb1-b186382ec401' : undefined };
     await page.route('**/jobs', route => route.fulfill({ json: [job] }));
     let release!: () => void;
@@ -137,3 +139,26 @@ test('Bei Gruppenfehlern bleibt die fokussierte Auswahl am unteren Bildschirmran
     await expect(choice).toBeInViewport({ ratio: 1 });
   }
 });
+
+for (const status of [502, 504]) {
+  test('Gateway-Fehler ' + status + ' nach Annahme prüft den Upload vor einem neuen Start', async ({ page }) => {
+    let uploadId: string;
+    let posts = 0;
+    await page.route('**/jobs', route => route.fulfill({ json: uploadId ? [{ ...failed, uploadId }] : [] }));
+    await page.goto('/');
+    await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+    await page.route('**/charts?**', route => {
+      posts++;
+      uploadId = route.request().headers()['x-chart-upload'];
+      return route.fulfill({ status, contentType: 'text/plain', body: 'Gateway error' });
+    });
+    const picker = page.getByLabel('Spotify-ZIP');
+    await picker.setInputFiles({ name: 'musik.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') });
+    const start = page.getByRole('button', { name: /starten/ });
+    await start.click();
+    await expect(page.getByText(/Neuer Auftrag sichtbar/)).toBeVisible();
+    await expect(picker).toHaveValue('');
+    await expect(start).toBeEnabled();
+    expect(posts).toBe(1);
+  });
+}

@@ -84,6 +84,7 @@ export function start({ now = Date.now, timeoutMs = () => 3_600_000 } = {}) {
       if (response.headersSent) return response.destroy();
       if (error instanceof QuotaExceeded) return send(response, 429, error.message);
       if (error instanceof UploadError) {
+        response.setHeader('X-Chart-Rejected', '1');
         if ([400, 413].includes(error.status)) response.setHeader('X-Chart-Error-Field', 'file');
         return send(response, error.status, error.message);
       }

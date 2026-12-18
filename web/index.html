@@ -475,6 +475,7 @@
         method: 'POST', redirect: 'manual', body: historyFile,
         headers: { 'Content-Type': 'application/zip', 'X-Chart-Upload': uploadId },
       });
+      if (response.status >= 500 && !response.headers.has('X-Chart-Rejected')) throw new Error();
       if (!response.ok && response.headers.get('Content-Type')?.startsWith('text/plain')) {
         message.textContent = await response.text();
         if (response.status === 429) refresh();
@@ -741,7 +742,7 @@
     const present = new Set(jobs.map(job => job.url));
     for (const [url, entry] of rows) {
       if (!present.has(url)) {
-        if (entry.mode === 'done') expire(entry);
+        if (entry.mode === 'done' || entry.mode === 'failed' || entry.mode === 'cancelled') expire(entry);
         if (entry.mode === 'expired') continue;
         entry.row.remove();
         rows.delete(url);

@@ -116,3 +116,16 @@ test('Fehler und Abbruch verlieren bei Statusausfall ihre Angaben und Aktionen z
   await expect(rows.getByRole('heading')).toHaveText(['Auftrag abgelaufen', 'Auftrag abgelaufen']);
   await expect(page.getByRole('list')).not.toContainText(/CSV|Angenommen am/);
 });
+
+test('Bei vorzeitig gemeldetem Ablauf wechselt der Fokus vom erneuten Start zur Überschrift', async ({ page }) => {
+  await page.route('**/jobs', route => route.fulfill({ json: [] }));
+  await page.route('**/jobs', route => route.fulfill({ json: [
+    { ...result, state: 'failed', missingSoundtrack: true, expiresInMs: 60_000 },
+  ] }), { times: 1 });
+  await page.goto('/');
+  const retry = page.getByRole('button', { name: 'Ohne Film neu erstellen' });
+  await retry.focus();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Auftrag abgelaufen' })).toBeFocused();
+});
