@@ -79,15 +79,48 @@
   .jump { display: none }
   #review { background: #212131; border: 1px solid #424259; border-radius: 24px; padding: 24px 30px;
             position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow: auto }
-  #example summary { line-height: 1.5; padding: .65rem 0 }
-  #example summary span { display: block; color: #faf9ff; font-size: 22px; font-weight: 700 }
-  #example h3 { margin: .65rem 0 .25rem; font-size: 1rem }
-  #example table { width: 100%; border-spacing: 0 .25rem; font-size: .875rem }
-  #example td { padding: .2rem; border-bottom: 4px solid transparent;
-    background: linear-gradient(var(--color) 0 0) 0 100% / var(--size) 4px no-repeat border-box }
-  #example td span { float: right; color: inherit }
-  #example p { font-size: 14px }
-  #selection { background: #1f1f2c; padding: 20px; border-radius: 16px; margin: 22px 0 16px; white-space: pre-line; line-height: 2 }
+  .example-label, .example-title, .controls, .race li { display: flex; align-items: center; gap: 12px }
+  .example-label, .example-title { justify-content: space-between; flex-wrap: wrap }
+  .example-label { font-size: 13px; color: var(--muted); margin: 2px 0 8px }
+  .example-label b { letter-spacing: .1em; text-transform: uppercase }
+  .example-title { align-items: baseline }
+  #example h3 { margin: 0; font-size: 28px; letter-spacing: -.04em }
+  .race { --size: 48px; --stride: calc(var(--size) + 17px); position: relative; margin: 26px 0 0;
+          height: calc(5 * var(--stride)); border-bottom: 1px solid #424259 }
+  .race li { position: absolute; top: 0; width: 100%; padding: 0; border: 0; transform: translateY(calc(var(--rank) * var(--stride))) }
+  .race b { color: var(--muted); font-size: 18px; width: 22px }
+  .race i { width: var(--size); height: var(--size); border-radius: 6px; background-color: var(--color) }
+  .race .rings { background-image: repeating-radial-gradient(circle at 25% 85%, #111119 0 2px, transparent 2px 4px) }
+  .race .fan { background-image: linear-gradient(135deg, transparent 53%, var(--color) 53%),
+               repeating-conic-gradient(at bottom left, transparent 0 3deg, #111119 3deg 6deg) }
+  .race .sun { background-image: repeating-conic-gradient(#111119 0 9deg, transparent 9deg 18deg) }
+  .race .bow { background-image: conic-gradient(transparent 45deg, var(--color) 45deg 135deg, transparent 135deg 225deg,
+                var(--color) 225deg 315deg, transparent 315deg), repeating-conic-gradient(#111119 0 6deg, transparent 6deg 12deg) }
+  .race .wave { background-image: repeating-radial-gradient(ellipse at 75% 100%, #111119 0 2px, transparent 2px 4px) }
+  .race div { flex: 1; font-size: 15px }
+  .race span { float: right; font-size: 14px }
+  .race em, .race em::before { display: block; border-radius: 4px; background: #353549; height: 10px; margin-top: 6px }
+  .race em::before { content: ''; width: var(--width); background: var(--color) }
+  @media (prefers-reduced-motion: no-preference) {
+    .race li { transition: transform 450ms }
+    .race em::before { transition: width 450ms }
+  }
+  .controls { margin: 22px 0 10px; gap: 16px; font-size: 14px; color: var(--muted) }
+  .controls input { flex: 1; min-width: 0; margin: 0 }
+  .controls button { width: 44px; border-radius: 50%; color: #111119; background: var(--accent); font-size: 18px }
+  #example p { font-size: 13px }
+  @media (max-width: 900px) {
+    .example-label { font-size: 12px; gap: 4px; margin-top: 0 }
+    .example-title { display: block; font-size: 15px }
+    #example h3 { font-size: 20px }
+    .race { --size: 36px }
+    .race li { gap: 8px }
+    .race b { width: 14px }
+    .race div, .race span { font-size: 13px }
+    .race em, .race em::before { height: 7px }
+    .controls { margin-top: 12px; gap: 10px }
+    #example p { font-size: 12px }
+  }
   #package h2 { margin-top: 0 }
   #package h3 { margin: 0; font-size: 28px }
   #package div p { margin: 28px 0; font-weight: 600; color: inherit }
@@ -262,10 +295,19 @@
         </div>
       </div>
       <aside id="review" tabindex="-1" aria-label="Vorschau">
-        <details id="example" open>
-          <summary>Erfundenes Beispiel · 31. Januar<span></span></summary>
-          <section aria-label="Erfundenes Beispiel"></section>
-        </details>
+        <section id="example" aria-label="Erfundenes Beispiel">
+          <div class="example-label"><b>Beispiel · Top 5</b>Erfundener Hörverlauf</div>
+          <div class="example-title"><h3 tabindex="-1"></h3><span></span></div>
+          <div id="trend"></div>
+          <ol class="race" role="list"></ol>
+          <p id="breakdown"></p>
+          <div class="controls">
+            <button type="button" aria-label="Abspielen">▶</button>
+            <input type="range" min="1" max="31" value="24" aria-label="Tag im Januar">
+            31. Jan.
+          </div>
+          <p>Zieh den Regler durch den Januar. Filter und Minutenlimits gelten erst für deine Datei.</p>
+        </section>
         <section id="package" hidden>
           <h2>Dein Download</h2>
           <h3>Ergebnis.zip</h3>
@@ -460,6 +502,7 @@
     orders.hidden = true;
     panels.forEach((panel, i) => panel.hidden = i !== index);
     example.hidden = index === 3;
+    if (example.hidden) setPlaying(false);
     archive.hidden = index !== 3;
     form.querySelector('.jump').textContent = index === 1 ? 'Beispiel ansehen ↓' : 'Zur Vorschau ↓';
     updateSteps(selection());
@@ -468,6 +511,7 @@
   }
 
   function showOrders() {
+    setPlaying(false);
     form.hidden = true;
     orders.hidden = false;
     orders.querySelector('#jobs').focus({ preventScroll: true });
@@ -493,70 +537,129 @@
     review.scrollIntoView();
   };
   review.querySelector('.jump').onclick = () => showStep(step);
-  if (location.hash === '#jobs' || location.hash.startsWith('#/jobs/')) showOrders();
-
-  function bars(title, rows, unit = 'Minuten') {
-    return `<h3>${title}</h3><table aria-label="${title}">${rows.map(([name, value, color], index) =>
-      `<tr><td style="--color:${color};--size:${value / rows[0][1] * 100}%">${index + 1} ${name} <span>${value} ${unit}</span></td></tr>`
-    ).join('')}</table>`;
-  }
-
-  // Hördauer und Wiedergaben am 1., 2. und 31. Januar. Alle anderen Tage sind Hörpausen.
-  const exampleArtists = [
-    { name: 'West', color: '#ffac84', songs: [
-      { title: 'Tau', minutes: [36, 0, 0], plays: [9, 0, 0] },
-      { title: 'Flut', minutes: [0, 4, 20], plays: [0, 1, 5] },
+  // Minuten pro Tag. Jede Zahl verteilt sich auf Wiedergaben von höchstens vier Minuten.
+  // Schlüssel wie im Import aus den ersten 16 Hexstellen von SHA-256(Artist + NUL + Song).
+  const exampleSongs = [
+    { name: 'Schnee', artist: 'Ost', color: '#bba4ff', key: 'f8eecb401d6013d3', cover: 'rings', minutes: [
+      12, 8, 24, 20, 16, 20, 28, 12,  20, 16, 20, 24, 16, 16, 24, 24,
+      16, 24, 28, 16, 24, 16, 20, 23,  4, 8, 12, 8, 4, 8, 4,
     ] },
-    { name: 'Ost', color: '#82cfff', songs: [
-      { title: 'Schnee', minutes: [0, 36, 6], plays: [0, 12, 2] },
+    { name: 'Echo', artist: 'Nord', color: '#8cbaff', key: '712e6afc5fc84aaa', cover: 'fan', minutes: [
+      24, 20, 20, 24, 12, 24, 20, 16,  12, 12, 16, 12, 8, 20, 12, 8,
+      24, 16, 20, 24, 20, 20, 16, 20,  24, 28, 24, 16, 28, 24, 20,
+    ] },
+    { name: 'Komet', artist: 'Süd', color: '#ffcf64', key: '425e764b74f76c00', cover: 'sun', minutes: [
+      16, 28, 20, 16, 24, 24, 20, 12,  16, 20, 20, 20, 16, 12, 20, 16,
+      12, 8, 16, 12, 8, 12, 12, 12,  16, 20, 12, 16, 20, 24, 24,
+    ] },
+    { name: 'Tau', artist: 'West', color: '#71dfcb', key: '755d4f88e9d0e345', cover: 'bow', minutes: [
+      20, 8, 12, 16, 8, 16, 12, 8,  12, 16, 16, 8, 20, 12, 16, 12,
+      16, 8, 12, 16, 12, 12, 8, 16,  8, 8, 16, 16, 16, 8, 12,
+    ] },
+    { name: 'Flut', artist: 'West', color: '#ff9977', key: 'e79b79a5b678c470', cover: 'wave', minutes: [
+      8, 12, 8, 16, 12, 12, 8, 4,  8, 4, 12, 4, 8, 8, 12, 4,
+      16, 24, 20, 16, 28, 24, 16, 27,  28, 20, 28, 24, 16, 28, 24,
+    ] },
+    { name: 'Mond', artist: 'Mitte', color: '#ec99ca', key: 'dd10d0cb1362388a', cover: 'sun', minutes: [
+      4, 8, 8, 8, 8, 8, 12, 4,  8, 12, 8, 12, 8, 4, 8, 4,
+      12, 4, 4, 8, 8, 8, 8, 4,  12, 8, 4, 8, 4, 12, 8,
     ] },
   ];
-  const sum = values => values.reduce((total, value) => total + value, 0);
-
-  function songExample(view, plays) {
-    function windowBars(title, start) {
-      const rows = exampleArtists.flatMap(({ songs, color }) => songs.map(song =>
-        [song.title, sum((plays ? song.plays : song.minutes).slice(start)), color]
-      )).filter(row => row[1]).sort((a, b) => b[1] - a[1]);
-      return bars(title, rows, plays ? 'Wiedergaben' : 'Minuten');
+  function exampleRanking(view, day, plays = false) {
+    const songs = view.startsWith('songs-');
+    const days = view === 'songs-7' ? 7 : view.endsWith('-30') ? 30 : day;
+    const count = songs && plays;
+    const entries = new Map();
+    for (const song of exampleSongs) {
+      const { artist, color } = song;
+      const name = songs ? song.name : artist;
+      const entry = entries.get(name) ?? {
+        name, artist, color, cover: song.cover, key: songs ? song.key : name.toLowerCase(), value: 0, secondary: 0,
+      };
+      for (const minutes of song.minutes.slice(Math.max(0, day - days), day)) {
+        const repetitions = Math.ceil(minutes / 4);
+        entry.value += count ? repetitions : minutes;
+        entry.secondary += count ? minutes : repetitions;
+      }
+      entries.set(name, entry);
     }
-    const short = windowBars('7 Tage · 25.–31. Januar', 2);
-    const long = windowBars('30 Tage · 2.–31. Januar', 1);
-    return view === 'songs-7' ? short + long : long + short;
+    return [...entries.values()].sort((a, b) =>
+      b.value - a.value || b.secondary - a.secondary || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   }
 
-  function artistExample(view) {
-    const windowed = view === 'artists-30';
-    const title = windowed ? 'Top 10 · 2.–31. Januar' : 'Top 30 · 1.–31. Januar';
-    const artists = exampleArtists.map(({ name, color, songs }) => {
-      const start = windowed ? 1 : 0;
-      const series = [1, 2, 3].map(end => sum(songs.map(song => sum(song.minutes.slice(start, end)))));
-      const parts = songs.map(song => song.title + ' ' + sum(song.minutes.slice(start)));
-      return { name, color, series, total: series[2], parts };
-    }).sort((a, b) => b.total - a.total);
-    const totals = (windowed ? '<p>Der 1. Januar liegt außerhalb der 30 Tage.</p>' : '') + '<p>' + artists.map(a => a.name + ' · ' + a.parts.join(' + ') + ' Minuten').join('<br>') + '</p>';
-    if (view !== 'artists-lines') return bars(title, artists.map(a => [a.name, a.total, a.color])) + totals;
+  const daySlider = example.querySelector('input');
+  const race = example.querySelector('ol');
+  const title = example.querySelector('h3');
+  let exampleView;
+  let examplePlays;
 
-    const y = minutes => 128 - 120 * minutes / artists[0].total;
-    const descriptions = artists.map(({ name, series }, i) =>
-      `${i + 1}. ${name} steigt von ${series[0]} über ${series[1]} auf ${series[2]} Minuten.`);
-    const paths = artists.map(({ color, series }) =>
-      `<path vector-effect="non-scaling-stroke" stroke="${color}" d="M1 ${y(series[0])} H10 V${y(series[1])} H293 V${y(series[2])} H300"/>`);
-    const labels = artists.map(({ name, color, total }, i) =>
-      `<text x="54%" y="${y(total) + 6}" fill="${color}">${i + 1} ${name} ${total} Min.</text>`);
-    return `<h3>${title}</h3>
-      <svg width="100%" height="150" role="img"
-        aria-label="Gesamtwertung am 1., 2. und 31. Januar. ${descriptions.join(' ')} Vom 2. bis zum 30. Januar bleiben beide Werte gleich.">
-        <svg aria-hidden="true" width="52%" height="130" viewBox="0 0 300 130" preserveAspectRatio="none">
-          <g fill="none" stroke-width="3">${paths.join('')}</g>
-        </svg>
-        <g font-size="14" font-weight="600">
-          ${labels.join('')}
-          <text y="146" fill="#c4cfca">1. Jan.</text>
-          <text x="52%" y="146" text-anchor="end" fill="#c4cfca">31. Jan.</text>
-        </g>
-      </svg>` + totals;
+  function renderTrend(entries, day) {
+    const daily = Array.from({ length: day }, (_, index) => exampleRanking('artists-lines', index + 1));
+    const descriptions = [];
+    const lines = entries.map(({ name, color }, rank) => {
+      const values = daily.map(rows => rows.find(row => row.name === name).value);
+      descriptions.push(`${rank + 1}. ${name} · ${values.join(', ')} Minuten.`);
+      const points = values.map((value, i) => `${10 * i},${120 - value * 116 / entries[0].value}`);
+      return `<polyline stroke="${color}" points="${points.join(' ')}"/>`;
+    });
+    return `<svg role="img" width="100%" viewBox="-2 0 304 124" fill="none" stroke-width="2"
+      aria-label="Gesamtwertung ab dem 1. Januar pro Tag. ${descriptions.join(' ')}">${lines.join('')}</svg>`;
   }
+
+  function renderDay() {
+    const day = daySlider.valueAsNumber;
+    if (day === 31) setPlaying(false);
+    const date = day + '. Januar';
+    daySlider.setAttribute('aria-valuetext', date);
+    example.querySelector('.example-title span').textContent = date;
+    const entries = exampleRanking(exampleView, day, examplePlays).slice(0, 5);
+    example.querySelector('#trend').innerHTML = exampleView === 'artists-lines' ? renderTrend(entries, day) : '';
+    example.querySelector('#breakdown').textContent = exampleView.startsWith('artists-')
+      ? 'West · ' + exampleRanking(exampleView === 'artists-30' ? 'songs-30' : 'songs-all', day)
+          .filter(row => row.artist === 'West').reverse().map(row => row.name + ' ' + row.value).join(' + ') + ' Minuten'
+      : '';
+    const previous = new Map([...race.children].map(row => [row.dataset.name, row]));
+    entries.forEach(({ name, color, cover, value }, index) => {
+      const row = previous.get(name) ?? document.createElement('li');
+      previous.delete(name);
+      row.dataset.name = name;
+      row.style.setProperty('--color', color);
+      row.style.setProperty('--rank', index);
+      row.style.setProperty('--width', value / entries[0].value * 100 + '%');
+      if (!row.firstChild) {
+        row.innerHTML = `<b></b> <i class="${cover}"></i><div><strong>${name}</strong> <span></span><em></em></div>`;
+      }
+      row.querySelector('b').textContent = index + 1;
+      row.querySelector('span').textContent = value + (examplePlays ? ' Wiedergaben' : ' Min.');
+      const before = race.children[index] ?? null;
+      if (before !== row) {
+        if (row.isConnected && race.moveBefore) race.moveBefore(row, before);
+        else race.insertBefore(row, before);
+      }
+    });
+    for (const row of previous.values()) row.remove();
+  }
+  const play = example.querySelector('.controls button');
+  let playerTimer;
+  function setPlaying(playing) {
+    clearInterval(playerTimer);
+    playerTimer = undefined;
+    play.setAttribute('aria-label', playing ? 'Pause' : 'Abspielen');
+    play.textContent = playing ? 'Ⅱ' : '▶';
+    if (!playing) return;
+    if (daySlider.value === daySlider.max) {
+      daySlider.value = daySlider.min;
+      renderDay();
+    }
+    playerTimer = setInterval(() => {
+      daySlider.stepUp();
+      renderDay();
+    }, 680);
+  }
+  play.onclick = () => setPlaying(!playerTimer);
+  daySlider.oninput = renderDay;
+
+  if (location.hash === '#jobs' || location.hash.startsWith('#/jobs/')) showOrders();
 
   const zones = new Set([...document.querySelector('#zones').options].map(option => option.value));
   const resetViews = [];
@@ -641,16 +744,14 @@
     preview.setAttribute('aria-label', 'Beispiel ansehen · ' + choiceLabel(choice));
     choice.closest('label').after(preview);
     function showExample() {
-      example.querySelector('summary span').textContent = choiceLabel(choice);
-      example.querySelector('section').innerHTML =
-        (songs ? songExample(choice.value, ranking.value === 'plays') : artistExample(choice.value)) +
-        '<p>Ohne persönliche Filter und Minutengrenzen.</p>';
-
+      exampleView = choice.value;
+      examplePlays = songs && ranking.value === 'plays';
+      title.textContent = songs ? 'Songs · ' + choice.value.slice(6) + ' Tage' : choiceLabel(choice);
+      renderDay();
     }
     preview.onclick = event => {
-      example.open = true;
       showExample();
-      if (event.detail === 0) example.querySelector('summary').focus({ preventScroll: true });
+      if (event.detail === 0) title.focus({ preventScroll: true });
       example.scrollIntoView({ block: 'nearest' });
     };
     details.addEventListener('input', showExample);
