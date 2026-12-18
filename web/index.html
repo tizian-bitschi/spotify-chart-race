@@ -269,40 +269,57 @@
     ).join('')}</table>`;
   }
 
+  // Hördauer und Wiedergaben am 1., 2. und 31. Januar. Alle anderen Tage sind Hörpausen.
+  const exampleArtists = [
+    { name: 'West', color: '#ffac84', songs: [
+      { title: 'Tau', minutes: [36, 0, 0], plays: [9, 0, 0] },
+      { title: 'Flut', minutes: [0, 4, 20], plays: [0, 1, 5] },
+    ] },
+    { name: 'Ost', color: '#82cfff', songs: [
+      { title: 'Schnee', minutes: [0, 36, 6], plays: [0, 12, 2] },
+    ] },
+  ];
+  const sum = values => values.reduce((total, value) => total + value, 0);
+
   function songExample(view, plays) {
-    const week = plays ? [['Flut', 5], ['Schnee', 2]] : [['Flut', 20], ['Schnee', 6]];
-    const month = plays ? [['Schnee', 14], ['Flut', 6]] : [['Schnee', 42], ['Flut', 24]];
-    const colors = { Schnee: '#82cfff', Flut: '#ffac84' };
-    function windowBars(title, songs) {
-      const rows = songs.map(([name, value]) => [name, value, colors[name]]);
+    function windowBars(title, start) {
+      const rows = exampleArtists.flatMap(({ songs, color }) => songs.map(song =>
+        [song.title, sum((plays ? song.plays : song.minutes).slice(start)), color]
+      )).filter(row => row[1]).sort((a, b) => b[1] - a[1]);
       return bars(title, rows, plays ? 'Wiedergaben' : 'Minuten');
     }
-    const short = windowBars('7 Tage · 25.–31. Januar', week);
-    const long = windowBars('30 Tage · 2.–31. Januar', month);
+    const short = windowBars('7 Tage · 25.–31. Januar', 2);
+    const long = windowBars('30 Tage · 2.–31. Januar', 1);
     return view === 'songs-7' ? short + long : long + short;
   }
 
   function artistExample(view) {
-    const ost = ['Ost', 42, '#82cfff'];
-    const west = '#ffac84';
-    if (view === 'artists-30') {
-      return bars('Top 10 · 2.–31. Januar', [ost, ['West', 24, west]]) +
-        '<p>Ost singt „Schnee“, West „Flut“. „Tau“ von West liegt am 1. Januar außerhalb der 30 Tage.</p>';
-    }
-    const totals = '<p>West · Tau 36 + Flut 24 Minuten<br>Ost · Schnee 42 Minuten</p>';
-    if (view === 'artists-bars') return bars('Top 30 · 1.–31. Januar', [['West', 60, west], ost]) + totals;
-    return `<h3>Top 30 · 1.–31. Januar</h3>
+    const windowed = view === 'artists-30';
+    const title = windowed ? 'Top 10 · 2.–31. Januar' : 'Top 30 · 1.–31. Januar';
+    const artists = exampleArtists.map(({ name, color, songs }) => {
+      const start = windowed ? 1 : 0;
+      const series = [1, 2, 3].map(end => sum(songs.map(song => sum(song.minutes.slice(start, end)))));
+      const parts = songs.map(song => song.title + ' ' + sum(song.minutes.slice(start)));
+      return { name, color, series, total: series[2], parts };
+    }).sort((a, b) => b.total - a.total);
+    const totals = (windowed ? '<p>Der 1. Januar liegt außerhalb der 30 Tage.</p>' : '') + '<p>' + artists.map(a => a.name + ' · ' + a.parts.join(' + ') + ' Minuten').join('<br>') + '</p>';
+    if (view !== 'artists-lines') return bars(title, artists.map(a => [a.name, a.total, a.color])) + totals;
+
+    const y = minutes => 128 - 120 * minutes / artists[0].total;
+    const descriptions = artists.map(({ name, series }, i) =>
+      `${i + 1}. ${name} steigt von ${series[0]} über ${series[1]} auf ${series[2]} Minuten.`);
+    const paths = artists.map(({ color, series }) =>
+      `<path vector-effect="non-scaling-stroke" stroke="${color}" d="M1 ${y(series[0])} H10 V${y(series[1])} H293 V${y(series[2])} H300"/>`);
+    const labels = artists.map(({ name, color, total }, i) =>
+      `<text x="54%" y="${y(total) + 6}" fill="${color}">${i + 1} ${name} ${total} Min.</text>`);
+    return `<h3>${title}</h3>
       <svg width="100%" height="150" role="img"
-        aria-label="Gesamtwertung am 1., 2. und 31. Januar. 1. West steigt von 36 über 40 auf 60 Minuten. 2. Ost steigt von 0 über 36 auf 42 Minuten. Vom 2. bis zum 30. Januar bleiben beide Werte gleich.">
+        aria-label="Gesamtwertung am 1., 2. und 31. Januar. ${descriptions.join(' ')} Vom 2. bis zum 30. Januar bleiben beide Werte gleich.">
         <svg aria-hidden="true" width="52%" height="130" viewBox="0 0 300 130" preserveAspectRatio="none">
-          <g fill="none" stroke-width="3">
-            <path vector-effect="non-scaling-stroke" stroke="${west}" d="M1 56 H10 V48 H293 V8 H300"/>
-            <path vector-effect="non-scaling-stroke" stroke="${ost[2]}" d="M1 128 H10 V56 H293 V44 H300"/>
-          </g>
+          <g fill="none" stroke-width="3">${paths.join('')}</g>
         </svg>
         <g font-size="14" font-weight="600">
-          <text x="54%" y="14" fill="${west}">1 West 60 Min.</text>
-          <text x="54%" y="49" fill="${ost[2]}">2 Ost 42 Min.</text>
+          ${labels.join('')}
           <text y="146" fill="#c4cfca">1. Jan.</text>
           <text x="52%" y="146" text-anchor="end" fill="#c4cfca">31. Jan.</text>
         </g>
