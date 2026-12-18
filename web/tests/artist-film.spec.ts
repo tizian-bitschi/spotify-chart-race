@@ -19,6 +19,7 @@ test('Artist-Filme behalten die Dezemberwertung bis zum Führungswechsel im Janu
     wiedergabe('2024-01-10', 'Ost', 'Flut', 120000, 'b'.repeat(22)),
   ]));
   const files = await download(page, job, 450_000);
+  await expect(page.getByRole('region', { name: /Medienhinweise/ })).toHaveCount(0);
   const views = ['artists-30', 'artists-bars', 'artists-lines'];
   expect(Object.keys(files).sort()).toEqual(views.flatMap(view =>
     ['Gesamtfilm.mp4', '2023.mp4', '2024.mp4', view === 'artists-30' ? 'Top-10.csv' : 'Top-30.csv']

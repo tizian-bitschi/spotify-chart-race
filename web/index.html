@@ -34,6 +34,9 @@
   fieldset [role=alert]:empty, #file-error:empty, [role=status]:empty { display: none }
   #filename { min-width: 0 }
   details { margin-left: 2rem; min-width: 0 }
+  ol details { margin-left: 0 }
+  ol section { margin-top: .75rem }
+  ol section strong { color: #ffcf95 }
   summary { line-height: 44px }
   #views label[hidden] { display: none }
   #views [role=alert] { color: #ffcf95 }
@@ -421,18 +424,40 @@
       link.href = job.url + '/download';
       link.textContent = 'ZIP herunterladen';
       row.append(deadline, link);
-      const reports = Object.entries(job.warnings);
-      for (const [view, warnings] of reports) {
-        const title = document.createElement('strong');
-        title.textContent = views.querySelector('input[value="' + view + '"]').labels[0].textContent;
-        row.append(title);
-        for (const warning of warnings) {
-          const note = document.createElement('p');
-          note.textContent = warning;
-          row.append(note);
-        }
+      for (const [view, warnings] of Object.entries(job.warnings)) {
+        if (warnings.length) row.append(mediaNotes(view, warnings));
       }
     }
+  }
+
+  function mediaNotes(view, warnings) {
+    const group = document.createElement('section');
+    const title = document.createElement('strong');
+    title.textContent = views.querySelector('input[value="' + view + '"]').labels[0].textContent.trim();
+    group.setAttribute('aria-label', 'Medienhinweise für ' + title.textContent);
+    group.append(title);
+    const audio = warning => warning.startsWith('Hörprobe ');
+    let notes = group;
+    if (warnings.length > 2) {
+      const effects = [];
+      if (warnings.some(warning => !audio(warning))) effects.push('Ersatzgrafiken');
+      if (warnings.some(audio)) effects.push('stille Musikeinsätze');
+      const count = document.createElement('p');
+      count.textContent = warnings.length + ' Hinweise · ' + effects.join(' und ');
+      notes = document.createElement('details');
+      const toggle = document.createElement('summary');
+      toggle.textContent = 'Alle Hinweise anzeigen';
+      notes.append(toggle);
+      group.append(count, notes);
+    }
+    for (const warning of warnings) {
+      const note = document.createElement('p');
+      note.textContent = warning + (audio(warning)
+        ? '. Der gesamte Musikeinsatz bleibt still.'
+        : '. Der Film zeigt eine Ersatzgrafik.');
+      notes.append(note);
+    }
+    return group;
   }
 
   function deadlineText(expires, now) {

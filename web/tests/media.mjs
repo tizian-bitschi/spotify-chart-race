@@ -12,7 +12,7 @@ function generate(source, ...flags) {
 const media = createServer(async ({ url }, response) => {
   fs.appendFileSync('/media-requests', url + '\n');
   const key = url.split('/').at(-1);
-  if (!['a', 'b', 'g'].some(letter => key === letter.repeat(22))) {
+  if (url.startsWith('/embed/artist/g') || !['a', 'b', 'g'].some(letter => key === letter.repeat(22))) {
     response.writeHead(404).end();
     return;
   }
