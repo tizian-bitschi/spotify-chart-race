@@ -155,6 +155,7 @@ test('Plattformen werden nur bei exakter Übereinstimmung ausgeschlossen', async
     { ...wiedergabe('2024-01-01', 'West', 'Welle', 360000), platform: 'web' },
     { ...wiedergabe('2024-01-01', 'Ost', 'Flut', 180000), platform: 'web-player' },
   ]);
+  await page.getByRole('checkbox', { name: /Artist-Top-10/ }).check();
   await settings.click();
   await page.getByRole('button', { name: 'Plattformen erkennen' }).click();
   const dialog = page.getByRole('dialog');
@@ -162,7 +163,10 @@ test('Plattformen werden nur bei exakter Übereinstimmung ausgeschlossen', async
   await dialog.getByRole('checkbox', { name: 'web', exact: true }).check();
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await goToStep(page, 'Prüfen');
-  await expect(page.getByText(/ohne web/)).toBeVisible();
+  const rows = page.getByRole('region', { name: 'Zusammenfassung' }).locator('#selection > div');
+  await expect(rows.filter({ hasText: 'Songs · 7 Tage' })).toContainText('ohne web');
+  await expect(rows.filter({ hasText: 'Songs · 30 Tage' })).toContainText('alle Plattformen');
+  await expect(rows.filter({ hasText: 'Artists · 30 Tage' })).toContainText('alle Plattformen');
   await goToStep(page, 'Ausgabe');
   await page.getByLabel(/HTML/).check();
   const files = await download(page, await submitDraft(page));
