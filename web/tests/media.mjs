@@ -39,7 +39,11 @@ media.listen(0, '127.0.0.1', () => {
   const offset = '/jobs/clock-offset';
   if (!fs.existsSync(offset)) fs.writeFileSync(offset, '0');
   start({
-    now: () => Date.now() + Number(fs.readFileSync(offset, 'utf8')) * 1000,
+    now: () => {
+      const frozen = fs.statSync('/jobs/clock-frozen', { throwIfNoEntry: false });
+      const time = frozen ? Math.trunc(frozen.mtimeMs) : Date.now();
+      return time + Number(fs.readFileSync(offset, 'utf8')) * 1000;
+    },
     timeoutMs: () => fs.existsSync('/tmp/short-timeout') ? 2000 : 3600_000,
   });
 });

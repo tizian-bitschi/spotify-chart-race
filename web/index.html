@@ -74,6 +74,7 @@
 </header>
 <main>
   <h1>Meine Charts</h1>
+  <p id="problems" hidden><a href="#jobs">Fehlgeschlagene oder abgebrochene Aufträge ansehen</a></p>
   <form id="create">
     <div class="options">
       <fieldset>
@@ -114,9 +115,10 @@
       <p role="status"></p>
     </section>
   </form>
+  <section aria-labelledby="jobs">
   <h2 id="jobs">Meine Aufträge</h2>
   <p>Die ZIP steht nach Fertigstellung eine Stunde zum Download bereit.</p>
-  <p>Nach dem Upload kannst du die Seite schließen und später wiederkommen.</p>
+  <p id="unpack" hidden>Entpacke die ZIP. Jede Ansicht hat einen eigenen Ordner. Die Dateien enthalten private Angaben zu deinem Hörverlauf.</p>
   <div id="offline" hidden>
     <p>Status nicht erreichbar. Der letzte Stand ist veraltet.</p>
     <button>Erneut prüfen</button>
@@ -124,6 +126,7 @@
   </div>
   <p id="empty" hidden>Keine Aufträge vorhanden.</p>
   <ol></ol>
+  </section>
 </main>
 <template id="cancellation">
   <button>Auftrag abbrechen</button>
@@ -388,6 +391,12 @@
       row.append(controls);
     }
     if (job.state === 'done') {
+      const deadline = document.createElement('p');
+      deadline.className = 'deadline';
+      const link = document.createElement('a');
+      link.href = job.url + '/download';
+      link.textContent = 'ZIP herunterladen';
+      row.append(deadline, link);
       const reports = Object.entries(job.warnings);
       for (const [view, warnings] of reports) {
         const title = document.createElement('strong');
@@ -399,20 +408,72 @@
           row.append(note);
         }
       }
-      const link = document.createElement('a');
-      link.href = job.url + '/download';
-      link.textContent = 'ZIP herunterladen';
-      row.append(link);
     }
   }
 
+  function deadlineText(expires, now) {
+    const end = new Date(expires);
+    const time = end.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const date = end.toDateString() === new Date(now).toDateString() ? '' : ' am ' + end.toLocaleDateString('de-DE');
+    const minutes = Math.ceil((expires - now) / 60_000);
+    const remaining = minutes === 1 ? 'weniger als eine Minute' : minutes + ' Minuten';
+    return 'Löschung' + date + ' um ' + time + ' Uhr · noch ' + remaining;
+  }
+
+  function expire(entry) {
+    if (entry.content.contains(document.activeElement)) entry.heading.focus();
+    entry.content.replaceChildren();
+    entry.status.textContent = 'Downloadfrist abgelaufen. Lade deinen Hörverlauf erneut hoch, um einen neuen Auftrag zu starten.';
+    entry.mode = 'expired';
+  }
+
+  let countdown;
+  function updateDeadlines() {
+    clearTimeout(countdown);
+    const now = Date.now();
+    let next = Infinity;
+    for (const entry of rows.values()) {
+      if (entry.mode !== 'done') continue;
+      const left = entry.expires - now;
+      if (left <= 0) {
+        expire(entry);
+        continue;
+      }
+      const deadline = entry.content.querySelector('.deadline');
+      const text = deadlineText(entry.expires, now);
+      if (deadline.textContent !== text) deadline.textContent = text;
+      next = Math.min(next, left % 60_000 || 60_000);
+    }
+    document.querySelector('#unpack').hidden = next === Infinity;
+    if (next !== Infinity) countdown = setTimeout(updateDeadlines, next);
+  }
+
+  function priority(job) {
+    if (['waiting', 'running', 'saving'].includes(job.state)) return 0;
+    return job.state === 'done' ? 1 : 2;
+  }
+
+  let firstLoad = !location.hash;
+  for (const event of ['pointerdown', 'keydown', 'input', 'focusin']) {
+    document.addEventListener(event, () => { firstLoad = false; }, { once: true });
+  }
   const rows = new Map();
   function showJobs(jobs) {
     const list = document.querySelector('ol');
-    document.querySelector('#empty').hidden = jobs.length > 0;
+    jobs.sort((a, b) => priority(a) - priority(b) ||
+      (a.state === 'done' ? a.expiresInMs - b.expiresInMs : 0));
+    const hasResults = jobs.some(job => priority(job) < 2);
+    document.querySelector('#problems').hidden = !jobs.length || hasResults;
+    if (firstLoad && hasResults) {
+      form.before(list.closest('section'));
+    }
+    firstLoad = false;
+
     const present = new Set(jobs.map(job => job.url));
     for (const [url, entry] of rows) {
       if (!present.has(url)) {
+        if (entry.mode === 'done') expire(entry);
+        if (entry.mode === 'expired') continue;
         entry.row.remove();
         rows.delete(url);
       }
@@ -432,12 +493,17 @@
         entry.mode = mode;
         if (focused) heading.focus();
       }
+      if (job.state === 'done') {
+        entry.expires = Date.now() + job.expiresInMs;
+      }
       if (list.children[index] !== row) {
         const previous = list.children[index] ?? null;
         if (row.isConnected && list.moveBefore) list.moveBefore(row, previous);
         else list.insertBefore(row, previous);
       }
     });
+    document.querySelector('#empty').hidden = rows.size > 0;
+    updateDeadlines();
   }
 
   const offline = document.querySelector('#offline');
@@ -451,6 +517,7 @@
   let timer;
   let request;
   async function refresh() {
+    updateDeadlines();
     clearTimeout(timer);
     request?.abort();
     request = new AbortController();

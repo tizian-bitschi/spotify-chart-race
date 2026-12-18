@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
+import { layouts } from './acceptance';
 import type { Page } from '@playwright/test';
 import { download, submit, submitData, upload, advance, test } from './jobs';
 import { web } from './web';
@@ -222,6 +223,45 @@ for (const cause of ['Verarbeitungsfehler', 'Neustart', 'Zeitlimit']) {
   });
 }
 
+test('Erneute Anmeldung zeigt den nächsten Ablauf zuerst und den laufenden Auftrag darüber', async ({ page }) => {
+  test.setTimeout(60_000);
+  await login(page, 'anna');
+  const first = await submitData(page, zip);
+  await expect(page.getByRole('link', { name: 'ZIP herunterladen' })).toBeVisible();
+  advance(600);
+  const create = page.getByRole('link', { name: 'Erstellen', exact: true });
+  await create.click();
+  await page.getByRole('checkbox', { name: /Song.*7 Tage/ }).check();
+  await page.getByRole('checkbox', { name: /Song.*30 Tage/ }).uncheck();
+  await submitData(page, zip);
+  await expect(page.getByRole('link', { name: 'ZIP herunterladen' })).toHaveCount(2);
+  const rows = page.getByRole('listitem');
+  for (const viewport of Object.values(layouts)) {
+    await page.setViewportSize(viewport);
+    await page.context().clearCookies();
+    await login(page, 'anna');
+    await expect(rows.getByRole('heading')).toHaveText([/30 Tage.*HTML.*CSV/, /7 Tage.*HTML.*CSV/]);
+    await expect(rows.first().getByRole('link')).toBeInViewport();
+  }
+  hold();
+  try {
+    await create.click();
+    await submitData(page, zip);
+    await expect(rows.first()).toContainText('Hörverlauf wird ausgewertet');
+    await expect(rows.nth(1).getByRole('heading')).toContainText('30 Tage');
+    await expect(rows.nth(2).getByRole('heading')).toContainText('7 Tage');
+    await expect(rows.nth(1).getByRole('link')).toHaveAttribute('href', first + '/download');
+    const files = await download(page, first);
+    expect(Object.keys(files).sort()).toEqual(['songs-30/Songs.html', 'songs-30/winners.csv']);
+    expect(Buffer.from(files['songs-30/winners.csv']).toString()).toContain(';West;Welle;');
+    await rows.first().getByRole('button', { name: 'Auftrag abbrechen' }).click();
+    await page.getByRole('button', { name: 'Abbruch bestätigen' }).click();
+    await expect(rows.last()).toContainText('Abgebrochen');
+  } finally {
+    release();
+  }
+});
+
 test('Schreibfehler verzögert die Freigabe und verlängert die Downloadfrist nicht', async ({ page }) => {
   await login(page, 'anna');
   web(`set -C
@@ -234,6 +274,7 @@ chmod +x /usr/local/sbin/chart-race`);
   let job: string;
   const get = (url: string) => page.evaluate(async path => (await fetch(path)).status, url);
   try {
+    web('touch /jobs/clock-frozen');
     job = await submitData(page, zip);
     await expect(page.locator('li').first()).toContainText('Auftragsstatus wird gespeichert');
     await expect(page.getByRole('button', { name: 'Auftrag abbrechen' })).toHaveCount(0);
@@ -242,14 +283,24 @@ chmod +x /usr/local/sbin/chart-race`);
     web(`test ! -e ${job}/work`);
     advance(1800);
     web(`rmdir ${job}/job.tmp`);
+    await download(page, job);
+    restart();
+    await expect.poll(() => get(job + '/download')).toBe(200);
+    advance(1799);
+    const files = await download(page, job);
+    expect(Buffer.from(files['songs-30/Songs.html']).toString()).toContain('Welle');
+    advance(1);
+    expect(await get(job + '/download')).toBe(404);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByRole('link', { name: 'ZIP herunterladen' })).toHaveCount(0);
+    await expect(page.getByText(/Downloadfrist abgelaufen/)).toContainText('erneut hoch');
+    await page.context().clearCookies();
+    await login(page, 'anna');
+    await expect(page.getByText('Keine Aufträge vorhanden.')).toBeVisible();
+    await expect(page.getByText(/Downloadfrist abgelaufen/)).toHaveCount(0);
   } finally {
-    web('rm -f /usr/local/sbin/chart-race');
+    web('rm -f /usr/local/sbin/chart-race /jobs/clock-frozen');
   }
-  await download(page, job);
-  restart();
-  await expect.poll(() => get(job + '/download')).toBe(200);
-  advance(1801);
-  expect(await get(job + '/download')).toBe(404);
 });
 
 test('Nach einem Neustart endet die Downloadfrist weiter eine Stunde nach Abschluss', async ({ page }) => {
