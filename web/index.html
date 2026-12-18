@@ -30,8 +30,8 @@
   .picker label { position: relative; background: #d7e5df; border-radius: 2rem; padding: .5rem 1rem; color: #101413; font-weight: 650 }
   .picker label:has(:focus-visible) { outline: 3px solid #ffdc7f; outline-offset: 3px }
   #history { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
-  #file-error, [role=status] { color: #ffcf95 }
-  #file-error:empty, [role=status]:empty { display: none }
+  fieldset [role=alert], #file-error, [role=status] { color: #ffcf95 }
+  fieldset [role=alert]:empty, #file-error:empty, [role=status]:empty { display: none }
   #filename { min-width: 0 }
   details { margin-left: 2rem; min-width: 0 }
   summary { line-height: 44px }
@@ -87,27 +87,29 @@
         </div>
         <p id="file-error"></p>
       </fieldset>
-      <fieldset id="views">
+      <fieldset id="views" aria-describedby="views-error">
         <legend>Ansichten</legend>
+        <p id="views-error" role="alert"></p>
         <label><input type="checkbox" name="view" value="songs-30" checked> Song-Top-10 · 30 Tage</label>
         <label><input type="checkbox" name="view" value="songs-7"> Song-Top-10 · 7 Tage</label>
         <label><input type="checkbox" name="view" value="artists-30"> Artist-Top-10 · 30 Tage</label>
         <label><input type="checkbox" name="view" value="artists-bars"> Gesamtwertung der Artists · Balken</label>
         <label><input type="checkbox" name="view" value="artists-lines"> Gesamtwertung der Artists · Linien</label>
       </fieldset>
-      <fieldset id="outputs">
+      <fieldset id="outputs" aria-describedby="outputs-error">
         <legend>Ausgaben je Ansicht</legend>
+        <p id="outputs-error" role="alert"></p>
         <label><input type="checkbox" name="output" value="film" checked> MP4-Gesamtfilm</label>
         <label><input type="checkbox" name="output" value="years"> MP4-Jahresfilme</label>
-        <label><input type="checkbox" name="output" value="html"> Interaktive HTML-Ansicht (offline)</label>
+        <label><input type="checkbox" name="output" value="html"> Interaktives Offline-HTML</label>
         <label><input type="checkbox" name="output" value="csv"> CSV-Tabelle</label>
       </fieldset>
     </div>
     <section class="order" aria-labelledby="order-title">
       <h2 id="order-title">Zusammenfassung</h2>
       <div id="selection"></div>
-      <p>Erst beim Start lädst du die ZIP auf den Server hoch. Dort werten wir deinen Hörverlauf aus. Für Filme rufen wir Bilder und Hörproben bei Spotify ab.</p>
-      <button>Auswertung starten</button>
+      <p>Erst beim Start lädst du die ZIP auf den Server hoch. Dort werten wir deinen Hörverlauf aus. <span id="media-info"></span></p>
+      <button type="submit">Film starten</button>
       <p>Nach Fertigstellung hast du eine Stunde Zeit für den Download. Danach löschen wir die ZIP.</p>
       <p role="status"></p>
     </section>
@@ -160,7 +162,7 @@
 <script>
   const form = document.querySelector('form');
   const file = form.querySelector('input');
-  const button = form.querySelector('button');
+  const button = form.querySelector('button[type=submit]');
   const message = form.querySelector('[role=status]');
   const views = form.querySelector('#views');
   const outputs = form.querySelector('#outputs');
@@ -178,19 +180,38 @@
     validateSelection();
   };
   function validateSelection() {
-    const selected = [...views.querySelectorAll('[name=view]:checked')].map(choice => {
+    const choices = [...views.querySelectorAll('[name=view]:checked')];
+    const selected = choices.map(choice => {
       const ranking = form.elements.namedItem(choice.value + '.ranking');
       return choice.labels[0].textContent.trim() + ' · ' + (ranking?.selectedOptions[0].textContent ?? 'Zeitwertung');
     });
-    const formats = [...outputs.querySelectorAll(':checked')].map(choice => choice.labels[0].textContent.trim());
-    form.querySelector('#selection').textContent = [...selected, formats.join(', ')].join('\n');
+    const formats = new Set([...outputs.querySelectorAll(':checked')].map(choice => choice.value));
+    const count = selected.length;
+    const years = formats.has('years');
+    const film = formats.has('film');
+    const contents = [];
+    if (film) contents.push(count === 1 ? '1 Gesamtfilm' : count + ' Gesamtfilme');
+    if (years) contents.push('Je ein Film pro enthaltenem Jahr und Ansicht');
+    if (formats.has('html')) contents.push('Interaktives Offline-HTML');
+    if (formats.has('csv')) {
+      const tables = [];
+      if (choices.some(choice => choice.value.startsWith('songs-'))) tables.push('Spitzenreiter der Songs');
+      if (choices.some(choice => choice.value.startsWith('artists-'))) tables.push('Endstand der Artists');
+      contents.push('CSV · ' + tables.join(' und '));
+    }
+    form.querySelector('#selection').textContent = count && formats.size
+      ? [...selected, 'ZIP · Ein Ordner pro Ansicht', ...contents].join('\n') : '';
+    form.querySelector('#media-info').textContent = film || years
+      ? 'Für Filme rufen wir Bilder und Hörproben bei Spotify ab.'
+      : 'Ohne Medienabruf und Filmproduktion.';
+    button.textContent = years || (film && count > 1) ? 'Filme starten'
+      : film ? 'Film starten' : 'Auswertung starten';
     const tooLarge = file.files[0]?.size > 95_000_000;
     fileError(tooLarge ? 'Wähle eine kleinere ZIP mit höchstens 95 MB.' : '');
-    const error = tooLarge ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.'
-      : !views.querySelector('[name=view]:checked') ? 'Wähle mindestens eine Ansicht.'
-      : !outputs.querySelector(':checked') ? 'Wähle mindestens eine Ausgabe.' : '';
-    message.textContent = error;
-    button.disabled = Boolean(error);
+    form.querySelector('#views-error').textContent = count ? '' : 'Wähle mindestens eine Ansicht.';
+    form.querySelector('#outputs-error').textContent = formats.size ? '' : 'Wähle mindestens eine Ausgabe.';
+    message.textContent = tooLarge ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.' : '';
+    button.disabled = tooLarge || !count || !formats.size;
   }
   outputs.onchange = validateSelection;
   const zones = new Set([...document.querySelector('#zones').options].map(option => option.value));

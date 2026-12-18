@@ -34,9 +34,14 @@ for (const output of ['Gesamtfilm', 'Jahresfilme']) {
     // Never send synthetic requests to Spotify.
     web('test -f /app/media.mjs');
     await login(page, 'anna');
+    const views = output === 'Jahresfilme' ? ['songs-30', 'songs-7'] : ['songs-30'];
     if (output === 'Jahresfilme') {
-      await page.getByLabel(/Gesamtfilm/).uncheck();
+      await page.getByRole('checkbox', { name: /Song.*7/ }).check();
       await page.getByLabel(/Jahresfilme/).check();
+      await page.getByLabel(/Gesamtfilm/).uncheck();
+      const summary = page.getByRole('region', { name: 'Zusammenfassung' });
+      await expect(summary).not.toContainText('Gesamtfilm');
+      await expect(summary).toContainText('Je ein Film pro enthaltenem Jahr und Ansicht');
     }
     const job = await submit(page, historyZip(yearChangeHistory));
     const row = page.getByRole('listitem').first();
@@ -45,11 +50,14 @@ for (const output of ['Gesamtfilm', 'Jahresfilme']) {
     await expect(row).toContainText(/Fertig|fehlgeschlagen/, { timeout: 240_000 });
     const files = await download(page, job);
     const names = output === 'Gesamtfilm' ? ['Gesamtfilm'] as const : ['2023', '2024'] as const;
-    expect(Object.keys(files).sort()).toEqual(names.map(name => 'songs-30/' + name + '.mp4'));
-    for (const name of names) {
-      const path = join(folder, name + '.mp4');
-      writeFileSync(path, files['songs-30/' + name + '.mp4']);
-      expectYearChangeFilm(path, name);
+    expect(Object.keys(files).sort()).toEqual(views.flatMap(view =>
+      names.map(name => view + '/' + name + '.mp4')).sort());
+    for (const view of views) {
+      for (const name of names) {
+        const path = join(folder, view + '-' + name + '.mp4');
+        writeFileSync(path, files[view + '/' + name + '.mp4']);
+        expectYearChangeFilm(path, name);
+      }
     }
   });
 }

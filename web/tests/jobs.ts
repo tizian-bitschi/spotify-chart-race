@@ -24,7 +24,7 @@ export async function upload(page: Page, buffer: Buffer) {
     name: 'spotify.zip', mimeType: 'application/zip', buffer,
   });
   const response = page.waitForResponse(r => new URL(r.url()).pathname === '/charts');
-  await page.getByRole('button', { name: 'Auswertung starten' }).click();
+  await page.getByRole('button', { name: /^(Film|Filme|Auswertung) starten$/ }).click();
   return response;
 }
 

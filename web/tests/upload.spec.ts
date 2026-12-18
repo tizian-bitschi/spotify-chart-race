@@ -102,7 +102,7 @@ test('Ein ungültiges ZIP erklärt den Fehler auf dem Smartphone', async ({ page
   await page.getByLabel('Spotify-ZIP').setInputFiles({
     name: 'defekt.zip', mimeType: 'application/zip', buffer: Buffer.from('kaputt'),
   });
-  const button = page.getByRole('button', { name: 'Auswertung starten' });
+  const button = page.getByRole('button', { name: /starten/ });
   await button.click();
   await expect(page.getByRole('status')).toContainText('erweiterten Hörverlauf');
   await expect(button).toBeEnabled();
@@ -128,6 +128,8 @@ test('Alle fünf Ansichten liefern HTML und CSV getrennt im selben ZIP', async (
     await page.getByRole('checkbox', { name }).check();
   }
   const files = await download(page, await submitData(page, history));
+  expect(web('cat /media-requests')).toBe('');
+  await expect(page.getByRole('listitem').first()).not.toContainText('Tonspur');
   expect(Object.keys(files).sort()).toEqual([
     'songs-7/Songs.html', 'songs-7/winners.csv', 'songs-30/Songs.html', 'songs-30/winners.csv',
     'artists-30/30-Day-Artists.html', 'artists-30/Top-10.csv',
@@ -201,10 +203,10 @@ test('Eine unbekannte Zeitzone wird vor der Auftragsannahme erklärt', async ({ 
 test('Ohne Ansicht ist kein Upload möglich', async ({ page }) => {
   await login(page, 'anna');
   await page.getByRole('checkbox', { name: /Song.*30/ }).uncheck();
-  await expect(page.getByRole('button', { name: 'Auswertung starten' })).toBeDisabled();
-  await expect(page.getByRole('status')).toContainText('mindestens eine Ansicht');
+  await expect(page.getByRole('button', { name: /starten/ })).toBeDisabled();
+  await expect(page.getByRole('group', { name: 'Ansichten' })).toContainText('mindestens eine Ansicht');
   await page.getByRole('checkbox', { name: /Linien/ }).check();
-  await expect(page.getByRole('button', { name: 'Auswertung starten' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /starten/ })).toBeEnabled();
 });
 
 test('Der Server lehnt unzulässige Kombinationen ab', async ({ page }) => {
@@ -228,11 +230,12 @@ test('Nur der Gesamtfilm ist vorausgewählt und mindestens eine Ausgabe ist Pfli
   const film = page.getByLabel(/Gesamtfilm/);
   await expect(film).toBeChecked();
   await film.uncheck();
-  const start = page.getByRole('button', { name: 'Auswertung starten' });
+  const start = page.getByRole('button', { name: /starten/ });
   await expect(start).toBeDisabled();
-  await expect(page.getByRole('status')).toContainText('mindestens eine Ausgabe');
+  await expect(page.getByRole('group', { name: 'Ausgaben' })).toContainText('mindestens eine Ausgabe');
   await page.getByLabel(/CSV/).check();
   await expect(start).toBeEnabled();
   const job = await submit(page, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
   expect(Object.keys(await download(page, job))).toEqual(['songs-30/winners.csv']);
+  expect(web('cat /media-requests')).toBe('');
 });

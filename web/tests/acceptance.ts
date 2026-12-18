@@ -15,6 +15,9 @@ export async function exportFilms(signIn: () => Promise<Page>, folder: string) {
   await expect(page.getByLabel(/Gesamtfilm/)).toBeChecked();
   await page.getByLabel(/Jahresfilme/).check();
   await page.getByRole('checkbox', { name: /Song.*7/ }).check();
+  const summary = page.getByRole('region', { name: 'Zusammenfassung' });
+  await expect(summary).toContainText('2 Gesamtfilme');
+  await expect(summary).toContainText('Je ein Film pro enthaltenem Jahr und Ansicht');
   const zip = historyZip(yearChangeHistory);
   console.log(zip.length, 'Byte ZIP,', Buffer.byteLength(JSON.stringify(yearChangeHistory)), 'Byte entpackt');
   const start = Date.now();

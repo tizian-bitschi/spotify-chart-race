@@ -70,7 +70,7 @@ Songs und Artists. Die Hinweise gehören zum privaten Auftragsstatus und
 verfallen zusammen mit dem Ergebnis. Fehlt die gesamte Tonspur, scheitert
 der MP4-Export. Starte dann einen neuen Auftrag mit HTML oder CSV ohne Film.
 
-Klicke auf „Auswertung starten“. Sobald „Auftrag angenommen“ erscheint,
+Klicke je nach Auswahl auf „Film starten“, „Filme starten“ oder „Auswertung starten“. Sobald „Auftrag angenommen“ erscheint,
 kannst du den Browser schließen. Melde dich später wieder an und öffne
 unter „Meine Aufträge“ den Link „ZIP herunterladen“. Entpacke das ZIP.
 Pro Ansicht findest du einen Ordner mit den gewählten Ausgaben.
