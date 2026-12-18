@@ -1,5 +1,5 @@
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
-import { cancelJob, submit, test } from './jobs';
+import { cancelJob, chooseFile, goToStep, submitDraft, test } from './jobs';
 import { login } from './login';
 import { web } from './web';
 
@@ -12,12 +12,14 @@ test('Ben nutzt Annas Cover, Porträt und Hörprobe nach dem Abbruch erneut', as
   await login(ben, 'ben');
   for (const account of [page, ben]) {
     for (const artist of [false, true]) {
+      await chooseFile(account, zip);
       if (artist) {
+        await goToStep(account, 'Charts');
         await account.getByRole('checkbox', { name: /Artist-Top-10/ }).check();
-        await account.locator('[value=songs-30]').uncheck();
+        await account.getByRole('checkbox', { name: /Song.*30 Tage/ }).uncheck();
       }
-      await submit(account, zip);
-      const row = account.getByRole('listitem').first();
+      await submitDraft(account);
+      const row = account.getByRole('region', { name: 'Meine Aufträge' }).getByRole('listitem').first();
       await expect(row).toContainText('Rendering', { timeout: 15000 });
       await cancelJob(row);
       await expect(row).toContainText('Abgebrochen');

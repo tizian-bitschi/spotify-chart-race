@@ -14,8 +14,8 @@ for (const [user, width] of [['anna', 1280], ['ben', 360]] as const) {
     await page.setViewportSize({ width, height: 800 });
     await page.setExtraHTTPHeaders({ 'Remote-User': 'fremd' });
     await login(page, user);
-    await expect(page.getByText(`Angemeldet als ${user}`)).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Meine Charts' })).toBeVisible();
+    await expect(page.getByRole('banner').getByText(user, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dein Hörverlauf', level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }

@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
-import { cancelJob, submit, download, test } from './jobs';
+import { cancelJob, chooseFile, goToStep, submitDraft, download, test } from './jobs';
 import { expectYearChangeFilm, yearChangeHistory } from './leader';
 import { login } from './login';
 import { web } from './web';
@@ -12,12 +12,14 @@ test('Abbruch beim Rendering entfernt Film, Arbeitsdateien und Renderprozesse', 
   await login(page, 'anna');
   const resources = () => web('cat /proc/[0-9]*/comm; find /tmp /root /dev/shm').trim().split('\n').sort();
   const before = resources();
-  const job = await submit(page, historyZip([
+  await chooseFile(page, historyZip([
     wiedergabe('2024-01-01', 'West', 'Welle', 60000, 'a'.repeat(22)),
     wiedergabe('2024-01-31', 'Ost', 'Flut', 120000, 'b'.repeat(22)),
   ]));
-  const row = page.getByRole('listitem').first();
+  const job = await submitDraft(page);
+  const row = page.getByRole('region', { name: 'Meine Aufträge' }).getByRole('listitem').first();
   await expect(row).toContainText('Rendering', { timeout: 15000 });
+  await expect(row).toContainText('Film 1 von 1');
   await expect.poll(() => web(
     'grep -al -- "--type=[r]enderer" /proc/[0-9]*/cmdline 2>/dev/null || true'
   ), { timeout: 45000 }).not.toBe('');
@@ -33,17 +35,21 @@ for (const output of ['Gesamtfilm', 'Jahresfilme']) {
     // Never send synthetic requests to Spotify.
     web('test -f /app/media.mjs');
     await login(page, 'anna');
+    await chooseFile(page, historyZip(yearChangeHistory));
     const views = output === 'Jahresfilme' ? ['songs-30', 'songs-7'] : ['songs-30'];
     if (output === 'Jahresfilme') {
+      await goToStep(page, 'Charts');
       await page.getByRole('checkbox', { name: /Song.*7/ }).check();
+      await goToStep(page, 'Ausgabe');
       await page.getByLabel(/Jahresfilme/).check();
       await page.getByLabel(/Gesamtfilm/).uncheck();
+      await goToStep(page, 'Prüfen');
       const summary = page.getByRole('region', { name: 'Zusammenfassung' });
       await expect(summary).not.toContainText('Gesamtfilm');
       await expect(summary).toContainText('Je ein Film pro enthaltenem Jahr und Ansicht');
     }
-    const job = await submit(page, historyZip(yearChangeHistory));
-    const row = page.getByRole('listitem').first();
+    const job = await submitDraft(page);
+    const row = page.getByRole('region', { name: 'Meine Aufträge' }).getByRole('listitem').first();
     await expect(row).toContainText('Medien', { timeout: 15000 });
     await expect(row).toContainText('Rendering', { timeout: 15000 });
     await expect(row).toContainText(/Fertig|fehlgeschlagen/, { timeout: 240_000 });

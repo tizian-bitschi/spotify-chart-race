@@ -4,156 +4,462 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meine Spotify-Charts</title>
 <style>
-  :root { color-scheme: dark; font: 100%/1.5 system-ui, sans-serif; background: #101413; color: #fafafa }
-  * { box-sizing: border-box }
-  body { margin: auto; width: min(1160px, 100% - 32px); padding-bottom: 3rem; overflow-wrap: anywhere }
-  header, nav, strong, label, .picker, a { display: flex; align-items: center; gap: .75rem }
-  header { flex-wrap: wrap; justify-content: space-between; padding: 1rem 0; border-bottom: 1px solid #425249 }
-  nav { flex-wrap: wrap; column-gap: 1.5rem }
-  a, svg, summary { color: #54ed8a }
-  a { width: fit-content; text-underline-offset: .25em }
-  span, p { font-size: .875rem; color: #c4cfca; margin: 0 }
-  h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; letter-spacing: -.04em; margin: .65em 0 }
-  form, .options, .order { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem }
-  fieldset, .order { margin: 0; min-width: 0; padding: 1rem; border: 1px solid #425249; border-radius: .75rem }
-  fieldset { padding-top: .5rem }
-  legend, h2 { font-size: 1.375rem; font-weight: 700 }
-  .order { background: #19241f; align-self: start }
-  .order h2 { margin: 0 }
-  #selection { font-weight: 600; white-space: pre-line }
-  input { accent-color: #54ed8a }
+  :root { color-scheme: dark; font: 16px/1.45 "Segoe UI", sans-serif; background: #111119; color: #faf9ff;
+          --accent: #d1ff65; --muted: #b4b4c7; --line: #393948 }
+  * { box-sizing: border-box; scroll-margin-block: 6px }
+  [hidden], p:empty, #filename:empty { display: none !important }
+  body { margin: 0; overflow-wrap: anywhere }
+  .wrap { max-width: 1220px; margin: auto; padding: 0 36px }
+  header { border-bottom: 1px solid var(--line) }
+  header .wrap, header strong, .actions, .steps, .steps button, .choice, .choice label, a {
+    display: flex; align-items: center }
+  header .wrap { min-height: 74px; gap: 16px }
+  header strong { font-size: 24px; font-weight: 900; letter-spacing: -.04em; gap: 8px; flex: none }
+  header span { border-left: 1px solid var(--line); padding-left: 16px; font-size: 14px; color: var(--muted) }
+  a { color: var(--accent); width: fit-content; font-weight: 600 }
+  header a { margin-left: auto; color: inherit; text-decoration: none; flex: none }
+  header a[href='#jobs']::before { content: ''; width: 8px; height: 8px; background: var(--accent); border-radius: 50%; margin-right: 8px }
+  main.wrap { padding-bottom: 38px }
+  p { color: var(--muted); margin: 0 }
+  h1, #jobs { font-size: clamp(32px, 3vw, 44px); letter-spacing: -.045em; line-height: 1.1; margin: 6px 0 12px }
+  h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; margin: 14px 0 8px; color: var(--muted) }
+  .note { font-size: 14px }
+  input, button, select, textarea { font: inherit; max-width: 100%; accent-color: var(--accent) }
   label, a, summary, input:not([type=checkbox]), button, select, textarea { min-height: 44px }
-  :focus-visible { outline: 3px solid #ffdc7f; outline-offset: 3px }
   label, summary, button, input[type=checkbox] { cursor: pointer }
-  input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 0 }
-  .picker { margin-top: .75rem; flex-wrap: wrap }
-  .picker label { position: relative; background: #d7e5df; border-radius: 2rem; padding: .5rem 1rem; color: #101413; font-weight: 650 }
-  .picker label:has(:focus-visible) { outline: 3px solid #ffdc7f; outline-offset: 3px }
+  button { background: transparent; padding: 0; color: inherit; font-weight: 600; border: 0 }
+  button:disabled { opacity: .53; cursor: not-allowed }
+  :focus-visible, .picker label:has(:focus-visible) { outline: 3px solid #ffdc7f; outline-offset: 3px }
+  h1:focus, #jobs:focus { outline: none }
+  .steps { margin: 32px auto 44px; max-width: 830px; justify-content: space-between }
+  .steps button { gap: 10px; color: var(--muted) }
+  .steps button:not(:last-child) { flex: 1 1 auto }
+  .steps button:not(:last-child)::after { content: ''; height: 2px; background: var(--line); margin: 0 20px 0 10px; flex: 1 }
+  .steps button.done::after { background: var(--accent) }
+  .steps b { display: grid; place-items: center; border-radius: 50%; width: 32px; height: 32px; border: 1px solid #65657e }
+  .steps [aria-current], .steps .done b { color: var(--accent); border-color: var(--accent) }
+  .steps [aria-current] b { background: var(--accent); color: #111119; border: none }
+  .columns { display: grid; grid-template-columns: minmax(0,45fr) minmax(0,55fr); gap: 6%; align-items: start }
+  .options > section:first-child { padding-top: 26px }
+  .picker { display: flex; flex-direction: column; align-items: center; text-align: center;
+            border: 1px dashed #737390; background: #191923; border-radius: 18px; margin: 22px 0 10px; padding: 26px 16px }
+  .picker strong { font-size: 24px; margin: 18px 0 8px; letter-spacing: -.035em }
+  .picker p, summary { color: var(--muted); font-size: 15px }
+  summary { line-height: 44px }
+  .primary { display: grid; place-items: center; background: var(--accent); border-radius: 10px; color: #111119;
+             padding: 12px 20px; font-weight: 700; min-height: 48px }
+  .picker label { position: relative; margin-top: 18px }
+  .picker .secondary { background: transparent; color: inherit; border: 1px solid var(--muted) }
   #history { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
-  fieldset [role=alert], #file-error, [role=status] { color: #ffcf95 }
-  fieldset [role=alert]:empty, #file-error:empty, [role=status]:empty { display: none }
-  #filename { min-width: 0 }
-  details { margin-left: 2rem; min-width: 0 }
-  ol details { margin-left: 0 }
+  #filename { max-width: 100%; margin-top: 12px }
+  [role=alert], [role=status] { color: #ffcf95 }
+  fieldset { margin: 6px 0 0; min-width: 0; padding: 0; border: 0 }
+  .choice { background: #1b1b26; border: 1px solid var(--line); border-radius: 12px; margin-top: 8px;
+            position: relative; flex-wrap: wrap }
+  .choice:has(:checked) { border-color: #aacd55; background: #23281e }
+  label.choice, .choice label { min-height: 62px; gap: 14px; padding: 6px 12px; flex: 1; font-weight: 600; min-width: 0 }
+  label.choice { flex-wrap: nowrap }
+  .choice small { display: block; color: var(--muted); font-size: 14px; font-weight: 400 }
+  .choice svg { flex: none }
+  input[type=checkbox] { appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border: 1px solid #65657e; border-radius: 6px }
+  input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent) }
+  input[type=checkbox]:checked::after { content: '✓'; display: grid; place-items: center; color: #111119; line-height: 20px }
+  .preview-button { position: absolute; width: 44px; top: 9px; left: 46px; border-radius: 6px }
+  .preview-button:hover { outline: 1px solid var(--muted) }
+  .adjust { display: grid; place-items: center; width: 44px; margin-right: 12px; color: #dcdce7 }
+  #settings { width: 30rem; max-width: calc(100vw - 24px); border-radius: 16px }
+  #settings h2 { margin: 0; font-size: 22px; color: inherit; letter-spacing: -.03em; text-transform: none }
+  #settings p { font-size: 14px }
+  #settings label { display: grid; margin: .75rem 0; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
+  #settings footer { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; align-items: center }
+  #settings footer .primary { margin-left: auto }
+  #settings footer button:first-child { margin-right: auto; color: var(--muted) }
+  #settings input:not([type=checkbox]), select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #65657e; min-width: 0 }
+  #settings #platform-options label { display: flex; align-items: center; gap: 10px; margin: 0;
+    overflow-wrap: anywhere; white-space: pre-wrap }
+  #platform-options { max-height: 22vh; overflow: auto; padding-inline: 5px }
+  #platform-status { color: var(--muted) }
+  #detect { color: var(--accent) }
+  textarea { resize: vertical }
+  .actions { justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 22px }
+  .actions .primary { margin-left: auto }
+  #back { flex: none }
+  .jump { display: none }
+  #review { background: #212131; border: 1px solid #424259; border-radius: 24px; padding: 24px 30px;
+            position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow: auto }
+  .example-label, .example-title, .controls, .race li { display: flex; align-items: center; gap: 12px }
+  .example-label, .example-title { justify-content: space-between; flex-wrap: wrap }
+  .example-label { font-size: 13px; color: var(--muted); margin: 2px 0 8px }
+  .example-label b { letter-spacing: .1em; text-transform: uppercase }
+  .example-title { align-items: baseline }
+  #example h3 { margin: 0; font-size: 28px; letter-spacing: -.04em }
+  .race { padding: 0; list-style: none; --size: 48px; --stride: calc(var(--size) + 17px); position: relative; margin: 26px 0 0;
+          height: calc(5 * var(--stride)); border-bottom: 1px solid #424259 }
+  .race li { position: absolute; top: 0; width: 100%; padding: 0; border: 0; transform: translateY(calc(var(--rank) * var(--stride))) }
+  .race b { color: var(--muted); font-size: 18px; width: 22px }
+  .race svg { width: var(--size); height: var(--size); border-radius: 6px; background: var(--color) }
+  .race div { flex: 1; font-size: 15px }
+  .race small { font-size: inherit }
+  .race span { float: right; font-size: 14px }
+  .race em, .race em::before { display: block; border-radius: 4px; background: #353549; height: 10px; margin-top: 6px }
+  .race em::before { content: ''; width: var(--width); background: var(--color) }
+  @media (prefers-reduced-motion: no-preference) {
+    .race li { transition: transform 450ms }
+    .race em::before { transition: width 450ms }
+  }
+  .controls { margin: 22px 0 10px; gap: 16px; font-size: 14px; color: var(--muted) }
+  .controls input { flex: 1; min-width: 0; margin: 0 }
+  .controls button { width: 44px; border-radius: 50%; color: #111119; background: var(--accent); font-size: 18px }
+  #example p { font-size: 13px }
+  #unselected { color: var(--accent) }
+  #switch { display: grid; gap: 6px; margin: 14px 0 10px; font-size: 14px; font-weight: 600 }
+  #switch select { color: inherit; background: #111119; padding-inline: 10px }
+  .lines { display: flex; gap: 3%; margin-top: 26px; height: 325px; padding-bottom: 18px; border-bottom: 1px solid #424259 }
+  .lines #trend { flex: 0 0 66% }
+  .lines .race { flex: 1; margin: 0; border: 0; height: auto; --stride: 100% }
+  .lines li { height: 20%; color: var(--color) }
+  .lines li b, .lines li svg, .lines li em { display: none }
+  .lines li div, .lines li span { float: none; font-size: 20px; font-weight: 700 }
+  .lines li span { margin-left: .3em }
+  .lines li small { font-size: 0 }
+  .lines li span::after { content: '′' }
+  @media (max-width: 1100px) {
+    .lines { height: 265px }
+    .lines li div, .lines li span { font-size: 13px }
+  }
+  @media (max-width: 900px) {
+    .example-label { font-size: 12px; gap: 4px; margin-top: 0 }
+    .example-title { display: block; font-size: 15px }
+    #example h3 { font-size: 20px }
+    .race { --size: 36px }
+    .race li { gap: 8px }
+    .race b { width: 14px }
+    .race div, .race span { font-size: 13px }
+    .race em, .race em::before { height: 7px }
+    .controls { margin-top: 12px; gap: 10px }
+    #example p { font-size: 12px }
+  }
+  #outputs .choice { min-height: 64px }
+  .data-formats { display: flex; justify-content: space-between; align-items: center; margin-top: 8px }
+  .data-formats button { font-size: 14px; color: var(--accent) }
+  #format-list { margin-top: 16px }
+  #csv-preview h2 { margin: 0 0 10px; color: #cbbaff }
+  #csv-preview h3 { font-size: clamp(20px, 2.2vw, 30px); letter-spacing: -.04em; margin: 0 }
+  #csv-preview table { width: 100%; text-align: left; border-collapse: collapse; font-size: 15px; line-height: 20px; margin-top: 24px }
+  #csv-preview caption { font-size: 19px; line-height: 24px; font-weight: 700; text-align: left }
+  #csv-preview th { color: #cbbaff; font-weight: 600 }
+  #csv-preview th, #csv-preview td { padding: 10px 5px; border-bottom: 1px solid #424259; overflow-wrap: anywhere }
+  #csv-preview p { font-size: 13px; margin-top: 12px }
+  .order header, .review-title { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+  .order header { border: none; margin-block: -10px }
+  .order button { color: var(--accent); font-size: 14px; flex: none }
+  #selection { background: #1f1f2c; padding: 6px 20px; border-radius: 16px; margin: 22px 0 16px }
+  #selection > div { padding: 18px 0 }
+  #selection > div + div { border-top: 1px solid var(--line) }
+  #selection p { font-size: 15px; margin: 4px 0 0 }
+  #selection > div:last-child { padding-bottom: 32px }
+  #package svg { float: right; margin: 4px 0 0 8px }
+  #package h2 { margin-top: 0; color: #cbbaff }
+  #package h3 { margin: 0; font-size: clamp(20px, 2.2vw, 30px); letter-spacing: -.04em }
+  #package .note { margin-top: 24px; font-size: 13px }
+  #package h4 { display: flex; align-items: center; gap: 12px; font-size: 19px; margin: 24px 0 12px }
+  #package h4::before { content: ''; background: #c7a8ff; width: 28px; height: 24px; flex: none;
+    border-radius: 3px; clip-path: polygon(0 0,40% 0,50% 15%,100% 15%,100% 100%,0 100%) }
+  #package div p { display: flex; align-items: center; border-left: 2px solid #595979; margin-left: 12px; padding: 5px 0 5px 22px }
+  #package b { font-size: 12px; color: var(--accent); width: 48px; flex: none }
+  #offline { margin: 16px auto; max-width: 780px; padding: 16px; border-radius: 12px; background: #212131 }
+  #offline a { margin-left: 12px }
+  #offline button, #orders button { padding: .5rem 1rem; border-radius: 10px; border: 1px solid var(--muted); margin-top: .75rem }
+  #orders { max-width: 780px; margin: 40px auto }
+  #orders a { text-decoration: none }
+  #jobs { text-transform: none; color: inherit }
+  #orders ol { padding: 0; margin: 20px 0 0; list-style: none }
+  #orders li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px;
+               border-bottom: 1px solid var(--line); padding: 18px 0; font-size: 15px }
+  #orders li > * { grid-column: 1 }
+  #orders h3 { margin: 0; font-size: 19px; text-wrap: balance }
+  #orders h3 small { display: block; color: var(--muted); font-size: 15px; font-weight: 400 }
+  #orders h3 small span { position: absolute; clip-path: inset(50%) }
+  #orders time { color: var(--muted); font-size: 13px }
+  #orders li > div { display: contents }
+  #orders li > div > * { grid-column: 1 / -1 }
+  #orders li > button, #orders li > div > button { color: var(--accent); font-weight: 700; font-size: 14px }
+  @media (min-width: 901px) {
+    #orders li:is([data-state=failed], [data-state=cancelled]) > div > p { grid-column: 1 }
+    #orders li:is([data-state=failed], [data-state=cancelled]) > div > button,
+    #orders li > button { grid-column: 2; grid-row: 1 / 5; align-self: center; margin-top: 0 }
+  }
+  #orders li:is([data-state=active], [data-state=saving]) { background: #1f1f2e; border: 0; border-radius: 16px; padding: 24px 20px }
+  #orders li:is([data-state=active], [data-state=saving]) > * { grid-column: 1 / -1 }
+  #orders progress { width: 100%; margin: 12px 0; accent-color: #9dc7ff }
+  @media (prefers-reduced-motion: reduce) {
+    #orders progress:indeterminate {
+      appearance: none;
+      height: 8px;
+      border: none;
+      border-radius: 4px;
+      background: repeating-linear-gradient(120deg, #9dc7ff 0 6px, #414158 6px 12px);
+    }
+    #orders progress::-webkit-progress-bar { background: transparent }
+    #orders progress::-moz-progress-bar { background: transparent }
+  }
+  #orders progress:not([hidden]) + p { color: #8edcff; text-wrap: balance; align-self: center; grid-column: 1; font-weight: 700 }
+  #orders li:is([data-state=active], [data-state=saving]) > div > button { grid-column: 2; padding: 0; border: 0; margin: 0 }
+  #orders [data-state=failed] [role=status] { color: #ffcf95 }
+  #orders [data-state=failed] [role=status]::before { content: '⚠ ' / '' }
+  #orders [data-state=done] [role=status], #orders .deadline { color: var(--accent) }
+  #orders [data-state=done] [role=status]::before { content: '✓ ' / '' }
+  #orders .primary::before { content: '↓ ' / '' }
+  #orders li > div > .primary { display: flex; gap: 4px; font-size: 16px; grid-column: 2; grid-row: 1 / 5; align-self: center }
+  #orders li > div > .deadline { grid-column: 1 }
+  #unpack, #empty { margin-top: 16px; font-size: 14px }
   ol section { margin-top: .75rem }
   ol section strong { color: #ffcf95 }
-  summary { line-height: 44px }
-  #views label[hidden] { display: none }
-  #views [role=alert] { color: #ffcf95 }
-  #views details button { margin-top: .75rem; background: transparent; color: #fafafa; border: 1px solid #c4cfca }
-  .preview-button { background: transparent; color: #54ed8a; padding: 0; margin-left: 2rem; font-size: .875rem }
-  #example { margin: 0 0 1rem; padding: 0 .75rem; background: #19241f; border-radius: .75rem }
-  #example summary { line-height: 1.5; padding: .65rem 0 }
-  #example summary span { display: block; color: #fafafa }
-  #example h3 { margin: .65rem 0 .25rem; font-size: 1rem }
-  #example table { width: 100%; border-spacing: 0 .25rem; font-size: .875rem }
-  #example td { padding: .2rem; border-bottom: 4px solid transparent;
-    background: linear-gradient(var(--color) 0 0) 0 100% / var(--size) 4px no-repeat border-box }
-  #example td span { float: right; color: inherit }
-  #example p:last-child { padding: .5rem 0 .75rem }
-  .rules { margin-left: 2rem }
-  details label { display: grid; margin: .75rem 0; gap: .25rem; grid-template-columns: minmax(0, 1fr) }
-  details input, select, textarea { padding: .5rem; border-radius: .4rem; border: 1px solid #81958b; min-width: 0 }
-  textarea { resize: vertical }
-  input, button, select, textarea { font: inherit; max-width: 100% }
-  button { font-weight: 650; color: #101413; background: #54ed8a; padding: .8rem 1.25rem; border: 0; border-radius: 2rem }
-  button:disabled { background: #91a299; cursor: not-allowed }
-  ol { padding: 0; list-style: none }
-  li { border-top: 1px solid #425249; padding: 1rem 0 }
-  .deadline { margin-bottom: .5rem }
-  @media (min-width: 960px) {
-    form { grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 32px }
-    .order { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto }
-  }
-  @media (max-height: 600px) {
-    .order { position: static; max-height: none; gap: .75rem }
-    header, h1 { margin: 0; padding: .5rem 0 }
-  }
-  #active-job[hidden], #offline [hidden] { display: none }
-  dialog { max-width: min(28rem, 85vw); box-sizing: border-box; background: #19211e; color: #fafafa;
-           border: 1px solid #536059; border-radius: .75rem; padding: 1.25rem }
+  dialog { max-width: min(28rem, 85vw); background: #212131; color: inherit;
+           border: 1px solid var(--line); border-radius: .75rem; padding: 1.25rem }
+  #orders dialog p { margin: 12px 0 }
+  #orders dialog button { display: block; width: 100%; margin-top: 8px }
+  #orders dialog button[autofocus] { background: var(--accent); color: #111119; font-weight: 700 }
   dialog::backdrop { background: #000a }
-  dialog button, li button { margin-top: .75rem }
-  dialog button:last-child, li > div > button { background: transparent; color: #fafafa; border: 1px solid #c4cfca }
+  @media (max-width: 900px) {
+    .wrap { padding: 0 18px }
+    #orders { margin-top: 22px }
+    #orders ol { margin-top: 14px }
+    #orders li { gap: 2px 8px; padding: 14px 0 }
+    #orders h3 { font-size: 18px }
+    #orders progress { margin: 6px 0 }
+    #orders li[data-state=done] { grid-template-columns: max-content minmax(0, 1fr); font-size: 14px }
+    #orders [data-state=done] > :is(h3, time, #receipt) { grid-column: 1 / -1 }
+    #orders li[data-state=done] > div > .deadline { grid-column: 2 }
+    #orders li:is([data-state=active], [data-state=saving]) { padding: 14px }
+    #orders li > div > .primary { grid-column: 1 / -1; grid-row: auto; margin-top: 12px; font-size: 14px; padding-inline: 12px }
+    header .wrap { min-height: 62px; gap: 8px; flex-wrap: wrap }
+    header strong { font-size: 18px; gap: 4px }
+    header svg { width: 23px }
+    header span { font-size: 12px; padding-left: 8px }
+    header a { font-size: 14px }
+    .steps { margin: 18px 0 28px }
+    .steps button { font-size: 12px; flex-direction: column; position: relative; gap: 4px }
+    .steps button:not(:last-child) { flex: none }
+    .steps b { width: 28px; height: 28px; font-size: 14px }
+    .steps button:not(:last-child)::after { position: absolute; left: calc(50% + 24px); top: 13px; margin: 0; width: calc(33vw - 76px) }
+    .columns { display: block }
+    .options > section:first-child { padding: 0 }
+    #selection { padding: 0 14px; margin-top: 14px }
+    .picker { padding: 16px }
+    .primary { padding: 12px }
+    #review { position: static; max-height: none; overflow: visible; border-radius: 16px; margin-top: 16px; padding: 18px }
+    .jump { display: block; font-size: 14px; color: var(--muted) }
+    label.choice, .choice label { gap: 10px; padding: 6px 10px }
+    .preview-button { left: 36px }
+    .choice label > svg, label.choice > svg { width: 30px }
+    .options > section > p { font-size: 15px }
+    .options h2 { font-size: 12px; margin-top: 10px }
+    .options .jump { margin-top: 8px; color: #cbbaff }
+    .actions { flex-wrap: wrap; font-size: 14px; margin-top: 14px; padding-top: 12px; justify-content: space-between }
+    .actions:has(#back:not([hidden])) .primary { margin-left: 0 }
+  }
+  @media (max-width: 380px) {
+    .actions:has([type=submit]:not([hidden])) { flex-direction: column; align-items: flex-start }
+  }
 </style>
 <header data-user="{{user}}">
-  <strong>
-    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="4" stroke-linecap="round">
-      <path d="M4 13v6 M12 4v24 M20 10v12 M28 7v18"/>
-    </svg>
-    Spotify-Charts
-  </strong>
-  <nav><a href="#create">Erstellen</a><a href="#jobs">Meine Aufträge</a></nav>
-  <span>Angemeldet als {{user}}</span>
+  <div class="wrap">
+    <strong><svg aria-hidden="true" width="32" height="30" fill="#d1ff65" viewBox="0 0 32 30">
+      <path d="M0 30l4-16h7L7 30zm10 0L16 1h7l-6 29zm10 0 5-22h7l-5 22z"/>
+    </svg>Chart Race</strong>
+    <span>{{user}}</span>
+    <a href="#jobs">Meine Aufträge</a>
+    <a href="#create" hidden>← Zum Entwurf</a>
+  </div>
 </header>
-<main>
-  <h1>Meine Charts</h1>
-  <p id="problems" hidden><a href="#jobs">Fehlgeschlagene oder abgebrochene Aufträge ansehen</a></p>
-  <form id="create">
-    <div class="options">
-      <fieldset>
-        <legend>Hörverlauf</legend>
-        <p id="draft"></p>
-        <p id="file-help">Wähle den erweiterten Spotify-Export als ZIP mit Streaming_History_Audio*.json (maximal 95&nbsp;MB).</p>
-        <div class="picker">
-          <label><b>Datei auswählen</b>
-            <input id="history" type="file" aria-label="Spotify-ZIP auswählen" aria-describedby="draft file-help filename file-error" accept=".zip,application/zip" required>
-          </label>
-          <span id="filename"></span>
-        </div>
-        <p id="file-error"></p>
-      </fieldset>
-      <fieldset id="views" aria-describedby="views-error">
-        <legend>Ansichten</legend>
-        <p id="views-error" role="alert"></p>
-        <label><input type="checkbox" name="view" value="songs-30" checked> Song-Top-10 · 30 Tage</label>
-        <label><input type="checkbox" name="view" value="songs-7"> Song-Top-10 · 7 Tage</label>
-        <label><input type="checkbox" name="view" value="artists-30"> Artist-Top-10 · 30 Tage</label>
-        <label><input type="checkbox" name="view" value="artists-bars"> Gesamtwertung der Artists · Balken</label>
-        <label><input type="checkbox" name="view" value="artists-lines"> Gesamtwertung der Artists · Linien</label>
-      </fieldset>
-      <fieldset id="outputs" aria-describedby="outputs-error">
-        <legend>Ausgaben je Ansicht</legend>
-        <p id="outputs-error" role="alert"></p>
-        <label><input type="checkbox" name="output" value="film" checked> MP4-Gesamtfilm</label>
-        <label><input type="checkbox" name="output" value="years"> MP4-Jahresfilme</label>
-        <label><input type="checkbox" name="output" value="html"> Interaktives Offline-HTML</label>
-        <label><input type="checkbox" name="output" value="csv"> CSV-Tabelle</label>
-      </fieldset>
-    </div>
-    <div id="review">
-    <details id="example">
-      <summary>Erfundenes Beispiel · 31. Januar<span></span></summary>
-      <section aria-label="Erfundenes Beispiel"></section>
-    </details>
-    <section class="order" aria-labelledby="order-title">
-      <h2 id="order-title">Zusammenfassung</h2>
-      <div id="selection"></div>
-      <p>Erst beim Start lädst du die ZIP auf den Server hoch. Dort werten wir deinen Hörverlauf aus. <span id="media-info"></span></p>
-      <p>Pro Konto sind ein wartender oder laufender Auftrag und fünf angenommene Aufträge in 60 Minuten erlaubt. Fehler und Abbrüche zählen ab Annahme mit, abgelehnte Uploads zählen nicht.</p>
-      <a id="active-job" hidden>Status des aktiven Auftrags</a>
-      <p role="status"></p>
-      <p id="interruption" role="status"></p>
-      <button type="submit">Film starten</button>
-      <p>Nach Fertigstellung hast du eine Stunde Zeit für den Download. Danach löschen wir die ZIP.</p>
-    </section>
-    </div>
-  </form>
-  <section aria-labelledby="jobs">
-  <h2 id="jobs">Meine Aufträge</h2>
-  <p>Die ZIP steht nach Fertigstellung eine Stunde zum Download bereit.</p>
-  <p id="unpack" hidden>Entpacke die ZIP. Jede Ansicht hat einen eigenen Ordner. Die Dateien enthalten private Angaben zu deinem Hörverlauf.</p>
+<main class="wrap">
   <div id="offline" hidden>
-    <p>Status nicht erreichbar. Der letzte Stand ist veraltet.</p>
+    <p role="alert">Status nicht erreichbar. Der letzte Stand ist veraltet.</p>
     <button>Erneut prüfen</button>
     <a href="/" target="_blank" rel="noopener" hidden>Erneut anmelden</a>
   </div>
+  <form id="create">
+    <nav class="steps" aria-label="Schritte">
+      <button type="button"><b aria-hidden="true">1</b>Hörverlauf</button>
+      <button type="button"><b aria-hidden="true">2</b>Charts</button>
+      <button type="button"><b aria-hidden="true">3</b>Ausgabe</button>
+      <button type="button"><b aria-hidden="true">4</b>Prüfen</button>
+    </nav>
+    <div class="columns">
+      <div class="options">
+        <section>
+          <h1 tabindex="-1">Dein Hörverlauf</h1>
+          <p>Aus deiner Spotify-ZIP entsteht ein Rennen deiner meistgehörten Songs und Artists.</p>
+          <p id="draft"></p>
+          <div class="picker">
+            <svg id="zip-icon" width="62" height="74" aria-hidden="true">
+              <path fill="#bba4ff" d="M6 0H44L62 18V68Q62 74 56 74H6Q0 74 0 68V6Q0 0 6 0"/>
+              <path stroke="#413460" stroke-width="10" stroke-dasharray="3" d="M31 0V37"/>
+              <text x="16" y="62" fill="#111119" font-size="18" font-weight="900">ZIP</text>
+            </svg>
+            <strong>Spotify-Export wählen</strong>
+            <p id="file-help">Erweiterter Hörverlauf · bis 95 MB</p>
+            <span id="filename"></span>
+            <label class="primary"><b>Datei auswählen</b>
+              <input id="history" type="file" aria-label="Spotify-ZIP auswählen" aria-describedby="draft file-help filename file-error" accept=".zip,application/zip" required>
+            </label>
+          </div>
+          <p id="platform-reset" aria-live="polite"></p>
+          <p id="file-error" role="alert"></p>
+          <details>
+            <summary>Wo finde ich meinen Hörverlauf?</summary>
+            <p>Fordere im Datenschutzbereich deines Spotify-Kontos den erweiterten Hörverlauf an. Wähle die ZIP mit Streaming_History_Audio*.json.</p>
+          </details>
+          <p class="note">Deine ZIP bleibt bis zum Start auf diesem Gerät. Das Beispiel zeigt einen erfundenen Hörverlauf.</p>
+        </section>
+        <section hidden>
+          <h1 tabindex="-1">Welche Charts?</h1>
+          <p>Wähle eine oder mehrere Ansichten. Die Regler öffnen die Wertung und Filter.</p>
+          <fieldset id="views" aria-label="Ansichten" aria-describedby="views-error">
+            <p id="views-error" role="alert"></p>
+            <h2>Songs · Top 10</h2>
+            <div class="choice">
+              <label><input type="checkbox" name="view" value="songs-30" aria-label="Song-Top-10 · 30 Tage" checked>
+                <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><path fill="#bba4ff" d="M1 2h36v6H1z"/><path fill="#ff9977" d="M1 12h24v6H1z"/><path fill="#71dfcb" d="M1 22h16v5H1z"/></svg>
+                <span>30 Tage</span>
+              </label>
+            </div>
+            <div class="choice">
+              <label><input type="checkbox" name="view" value="songs-7" aria-label="Song-Top-10 · 7 Tage">
+                <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><path fill="#ff9977" d="M1 2h29v6H1z"/><path fill="#71dfcb" d="M1 12h19v6H1z"/><path fill="#ffcf64" d="M1 22h9v5H1z"/></svg>
+                <span>7 Tage</span>
+              </label>
+            </div>
+            <h2>Artists</h2>
+            <div class="choice">
+              <label><input type="checkbox" name="view" value="artists-30" aria-label="Artist-Top-10 · 30 Tage">
+                <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><path fill="#71dfcb" d="M1 2h36v6H1z"/><path fill="#ffcf64" d="M1 12h24v6H1z"/><path fill="#8cbaff" d="M1 22h16v5H1z"/></svg>
+                <span>Top 10 · 30 Tage</span>
+              </label>
+            </div>
+            <div class="choice">
+              <label><input type="checkbox" name="view" value="artists-bars" aria-label="Gesamtwertung der Artists · Balken">
+                <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><path fill="#ffcf64" d="M1 2h36v6H1z"/><path fill="#8cbaff" d="M1 12h24v6H1z"/><path fill="#bba4ff" d="M1 22h16v5H1z"/></svg>
+                <span>Top 30 · Balken<small>Gesamter Hörverlauf</small></span>
+              </label>
+            </div>
+            <div class="choice">
+              <label><input type="checkbox" name="view" value="artists-lines" aria-label="Gesamtwertung der Artists · Linien">
+                <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><g fill="none" stroke-width="3"><path stroke="#bba4ff" d="M1 28L13 9L24 15L37 2"/><path stroke="#ff9977" d="M1 22L13 19L23 7L37 13"/></g></svg>
+                <span>Top 30 · Linien<small>Gesamter Hörverlauf</small></span>
+              </label>
+            </div>
+          </fieldset>
+        </section>
+        <section hidden>
+          <h1 tabindex="-1">Was möchtest du mitnehmen?</h1>
+          <p>Die Formate gelten für alle gewählten Charts.</p>
+          <fieldset id="outputs" aria-label="Ausgaben je Ansicht" aria-describedby="outputs-error">
+            <p id="outputs-error" role="alert"></p>
+            <h2>Filme · Spotify liefert Bilder und Hörproben</h2>
+            <label class="choice"><input type="checkbox" name="output" value="film" checked>
+              <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#bba4ff" d="M14 8l11 7-11 7z"/></svg>
+              <span><span class="format-name">Gesamtfilm</span><small>Ein MP4 pro Ansicht</small></span>
+            </label>
+            <label class="choice"><input type="checkbox" name="output" value="years">
+              <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ff9977" d="M14 8l11 7-11 7zM5 0h27v2H5z"/></svg>
+              <span><span class="format-name">Jahresfilme</span><small>Ein MP4 pro Jahr und Ansicht</small></span>
+            </label>
+            <div class="data-formats">
+              <h2>Ohne Medienabruf</h2>
+              <button type="button" id="csv-only">Nur CSV</button>
+            </div>
+            <label class="choice"><input type="checkbox" name="output" value="html">
+              <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#71dfcb" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6z"/></svg>
+              <span><span class="format-name">Offline-HTML</span><small>Interaktive Charts im Browser</small></span>
+            </label>
+            <label class="choice"><input type="checkbox" name="output" value="csv">
+              <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" preserveAspectRatio="none"><rect x="3" y="4" width="31" height="23" fill="none" stroke="#cbcadd" stroke-width="2"/><path fill="#ffcf64" d="M3 5h31v5H3zM6 14h25v2H6zM6 20h25v2H6zM15 8h2v18h-2z"/></svg>
+              <span><span class="format-name">CSV-Tabelle</span><small>Spitzenreiter oder Endstand</small></span>
+            </label>
+            <p class="note" id="format-list" aria-live="polite"></p>
+          </fieldset>
+        </section>
+        <section class="order" aria-label="Zusammenfassung" hidden>
+          <h1 tabindex="-1">Alles bereit?</h1>
+          <header>
+            <p id="review-file"></p>
+            <button type="button" aria-label="Ändern · Datei">Ändern</button>
+          </header>
+          <div id="selection"></div>
+          <p class="note">Beim Start geht deine ZIP an den Server. <span id="media-info"></span></p>
+          <details>
+            <summary>Ein aktiver Auftrag · fünf in 60 Minuten</summary>
+            <p>Pro Konto sind ein wartender oder laufender Auftrag und fünf angenommene Aufträge in 60 Minuten erlaubt. Fehler und Abbrüche zählen ab Annahme mit, abgelehnte Uploads zählen nicht.</p>
+          </details>
+          <a id="active-job" hidden>Status des aktiven Auftrags</a>
+        </section>
+        <p role="status"></p>
+        <p id="interruption" role="status"></p>
+        <button type="button" class="jump">Zur Vorschau ↓</button>
+        <div class="actions" hidden>
+          <button type="button" id="back">← Zurück</button>
+          <button type="button" id="next" class="primary"></button>
+          <button type="submit" class="primary" hidden>Film starten</button>
+        </div>
+      </div>
+      <aside id="review" tabindex="-1" aria-label="Vorschau">
+        <section id="example" aria-label="Erfundenes Beispiel">
+          <div class="example-label"><b>Beispiel · Top 5</b>Erfundener Hörverlauf</div>
+          <div class="example-title"><h3 tabindex="-1"></h3><span></span></div>
+          <p id="unselected" role="status"></p>
+          <div id="player">
+            <div id="plot">
+              <div id="trend"></div>
+              <ol class="race" role="list"></ol>
+            </div>
+            <p id="breakdown"></p>
+            <div class="controls">
+              <button type="button" aria-label="Abspielen">▶</button>
+              <input type="range" min="1" max="31" value="24" aria-label="Tag im Januar">
+              31. Jan.
+            </div>
+            <p>Zieh den Regler durch den Januar. Filter und Minutenlimits gelten erst für deine Datei.</p>
+            <label id="switch" hidden>Beispiel wechseln<select></select></label>
+          </div>
+        </section>
+        <section id="csv-preview" hidden>
+          <h2>CSV · Beispielauszug</h2>
+          <h3>Deine Tabellen</h3>
+          <div></div>
+          <p>Erfundene Daten · Ohne persönliche Filter und Minutenlimits.</p>
+        </section>
+        <section id="package" hidden>
+          <svg width="46" height="58" viewBox="0 0 62 74" aria-hidden="true"><use href="#zip-icon"/></svg>
+          <h2>Dein Download</h2>
+          <h3>Ergebnis.zip</h3>
+          <div></div>
+          <p class="note">Ein Ordner pro Ansicht · Nach Fertigstellung eine Stunde verfügbar.</p>
+        </section>
+        <button type="button" class="jump">↑ Zurück zur Auswahl</button>
+      </aside>
+    </div>
+  </form>
+  <section id="orders" aria-labelledby="jobs" hidden>
+  <h2 id="jobs" tabindex="-1">Meine Aufträge</h2>
+  <p>Die ZIP steht nach Fertigstellung eine Stunde zum Download bereit.</p>
   <p id="empty" hidden>Keine Aufträge vorhanden.</p>
   <ol></ol>
+  <p id="unpack" hidden>Entpacke die ZIP. Jede Ansicht hat einen eigenen Ordner. Die Dateien enthalten private Angaben zu deinem Hörverlauf.</p>
+  <a href="#create">← Zurück zum Entwurf</a>
   </section>
 </main>
+<template id="replacement">
+  <dialog aria-label="Entwurf ersetzen?">
+    <h2>Entwurf ersetzen?</h2>
+    <p>Deine aktuelle Auswahl und deine Einstellungen gehen verloren. Für den neuen Auftrag ohne Film musst du die ZIP erneut auswählen.</p>
+    <button autofocus>Entwurf behalten</button>
+    <button>Entwurf ersetzen</button>
+  </dialog>
+</template>
 <template id="cancellation">
-  <button>Auftrag abbrechen</button>
+  <button aria-label="Auftrag abbrechen">Abbrechen</button>
   <dialog aria-labelledby="cancel-title" aria-describedby="cancel-loss">
     <h2 id="cancel-title">Auftrag abbrechen?</h2>
     <p id="cancel-loss">Alle Ergebnisse gehen verloren. Der Versuch zählt weiterhin zu deinen fünf Aufträgen in 60 Minuten.</p>
@@ -163,10 +469,10 @@
   <p role="alert"></p>
 </template>
 <datalist id="zones">{{zones}}</datalist>
-<template id="settings">
-  <details name="rules">
-    <summary role="button">Anpassen</summary>
-    <div>
+<dialog id="settings" aria-labelledby="settings-title">
+  <form>
+    <h2 id="settings-title"></h2>
+    <fieldset>
       <label>Wertung
         <select name="ranking">
           <option value="minutes">Zeitwertung</option>
@@ -176,16 +482,25 @@
       <label>Höchstens Minuten pro Wiedergabe
         <input type="number" name="cap" min="1" max="4294967295" placeholder="Unbegrenzt">
       </label>
-    </div>
+    </fieldset>
     <p>Zeitwertung bei mehr als 30 Sekunden Hördauer, auch bei übersprungenen Songs.</p>
     <label>Zeitzone <input name="zone" list="zones" required value="Europe/Berlin"></label>
-    <label>Plattformen ausschließen
-      <textarea name="exclude" rows="2" placeholder="Ein exakter Name pro Zeile"></textarea>
-    </label>
-    <p>Gib pro Zeile einen exakten Wert aus dem Spotify-Feld „platform“ ein. Lass das Feld leer, um alle Plattformen einzubeziehen.</p>
-    <button type="button">Zurücksetzen</button>
-  </details>
-</template>
+    <button id="detect" type="button">Plattformen erkennen</button>
+    <p id="platform-status" role="status"></p>
+    <div id="platform-options"></div>
+    <div id="manual-platforms" hidden>
+      <label>Plattformen ausschließen
+        <textarea name="exclude" rows="2" placeholder="Ein exakter Name pro Zeile"></textarea>
+      </label>
+      <p>Gib pro Zeile einen exakten Wert aus dem Spotify-Feld „platform“ ein. Lass das Feld leer, um alle Plattformen einzubeziehen.</p>
+    </div>
+    <footer>
+      <button type="button">Zurücksetzen</button>
+      <button type="button">Abbrechen</button>
+      <button class="primary">Übernehmen</button>
+    </footer>
+  </form>
+</dialog>
 <script>
   const form = document.querySelector('form');
   const file = form.querySelector('input');
@@ -202,6 +517,7 @@
   }
   const fileTooLarge = () => file.files[0]?.size > 95_000_000;
   file.onchange = () => {
+    clearPlatforms();
     const zip = file.files[0];
     fileError(fileTooLarge() ? 'Wähle eine kleinere ZIP mit höchstens 95 MB.' : '');
     const action = zip ? 'ändern' : 'auswählen';
@@ -216,46 +532,83 @@
     file.onchange();
   }
   function choiceLabel(choice) {
-    return choice.labels[0].textContent.trim();
+    return choice.getAttribute('aria-label');
   }
   function selection() {
     const choices = [...views.querySelectorAll('[name=view]:checked')];
     const formats = new Set([...outputs.querySelectorAll(':checked')].map(choice => choice.value));
     return { choices, formats };
   }
+  function reviewRow(title, description, edit) {
+    const row = document.createElement('div');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', title);
+    const heading = document.createElement('div');
+    heading.className = 'review-title';
+    heading.appendChild(document.createElement('strong')).textContent = title;
+    const change = heading.appendChild(document.createElement('button'));
+    change.type = 'button';
+    change.textContent = 'Ändern';
+    change.setAttribute('aria-label', 'Ändern · ' + title);
+    change.onclick = edit;
+    row.append(heading);
+    row.appendChild(document.createElement('p')).textContent = description;
+    return row;
+  }
+
+  function folder(choice, contents) {
+    const group = document.createElement('div');
+    const name = exampleName(choice.value);
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', name);
+    group.appendChild(document.createElement('h4')).textContent = name;
+    for (const { type, label } of contents) {
+      const row = group.appendChild(document.createElement('p'));
+      row.appendChild(document.createElement('b')).textContent = type;
+      row.append(label(choice.value));
+    }
+    return group;
+  }
+
+  form.querySelector('.order header button').onclick = () => showStep(0);
   function showSelection({ choices, formats }) {
-    const selected = choices.map(choice => {
-      const ranking = form.elements.namedItem(choice.value + '.ranking');
-      return choiceLabel(choice) + ' · ' + (ranking?.selectedOptions[0].textContent ?? 'Zeitwertung');
-    });
-    const count = selected.length;
+    form.querySelector('#review-file').textContent = form.querySelector('#filename').textContent;
+    const count = choices.length;
     const years = formats.has('years');
     const film = formats.has('film');
     const contents = [];
-    if (film) contents.push(count === 1 ? '1 Gesamtfilm' : count + ' Gesamtfilme');
-    if (years) contents.push('Je ein Film pro enthaltenem Jahr und Ansicht');
-    if (formats.has('html')) contents.push('Interaktives Offline-HTML');
-    if (formats.has('csv')) {
-      const tables = [];
-      if (choices.some(choice => choice.value.startsWith('songs-'))) tables.push('Spitzenreiter der Songs');
-      if (choices.some(choice => choice.value.startsWith('artists-'))) tables.push('Endstand der Artists');
-      contents.push('CSV · ' + tables.join(' und '));
-    }
-    form.querySelector('#selection').textContent = count && formats.size
-      ? [...selected, 'ZIP · Ein Ordner pro Ansicht', ...contents].join('\n') : '';
+    if (film) contents.push({
+      summary: count === 1 ? '1 Gesamtfilm' : count + ' Gesamtfilme insgesamt',
+      type: 'MP4', label: () => 'Gesamtfilm',
+    });
+    if (years) contents.push({
+      summary: 'Je ein Film pro enthaltenem Jahr und Ansicht',
+      type: 'MP4', label: () => 'Ein Film je enthaltenem Jahr',
+    });
+    if (formats.has('html')) contents.push({
+      summary: 'Interaktives Offline-HTML', type: 'HTML', label: () => 'Offline-HTML',
+    });
+    if (formats.has('csv')) contents.push({
+      summary: 'CSV-Tabelle', type: 'CSV',
+      label: view => view.startsWith('songs-') ? 'Spitzenreiter' : 'Endstand',
+    });
+    const rows = form.querySelector('#selection');
+    const focused = [...rows.querySelectorAll('button')].indexOf(document.activeElement);
+    rows.replaceChildren(
+      ...choices.map(choice => reviewRow(exampleName(choice.value), describeRules(choice.value), () => editRules(choice))),
+      reviewRow('Gemeinsame Ausgabe', contents.map(item => item.summary).join(' · '), () => showStep(2)),
+    );
+    if (focused >= 0) rows.querySelectorAll('button')[focused]?.focus();
     form.querySelector('#media-info').textContent = film || years
       ? 'Für Filme rufen wir Bilder und Hörproben bei Spotify ab.'
       : 'Ohne Medienabruf und Filmproduktion.';
-    button.textContent = years || (film && count > 1) ? 'Filme starten'
-      : film ? 'Film starten' : 'Auswertung starten';
-  }
-  function updateStart({ choices, formats }) {
-    button.disabled = Boolean(checking || acceptedUrl) || fileTooLarge() || !choices.length || !formats.size;
+    archive.querySelector('div').replaceChildren(...choices.map(choice => folder(choice, contents)));
+    button.textContent = 'ZIP hochladen und ' + (years || (film && count > 1) ? 'Filme starten'
+      : film ? 'Film starten' : 'Auswertung starten') + ' →';
   }
   function validateSelection() {
     const current = selection();
-    showSelection(current);
-    updateStart(current);
+    updateSteps(current);
     const { choices, formats } = current;
     form.querySelector('#views-error').textContent = choices.length ? '' : 'Wähle mindestens eine Ansicht.';
     form.querySelector('#outputs-error').textContent = formats.size ? '' : 'Wähle mindestens eine Ausgabe.';
@@ -263,213 +616,533 @@
     if ((!choices.length && focused.name === 'view') || (!formats.size && focused.name === 'output')) {
       focused.labels[0].scrollIntoView({ block: 'nearest' });
     }
-    if (!acceptedUrl) message.textContent = fileTooLarge() ? 'Die ZIP überschreitet 95 MB. Ändere die Datei.' : '';
+    if (!acceptedUrl && !file.disabled) message.textContent = '';
   }
   outputs.onchange = validateSelection;
-  const example = document.querySelector('#example');
-  const review = document.querySelector('#review');
-  const desktop = matchMedia('(min-width: 960px)');
-  const spacious = matchMedia('(min-width: 960px) and (min-height: 1000px)');
-  let activeExample;
-  function placeExample() {
-    if (desktop.matches) {
-      if (example.parentElement !== review) review.prepend(example);
-    } else if (activeExample.nextElementSibling !== example) activeExample.after(example);
-    example.hidden = !desktop.matches && !example.open;
-  }
-  example.open = spacious.matches;
-  desktop.onchange = placeExample;
-  example.ontoggle = () => {
-    if (!desktop.matches && !example.open) {
-      example.hidden = true;
-      activeExample.focus();
-    }
+  outputs.querySelector('#csv-only').onclick = () => {
+    for (const input of outputs.querySelectorAll('input')) input.checked = input.value === 'csv';
+    validateSelection();
   };
 
-  function bars(title, rows, unit = 'Minuten') {
-    return `<h3>${title}</h3><table aria-label="${title}">${rows.map(([name, value, color], index) =>
-      `<tr><td style="--color:${color};--size:${value / rows[0][1] * 100}%">${index + 1} ${name} <span>${value} ${unit}</span></td></tr>`
-    ).join('')}</table>`;
+  function csvExample({ value: view }) {
+    const songs = view.startsWith('songs-');
+    const plays = usesPlayCount(view);
+    const headers = songs ? ['Tag', 'Spitzenreiter', plays ? 'Wiedergaben' : 'Minuten'] : ['Rang', 'Artist', 'Minuten'];
+    const rows = songs ? [29, 30, 31].map(day => {
+      const leader = exampleRanking(view, day, plays)[0];
+      return [day + '. Jan.', leader.name, leader.value];
+    }) : exampleRanking(view, 31).slice(0, 3).map(({ name, value }, i) => [i + 1, name, value]);
+    const table = document.createElement('table');
+    table.createCaption().textContent = exampleName(view);
+    const head = table.createTHead().insertRow();
+    for (const label of headers) head.appendChild(document.createElement('th')).textContent = label;
+    const body = table.createTBody();
+    for (const values of rows) {
+      const row = body.insertRow();
+      for (const value of values) row.insertCell().textContent = value;
+    }
+    return table;
   }
 
-  // Hördauer und Wiedergaben am 1., 2. und 31. Januar. Alle anderen Tage sind Hörpausen.
-  const exampleArtists = [
-    { name: 'West', color: '#ffac84', songs: [
-      { title: 'Tau', minutes: [36, 0, 0], plays: [9, 0, 0] },
-      { title: 'Flut', minutes: [0, 4, 20], plays: [0, 1, 5] },
+  function showOutputs(choices, formats) {
+    const csv = form.querySelector('#csv-preview');
+    csv.hidden = step !== 2 || formats.size !== 1 || !formats.has('csv');
+    example.hidden = step === 3 || !csv.hidden;
+    if (example.hidden) setPlaying(false);
+    if (step !== 2) return;
+    const names = outputs.querySelectorAll('.choice:has(:checked) .format-name');
+    outputs.querySelector('#format-list').textContent = [...names].map(label => label.textContent).join(' · ');
+    if (!csv.hidden) csv.querySelector('div').replaceChildren(...choices.map(csvExample));
+  }
+  const steps = [...form.querySelectorAll('.steps button')];
+  const panels = [...form.querySelectorAll('.options > section')];
+  const next = form.querySelector('#next');
+  const back = form.querySelector('#back');
+  const example = form.querySelector('#example');
+  const review = form.querySelector('#review');
+  const archive = form.querySelector('#package');
+  const orders = document.querySelector('#orders');
+  let step = 0;
+  let reached = 0;
+
+  function validFile() {
+    return file.files.length > 0 && file.getAttribute('aria-invalid') !== 'true';
+  }
+
+  function updateSteps({ choices, formats }) {
+    if (step === 3) showSelection({ choices, formats });
+    showOutputs(choices, formats);
+    const fileOK = validFile();
+    const limit = !fileOK ? 0 : !choices.length ? 1 : !formats.size ? 2 : 3;
+    button.disabled = limit < 3 || Boolean(file.disabled || checking || acceptedUrl);
+    form.querySelector('.picker label').classList.toggle('secondary', fileOK);
+    reached = Math.min(reached, limit);
+    steps.forEach((item, index) => {
+      item.disabled = index > Math.min(limit, Math.max(reached, step + 1)) || file.disabled;
+      if (step === index) item.setAttribute('aria-current', 'step');
+      else item.removeAttribute('aria-current');
+      item.classList.toggle('done', index < step);
+      item.firstElementChild.textContent = index < step ? '✓' : index + 1;
+    });
+    next.disabled = step >= limit;
+    next.hidden = step === 3;
+    back.hidden = step === 0;
+    back.disabled = file.disabled;
+    for (const edit of form.querySelectorAll('.order button')) edit.disabled = file.disabled;
+    button.hidden = step !== 3;
+    next.textContent = ['Weiter zu den Charts →', 'Weiter zur Ausgabe →', 'Auswahl prüfen →'][step] ?? '';
+    form.querySelector('.actions').hidden = !step && !fileOK;
+  }
+
+  function showStep(index) {
+    if (index > step && steps[index].disabled) return;
+    if (index > 1 && index > step && views.querySelector('input:invalid')) {
+      if (step === 0) showStep(1);
+      form.reportValidity();
+      return;
+    }
+    const { choices } = selection();
+    if (index === 2 && !choices.some(choice => choice.value === exampleView)) examples.get(choices[0].value)();
+    step = index;
+    reached = Math.max(step, reached);
+    toggleOrders(false);
+    panels.forEach((panel, i) => panel.hidden = i !== index);
+    archive.hidden = index !== 3;
+    form.querySelector('.jump').textContent = index === 1 ? 'Beispiel ansehen ↓' : 'Zur Vorschau ↓';
+    updateSteps(selection());
+    panels[index].querySelector('h1').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  function toggleOrders(open) {
+    form.hidden = open;
+    orders.hidden = !open;
+    document.querySelector('header a[href="#jobs"]').hidden = open;
+    document.querySelector('header a[href="#create"]').hidden = !open;
+  }
+
+  function showOrders() {
+    setPlaying(false);
+    toggleOrders(true);
+    orders.querySelector('#jobs').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  steps.forEach((item, index) => item.onclick = () => showStep(index));
+  next.onclick = () => showStep(step + 1);
+  back.onclick = () => showStep(step - 1);
+  document.querySelector('header a').onclick = event => {
+    event.preventDefault();
+    showOrders();
+    refresh();
+  };
+  for (const link of document.querySelectorAll('a[href="#create"]')) link.onclick = event => {
+    event.preventDefault();
+    history.replaceState(null, '', location.pathname);
+    showStep(file.files.length ? step : 0);
+  };
+  form.querySelector('#active-job').onclick = showOrders;
+  form.querySelector('.jump').onclick = () => {
+    review.focus();
+    review.scrollIntoView();
+  };
+  review.querySelector('.jump').onclick = () => showStep(step);
+  // Minuten pro Tag. Jede Zahl verteilt sich auf Wiedergaben von höchstens vier Minuten.
+  // Schlüssel wie im Import aus den ersten 16 Hexstellen von SHA-256(Artist + NUL + Song).
+  const exampleSongs = [
+    { name: 'Schnee', artist: 'Ost', color: '#bba4ff', key: 'f8eecb401d6013d3', cover: 'rings', minutes: [
+      12, 8, 24, 20, 16, 20, 28, 12,  20, 16, 20, 24, 16, 16, 24, 24,
+      16, 24, 28, 16, 24, 16, 20, 23,  4, 8, 12, 8, 4, 8, 4,
     ] },
-    { name: 'Ost', color: '#82cfff', songs: [
-      { title: 'Schnee', minutes: [0, 36, 6], plays: [0, 12, 2] },
+    { name: 'Echo', artist: 'Nord', color: '#8cbaff', key: '712e6afc5fc84aaa', cover: 'fan', minutes: [
+      24, 20, 20, 24, 12, 24, 20, 16,  12, 12, 16, 12, 8, 20, 12, 8,
+      24, 16, 20, 24, 20, 20, 16, 20,  24, 28, 24, 16, 28, 24, 20,
+    ] },
+    { name: 'Komet', artist: 'Süd', color: '#ffcf64', key: '425e764b74f76c00', cover: 'spiral', minutes: [
+      16, 28, 20, 16, 24, 24, 20, 12,  16, 20, 20, 20, 16, 12, 20, 16,
+      12, 8, 16, 12, 8, 12, 12, 12,  16, 20, 12, 16, 20, 24, 24,
+    ] },
+    { name: 'Tau', artist: 'West', color: '#71dfcb', key: '755d4f88e9d0e345', cover: 'bow', minutes: [
+      20, 8, 12, 16, 8, 16, 12, 8,  12, 16, 16, 8, 20, 12, 16, 12,
+      16, 8, 12, 16, 12, 12, 8, 16,  8, 8, 16, 16, 16, 8, 12,
+    ] },
+    { name: 'Flut', artist: 'West', color: '#ff9977', key: 'e79b79a5b678c470', cover: 'wave', minutes: [
+      8, 12, 8, 16, 12, 12, 8, 4,  8, 4, 12, 4, 8, 8, 12, 4,
+      16, 24, 20, 16, 28, 24, 16, 27,  28, 20, 28, 24, 16, 28, 24,
+    ] },
+    { name: 'Mond', artist: 'Mitte', color: '#ec99ca', key: 'dd10d0cb1362388a', cover: 'sun', minutes: [
+      4, 8, 8, 8, 8, 8, 12, 4,  8, 12, 8, 12, 8, 4, 8, 4,
+      12, 4, 4, 8, 8, 8, 8, 4,  12, 8, 4, 8, 4, 12, 8,
     ] },
   ];
-  const sum = values => values.reduce((total, value) => total + value, 0);
-
-  function songExample(view, plays) {
-    function windowBars(title, start) {
-      const rows = exampleArtists.flatMap(({ songs, color }) => songs.map(song =>
-        [song.title, sum((plays ? song.plays : song.minutes).slice(start)), color]
-      )).filter(row => row[1]).sort((a, b) => b[1] - a[1]);
-      return bars(title, rows, plays ? 'Wiedergaben' : 'Minuten');
+  function exampleRanking(view, day, plays = false) {
+    const songs = view.startsWith('songs-');
+    const days = view === 'songs-7' ? 7 : view.endsWith('-30') ? 30 : day;
+    const count = songs && plays;
+    const entries = new Map();
+    for (const song of exampleSongs) {
+      const { artist, color } = song;
+      const name = songs ? song.name : artist;
+      const entry = entries.get(name) ?? {
+        name, artist, color, cover: song.cover, key: songs ? song.key : name.toLowerCase(), value: 0, secondary: 0,
+      };
+      for (const minutes of song.minutes.slice(Math.max(0, day - days), day)) {
+        const repetitions = Math.ceil(minutes / 4);
+        entry.value += count ? repetitions : minutes;
+        entry.secondary += count ? minutes : repetitions;
+      }
+      entries.set(name, entry);
     }
-    const short = windowBars('7 Tage · 25.–31. Januar', 2);
-    const long = windowBars('30 Tage · 2.–31. Januar', 1);
-    return view === 'songs-7' ? short + long : long + short;
+    return [...entries.values()].sort((a, b) =>
+      b.value - a.value || b.secondary - a.secondary || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   }
 
-  function artistExample(view) {
-    const windowed = view === 'artists-30';
-    const title = windowed ? 'Top 10 · 2.–31. Januar' : 'Top 30 · 1.–31. Januar';
-    const artists = exampleArtists.map(({ name, color, songs }) => {
-      const start = windowed ? 1 : 0;
-      const series = [1, 2, 3].map(end => sum(songs.map(song => sum(song.minutes.slice(start, end)))));
-      const parts = songs.map(song => song.title + ' ' + sum(song.minutes.slice(start)));
-      return { name, color, series, total: series[2], parts };
-    }).sort((a, b) => b.total - a.total);
-    const totals = (windowed ? '<p>Der 1. Januar liegt außerhalb der 30 Tage.</p>' : '') + '<p>' + artists.map(a => a.name + ' · ' + a.parts.join(' + ') + ' Minuten').join('<br>') + '</p>';
-    if (view !== 'artists-lines') return bars(title, artists.map(a => [a.name, a.total, a.color])) + totals;
+  const daySlider = example.querySelector('input');
+  const race = example.querySelector('ol');
+  const title = example.querySelector('h3');
+  let exampleView;
+  let examplePlays;
 
-    const y = minutes => 128 - 120 * minutes / artists[0].total;
-    const descriptions = artists.map(({ name, series }, i) =>
-      `${i + 1}. ${name} steigt von ${series[0]} über ${series[1]} auf ${series[2]} Minuten.`);
-    const paths = artists.map(({ color, series }) =>
-      `<path vector-effect="non-scaling-stroke" stroke="${color}" d="M1 ${y(series[0])} H10 V${y(series[1])} H293 V${y(series[2])} H300"/>`);
-    const labels = artists.map(({ name, color, total }, i) =>
-      `<text x="54%" y="${y(total) + 6}" fill="${color}">${i + 1} ${name} ${total} Min.</text>`);
-    return `<h3>${title}</h3>
-      <svg width="100%" height="150" role="img"
-        aria-label="Gesamtwertung am 1., 2. und 31. Januar. ${descriptions.join(' ')} Vom 2. bis zum 30. Januar bleiben beide Werte gleich.">
-        <svg aria-hidden="true" width="52%" height="130" viewBox="0 0 300 130" preserveAspectRatio="none">
-          <g fill="none" stroke-width="3">${paths.join('')}</g>
-        </svg>
-        <g font-size="14" font-weight="600">
-          ${labels.join('')}
-          <text y="146" fill="#c4cfca">1. Jan.</text>
-          <text x="52%" y="146" text-anchor="end" fill="#c4cfca">31. Jan.</text>
-        </g>
-      </svg>` + totals;
+  function renderTrend(entries, day) {
+    const daily = Array.from({ length: day }, (_, index) => exampleRanking('artists-lines', index + 1));
+    const descriptions = [];
+    const lines = entries.map(({ name, color }, rank) => {
+      const values = daily.map(rows => rows.find(row => row.name === name).value);
+      descriptions.push(`${rank + 1}. ${name} · ${values.join(', ')} Minuten.`);
+      const points = values.map((value, i) => `${300 * (i + 1) / day},${260 - value * 256 / entries[0].value}`);
+      return `<polyline stroke="${color}" points="0,260 ${points.join(' ')}"/>`;
+    });
+    return `<svg role="img" width="100%" height="100%" preserveAspectRatio="none" viewBox="-2 0 304 264" fill="none" stroke-width="3"
+      aria-label="Gesamtwertung ab dem 1. Januar pro Tag. ${descriptions.join(' ')}">${lines.join('')}</svg>`;
   }
+
+  function repeatShape(count, shape) {
+    return Array.from({ length: count }, (_, i) => shape(i)).join('');
+  }
+
+  const covers = {
+    rings: repeatShape(16, i => `<circle cx="12" cy="40" r="${2 + i * 4}"/>`),
+    fan: repeatShape(11, i => `<path stroke-width="2.5" d="M0 48L${5 * i} 0"/>`),
+    spiral: repeatShape(12, i => `<rect transform="rotate(${18 + 14 * i} 24 24)"
+      x="${1.75 * i + 3}" y="${1.75 * i + 3}" width="${42 - 3.5 * i}" height="${42 - 3.5 * i}"/>`),
+    bow: repeatShape(11, i => `<path d="M${5 * i} 0L${48 - 5 * i} 48"/>`),
+    wave: repeatShape(15, i => `<path d="M0 ${4 * i - 4}q12 10 24 0t24 0"/>`),
+    sun: repeatShape(18, i => `<path transform="rotate(${10 * i} 24 24)" d="M24 -12V60"/>`),
+  };
+
+  function renderDay() {
+    const day = daySlider.valueAsNumber;
+    if (daySlider.value === daySlider.max) setPlaying(false);
+    const date = day + '. Januar';
+    daySlider.setAttribute('aria-valuetext', date);
+    example.querySelector('.example-title span').textContent = date;
+    const entries = exampleRanking(exampleView, day, examplePlays).slice(0, 5);
+    const lines = exampleView === 'artists-lines';
+    example.querySelector('#plot').classList.toggle('lines', lines);
+    example.querySelector('#trend').innerHTML = lines ? renderTrend(entries, day) : '';
+    example.querySelector('#breakdown').textContent = !lines && exampleView.startsWith('artists-')
+      ? 'West · ' + exampleRanking(exampleView === 'artists-30' ? 'songs-30' : 'songs-all', day)
+          .filter(row => row.artist === 'West').reverse().map(row => row.name + ' ' + row.value).join(' + ') + ' Minuten'
+      : '';
+    const previous = new Map([...race.children].map(row => [row.dataset.name, row]));
+    entries.forEach(({ name, color, cover, value }, index) => {
+      const row = previous.get(name) ?? document.createElement('li');
+      previous.delete(name);
+      row.dataset.name = name;
+      row.style.setProperty('--color', color);
+      row.style.setProperty('--rank', index);
+      row.style.setProperty('--width', value / entries[0].value * 100 + '%');
+      if (!row.firstChild) {
+        row.innerHTML = `<b></b> <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="#111119" stroke-width="2">${covers[cover]}</svg>
+          <div><strong>${name}</strong> <span></span><em></em></div>`;
+      }
+      row.querySelector('b').textContent = index + 1;
+      const amount = row.querySelector('span');
+      amount.textContent = value;
+      const unit = document.createElement('small');
+      unit.textContent = examplePlays ? ' Wiedergaben' : ' Min.';
+      amount.append(unit);
+      const before = race.children[index] ?? null;
+      if (before !== row) {
+        if (row.isConnected && race.moveBefore) race.moveBefore(row, before);
+        else race.insertBefore(row, before);
+      }
+    });
+    for (const row of previous.values()) row.remove();
+  }
+  const play = example.querySelector('.controls button');
+  let playerTimer;
+  function setPlaying(playing) {
+    clearInterval(playerTimer);
+    playerTimer = undefined;
+    play.setAttribute('aria-label', playing ? 'Pause' : 'Abspielen');
+    play.textContent = playing ? 'Ⅱ' : '▶';
+    if (!playing) return;
+    if (daySlider.value === daySlider.max) {
+      daySlider.value = daySlider.min;
+      renderDay();
+    }
+    playerTimer = setInterval(() => {
+      daySlider.stepUp();
+      renderDay();
+    }, 680);
+  }
+  play.onclick = () => setPlaying(!playerTimer);
+  daySlider.oninput = renderDay;
+
+  if (location.hash === '#jobs' || location.hash.startsWith('#/jobs/')) showOrders();
 
   const zones = new Set([...document.querySelector('#zones').options].map(option => option.value));
   const resetViews = [];
-  const settings = document.querySelector('#settings').content;
-  for (const choice of form.querySelectorAll('[name=view]')) {
-    const details = settings.firstElementChild.cloneNode(true);
-    const summary = details.querySelector('summary');
-    summary.setAttribute('aria-label', 'Anpassen · ' + choiceLabel(choice));
-    const rules = document.createElement('p');
-    rules.className = 'rules';
-    const ranking = details.querySelector('select');
-    const cap = details.querySelector('[name=cap]');
-    const zone = details.querySelector('[name=zone]');
-    const exclude = details.querySelector('textarea');
-    const rule = details.querySelector('p');
-    const timeRule = rule.textContent;
+  const examples = new Map();
+  const switcher = example.querySelector('#switch select');
+  switcher.onchange = () => examples.get(switcher.value)();
+  function exampleName(view) {
+    if (view.startsWith('songs-')) return 'Songs · ' + view.slice(6) + ' Tage';
+    return 'Artists · ' + ({ 'artists-30': '30 Tage', 'artists-bars': 'Balken', 'artists-lines': 'Linien' })[view];
+  }
+  const player = example.querySelector('#player');
+  const unselected = example.querySelector('#unselected');
+  const settings = document.querySelector('#settings');
+  const editor = settings.querySelector('form');
+  const { ranking, cap, zone } = editor.elements;
+  const rules = new Map();
+  function usesPlayCount(view) {
+    return view.startsWith('songs-') && rules.get(view)?.ranking === 'plays';
+  }
+  const resetNotice = form.querySelector('#platform-reset');
+  function platformNames(lines = '') {
+    return lines.split('\n').filter(Boolean);
+  }
+  function describeRules(view) {
+    const saved = rules.get(view);
+    const platforms = platformNames(saved?.exclude);
+    return [
+      usesPlayCount(view) ? 'Anzahlwertung' : 'Zeitwertung',
+      saved?.cap && 'max. ' + saved.cap + ' Min. je Wiedergabe',
+      saved?.zone ?? zone.defaultValue,
+      platforms.length ? 'ohne ' + platforms.join(', ') : 'alle Plattformen',
+    ].filter(Boolean).join(' · ');
+  }
+  function editRules(choice) {
     const songs = choice.value.startsWith('songs-');
-    if (!songs) details.querySelector('div').remove();
-    for (const field of details.querySelectorAll('[name]')) field.name = choice.value + '.' + field.name;
-    function showFieldErrors(field) {
-      const error = document.createElement('p');
-      error.id = field.name + '-error';
-      error.setAttribute('role', 'alert');
-      field.setAttribute('aria-describedby', error.id);
-      field.closest('label').after(error);
-      field.oninvalid = () => {
-        error.textContent = field.validationMessage;
-        field.setAttribute('aria-invalid', 'true');
-      };
-      function clear() {
-        error.textContent = '';
-        field.removeAttribute('aria-invalid');
+    const songFields = editor.querySelector('fieldset');
+    songFields.hidden = songFields.disabled = !songs;
+    editor.querySelector('h2').textContent = choiceLabel(choice);
+    editor.reset();
+    for (const [name, value] of Object.entries(rules.get(choice.value) ?? {})) {
+      editor.elements.namedItem(name).value = value;
+    }
+    syncPlatforms();
+    updateRules();
+    settings.showModal();
+    editor.onsubmit = event => {
+      event.preventDefault();
+      zone.value = zone.value.trim();
+      if (options.childElementCount) {
+        exclude.value = [...options.querySelectorAll(':checked')].map(box => box.value).join('\n');
       }
-      field.oninput = clear;
-      return clear;
-    }
-    const clearZoneError = showFieldErrors(zone);
-    const clearCapError = songs ? showFieldErrors(cap) : null;
-    function updateRules() {
-      const plays = ranking.value === 'plays';
-      cap.disabled = cap.closest('label').hidden = plays;
-      if (plays) clearCapError?.();
-      cap.setCustomValidity(cap.validity.badInput || (cap.value && (!/^\d{1,10}$/.test(cap.value) ||
-        cap.validity.rangeUnderflow || cap.validity.rangeOverflow))
-        ? 'Gib 1 bis 4.294.967.295 ganze Minuten ein oder lass das Feld leer.' : '');
-      zone.setCustomValidity(zones.has(zone.value) ? '' : 'Unbekannte Zeitzone. Wähle eine Zone aus der Liste.');
-      rule.textContent = plays ? 'Anzahlwertung ab 30 Sekunden Hördauer, ohne übersprungene Songs.' : timeRule;
-      const platforms = exclude.value.split('\n').filter(Boolean);
-      rules.textContent = [
-        ranking.selectedOptions[0].textContent,
-        !plays && cap.value && 'max. ' + cap.value + ' Min. je Wiedergabe',
-        zone.value,
-        platforms.length ? 'ohne ' + platforms.join(', ') : 'alle Plattformen',
-      ].filter(Boolean).join(' · ');
-    }
-    function resetRules() {
-      ranking.value = 'minutes';
-      cap.value = exclude.value = '';
-      zone.value = zone.defaultValue;
-      clearCapError?.();
-      clearZoneError();
-      updateRules();
-    }
-    details.querySelector('button').onclick = () => {
-      resetRules();
-      ranking.dispatchEvent(new Event('change', { bubbles: true }));
+      rules.set(choice.value, Object.fromEntries(new FormData(editor)));
+      if (platformNames(exclude.value).length) resetNotice.textContent = '';
+      settings.close();
+      examples.get(choice.value)();
+      validateSelection();
     };
+  }
+  const detect = editor.querySelector('#detect');
+  const statusText = editor.querySelector('#platform-status');
+  const options = editor.querySelector('#platform-options');
+  const manualPlatforms = editor.querySelector('#manual-platforms');
+  const exclude = editor.elements.exclude;
+  function syncPlatforms() {
+    const selected = new Set(platformNames(exclude.value));
+    for (const box of options.querySelectorAll('input')) box.checked = selected.has(box.value);
+  }
+  let scan;
+  function stopScan() {
+    scan?.worker.terminate();
+    clearTimeout(scan?.timer);
+    scan = undefined;
+    detect.removeAttribute('aria-disabled');
+  }
+  function clearPlatforms() {
+    stopScan();
+    detect.hidden = false;
+    manualPlatforms.hidden = true;
+    statusText.textContent = '';
+    options.replaceChildren();
+    exclude.value = '';
+    resetNotice.textContent = '';
+    for (const saved of rules.values()) {
+      if (platformNames(saved.exclude).length) resetNotice.textContent = 'Plattformausschlüsse zurückgesetzt. Alle Plattformen zählen wieder.';
+      saved.exclude = '';
+    }
+  }
+  detect.onclick = () => {
+    if (scan) return;
+    manualPlatforms.hidden = true;
+    statusText.textContent = 'Plattformen werden lokal ermittelt …';
+    detect.setAttribute('aria-disabled', 'true');
+    const source = file.files[0];
+    function finish(names) {
+      if (source !== file.files[0]) return;
+      stopScan();
+      if (!names?.length) {
+        manualPlatforms.hidden = false;
+        statusText.textContent = 'Keine Plattformen erkannt. Gib die Namen manuell ein.';
+        return;
+      }
+      const focusList = document.activeElement === detect;
+      detect.hidden = true;
+      statusText.textContent = 'Wähle die Plattformen aus, die du ausschließen möchtest.';
+      for (const name of names) {
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = name;
+        label.append(box, name);
+        options.append(label);
+      }
+      syncPlatforms();
+      if (focusList) options.querySelector('input').focus();
+    }
+    try {
+      const worker = new Worker('/platforms.mjs', { type: 'module' });
+      scan = { worker, timer: setTimeout(finish, 20000) };
+      worker.onmessage = event => finish(event.data);
+      worker.onerror = () => finish();
+      worker.postMessage(source);
+    } catch {
+      finish();
+    }
+  };
+  const [reset, cancel] = editor.querySelectorAll('footer button');
+  cancel.onclick = () => settings.close();
+  reset.onclick = () => {
+    editor.reset();
+    syncPlatforms();
+    updateRules();
+  };
+  editor.onreset = () => {
+    clearCapError();
+    clearZoneError();
+  };
+  editor.oninput = updateRules;
+  const rule = editor.querySelector('p');
+  const timeRule = rule.textContent;
+  function showFieldErrors(field) {
+    const error = document.createElement('p');
+    error.id = field.name + '-error';
+    error.setAttribute('role', 'alert');
+    field.setAttribute('aria-describedby', error.id);
+    field.closest('label').after(error);
+    field.oninvalid = event => {
+      event.preventDefault();
+      editor.querySelector('input:invalid').focus();
+      error.textContent = field.validationMessage;
+      field.setAttribute('aria-invalid', 'true');
+    };
+    function clear() {
+      error.textContent = '';
+      field.removeAttribute('aria-invalid');
+    }
+    field.oninput = clear;
+    return clear;
+  }
+  const clearZoneError = showFieldErrors(zone);
+  const clearCapError = showFieldErrors(cap);
+  function updateRules() {
+    const plays = ranking.value === 'plays';
+    cap.disabled = cap.closest('label').hidden = plays;
+    if (plays) clearCapError();
+    cap.setCustomValidity(cap.validity.badInput || (cap.value && (!/^\d{1,10}$/.test(cap.value) ||
+      cap.validity.rangeUnderflow || cap.validity.rangeOverflow))
+      ? 'Gib 1 bis 4.294.967.295 ganze Minuten ein oder lass das Feld leer.' : '');
+    zone.setCustomValidity(zones.has(zone.value.trim()) ? '' : 'Unbekannte Zeitzone. Wähle eine Zone aus der Liste.');
+    rule.textContent = plays ? 'Anzahlwertung ab 30 Sekunden Hördauer, ohne übersprungene Songs.' : timeRule;
+  }
+
+  for (const choice of form.querySelectorAll('[name=view]')) {
+    const settingsButton = document.createElement('button');
+    settingsButton.type = 'button';
+    settingsButton.className = 'adjust';
+    settingsButton.setAttribute('aria-haspopup', 'dialog');
+    settingsButton.innerHTML = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="currentColor"><path stroke="currentColor" d="M1 4h20M1 11h20M1 18h20"/><circle cx="7" cy="4" r="2.5"/><circle cx="14" cy="11" r="2.5"/><circle cx="7" cy="18" r="2.5"/></svg>';
+    settingsButton.title = 'Anpassen';
+    settingsButton.setAttribute('aria-label', 'Anpassen · ' + choiceLabel(choice));
+    settingsButton.onclick = () => editRules(choice);
     resetViews.push(selected => {
       choice.checked = selected?.length ? selected.includes(choice.value) : choice.defaultChecked;
-      details.open = false;
-      resetRules();
+      rules.delete(choice.value);
       choice.onchange();
-      if (choice.checked) showExample();
     });
-    details.oninput = updateRules;
     const preview = document.createElement('button');
     preview.type = 'button';
     preview.className = 'preview-button';
-    preview.textContent = 'Beispiel ansehen';
+    preview.title = 'Beispiel ansehen';
     preview.setAttribute('aria-label', 'Beispiel ansehen · ' + choiceLabel(choice));
     choice.closest('label').after(preview);
+    examples.set(choice.value, showExample);
     function showExample() {
-      activeExample = preview;
-      example.querySelector('summary span').textContent = choiceLabel(choice);
-      example.querySelector('section').innerHTML =
-        (songs ? songExample(choice.value, ranking.value === 'plays') : artistExample(choice.value)) +
-        '<p>Ohne persönliche Filter und Minutengrenzen.</p>';
-      placeExample();
+      player.hidden = false;
+      unselected.textContent = choice.checked ? '' : 'Nicht ausgewählt';
+      exampleView = choice.value;
+      examplePlays = usesPlayCount(choice.value);
+      title.textContent = exampleName(exampleView);
+      const { choices } = selection();
+      switcher.parentElement.hidden = choices.length < 2;
+      switcher.replaceChildren(...choices.map(({ value }) => new Option(exampleName(value), value)));
+      switcher.value = exampleView;
+      renderDay();
     }
     preview.onclick = event => {
-      example.open = true;
       showExample();
-      if (event.detail === 0) example.querySelector('summary').focus({ preventScroll: true });
+      if (event.detail === 0) title.focus({ preventScroll: true });
       example.scrollIntoView({ block: 'nearest' });
     };
-    details.addEventListener('input', showExample);
-    summary.onclick = showExample;
-    ranking.onchange = () => {
-      showExample();
-      validateSelection();
-    };
     choice.onchange = () => {
-      if (choice.checked) choice.closest('label').after(rules, details);
-      else {
-        details.open = false;
-        details.remove();
-        rules.remove();
-      }
+      settingsButton.hidden = !choice.checked;
       validateSelection();
     };
-    updateRules();
+    preview.after(settingsButton);
     choice.onchange();
-    choice.addEventListener('change', showExample);
+    choice.addEventListener('change', () => {
+      const current = choice.checked ? choice : views.querySelector('[name=view]:checked');
+      if (current) return examples.get(current.value)();
+      setPlaying(false);
+      player.hidden = true;
+      title.textContent = 'Keine Ansicht ausgewählt';
+      unselected.textContent = '';
+      example.querySelector('.example-title span').textContent = '';
+    });
     if (choice.checked) showExample();
   }
-  form.addEventListener('invalid', event => {
-    const details = event.target.closest('details');
-    if (details && event.target === form.querySelector('input:invalid')) details.open = true;
-  }, true);
+  function setUploading(active) {
+    views.disabled = outputs.disabled = file.disabled = active;
+    for (const retry of orders.querySelectorAll('.retry')) retry.disabled = active;
+    updateSteps(selection());
+  }
+
+  function draftParams() {
+    const params = new URLSearchParams(new FormData(form));
+    for (const view of params.getAll('view')) {
+      for (const [key, value] of Object.entries(rules.get(view) ?? {})) params.set(view + '.' + key, value);
+    }
+    return params.toString();
+  }
+
+  function acceptUpload(url, historyFile, edited = false) {
+    acceptedUrl = url;
+    if (file.files[0] !== historyFile) return;
+    clearHistoryFile();
+    form.querySelector('#draft').textContent = edited
+      ? 'Deine Änderungen nach dem Start sind erhalten. Wähle die ZIP für den nächsten Auftrag erneut aus.'
+      : '';
+  }
+
   form.onsubmit = async event => {
     event.preventDefault();
-    if (button.disabled) return;
+    if (step !== 3 || button.disabled) return;
     fileError('');
     const receipt = document.querySelector('#receipt');
     if (receipt) {
@@ -479,8 +1152,8 @@
     interruption.textContent = '';
     const uploadId = crypto.randomUUID();
     const historyFile = file.files[0];
-    const params = new URLSearchParams(new FormData(form));
-    button.disabled = views.disabled = outputs.disabled = file.disabled = true;
+    const params = draftParams();
+    setUploading(true);
     message.textContent = 'ZIP wird hochgeladen und geprüft. Lass die Seite geöffnet.';
     message.scrollIntoView({ block: 'nearest' });
     try {
@@ -495,25 +1168,24 @@
         if (response.headers.get('X-Chart-Error-Field') === 'file') {
           fileError(message.textContent);
           file.disabled = false;
+          showStep(0);
+          message.textContent = '';
           file.focus();
         }
         return;
       }
       const url = response.headers.get('Location');
       if (response.status !== 202 || !url) throw new Error();
-      acceptedUrl = new URL(url, location.href).pathname;
-      clearHistoryFile();
-      document.querySelector('#draft').textContent = '';
+      acceptUpload(new URL(url, location.href).pathname, historyFile);
       message.textContent = 'Auftrag angenommen. Du kannst die Seite schließen.';
       refresh();
     } catch {
-      checking = { uploadId, historyFile };
+      checking = { uploadId, historyFile, params };
       message.textContent = '';
       interruption.textContent = 'Verbindung unterbrochen. Ausgang ungeklärt. Wir prüfen deine Aufträge.';
       refresh();
     } finally {
-      views.disabled = outputs.disabled = file.disabled = false;
-      updateStart(selection());
+      setUploading(false);
     }
   };
 
@@ -521,11 +1193,14 @@
     choice => [choice.value, choiceLabel(choice)]));
   const viewLabel = key => viewLabels.get(key) ?? key;
 
-  function jobHeading(job) {
-    if (!job.views?.length || !job.outputs?.length) return null;
+  function setJobHeading(heading, job) {
     const names = job.views.map(viewLabel);
     const formats = { film: 'MP4-Gesamtfilm', years: 'MP4-Jahresfilme', html: 'HTML', csv: 'CSV' };
-    return names.join(', ') + ' · ' + job.outputs.map(output => formats[output]).join(', ');
+    const subtitle = document.createElement('small');
+    const separator = document.createElement('span');
+    separator.textContent = ' · ';
+    subtitle.append(separator, job.outputs.map(output => formats[output]).join(', '));
+    heading.append(names.join(', '), subtitle);
   }
 
   function describe(job) {
@@ -549,27 +1224,39 @@
     const heading = document.createElement('h3');
     heading.tabIndex = -1;
     heading.id = job.url;
-    const title = jobHeading(job);
     const accepted = 'Angenommen am ' + new Date(job.created).toLocaleString('de-DE');
-    heading.textContent = title ?? accepted;
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     const content = document.createElement('div');
     row.append(heading);
-    if (title) row.append(accepted);
-    row.append(status, content);
+    if (job.views?.length && job.outputs?.length) {
+      setJobHeading(heading, job);
+      const time = document.createElement('time');
+      time.dateTime = job.created;
+      time.textContent = accepted;
+      row.append(time);
+    } else {
+      heading.textContent = accepted;
+    }
+    const progress = document.createElement('progress');
+    progress.setAttribute('aria-label', 'Auftragsfortschritt');
+    row.append(progress, status, content);
     return { row, heading, status, content };
   }
 
   function prepareDraft(job) {
     if (file.disabled) return;
-    const defaultZone = settings.querySelector('[name=zone]').defaultValue;
+    const defaultZone = zone.defaultValue;
     const formats = job.outputs?.filter(key => key === 'html' || key === 'csv') ?? [];
     if (!formats.length) formats.push('html');
     for (const reset of resetViews) reset(job.views);
+    examples.get(selection().choices[0].value)();
     for (const output of outputs.querySelectorAll('input')) output.checked = formats.includes(output.value);
     clearHistoryFile();
     const draft = form.querySelector('#draft');
+    if (!checking && !acceptedUrl) message.textContent = interruption.textContent = '';
+    history.replaceState(null, '', location.pathname);
+    showStep(0);
     draft.textContent = (job.views?.length && job.outputs?.length
       ? 'Ansichten übernommen. '
       : 'Standardauswahl für fehlende Auftragsangaben. ') +
@@ -584,17 +1271,43 @@
     return job.state === 'waiting' || job.state === 'running';
   }
 
+  function fileAction() {
+    const action = document.createElement('button');
+    action.textContent = 'Zur Dateiauswahl';
+    action.onclick = () => {
+      history.replaceState(null, '', location.pathname);
+      showStep(0);
+      file.focus();
+    };
+    return action;
+  }
+
   function showActions(row, job) {
+    const retryWithoutFilm = job.state === 'failed' && (job.missingSoundtrack ||
+      (job.timedOut && job.outputs?.some(format => format === 'film' || format === 'years')));
     if (job.state === 'failed' || job.state === 'cancelled') {
       const hint = document.createElement('p');
       hint.textContent = 'Wähle die ZIP erneut aus. Wir bewahren den hochgeladenen Hörverlauf nicht auf.';
       row.append(hint);
+      if (!retryWithoutFilm) row.append(fileAction());
     }
-    if (job.state === 'failed' && job.missingSoundtrack) {
+    if (retryWithoutFilm) {
       const retry = document.createElement('button');
+      retry.className = 'retry';
+      retry.disabled = file.disabled;
       retry.textContent = 'Ohne Film neu erstellen';
-      retry.onclick = () => prepareDraft(job);
-      row.append(retry);
+      const dialog = document.querySelector('#replacement').content.firstElementChild.cloneNode(true);
+      const [keep, replace] = dialog.querySelectorAll('button');
+      retry.onclick = () => {
+        if (file.files.length || form.querySelector('#draft').textContent) dialog.showModal();
+        else prepareDraft(job);
+      };
+      keep.onclick = () => dialog.close();
+      replace.onclick = () => {
+        dialog.close();
+        prepareDraft(job);
+      };
+      row.append(retry, dialog);
     }
     if (isActive(job)) {
       const controls = document.querySelector('#cancellation').content.cloneNode(true);
@@ -625,6 +1338,7 @@
       const deadline = document.createElement('p');
       deadline.className = 'deadline';
       const link = document.createElement('a');
+      link.className = 'primary';
       link.href = job.url + '/download';
       link.textContent = 'ZIP herunterladen';
       row.append(deadline, link);
@@ -697,11 +1411,12 @@
     entry.heading.removeAttribute('id');
     entry.heading.removeAttribute('aria-describedby');
     entry.heading.textContent = 'Auftrag abgelaufen';
-    entry.row.replaceChildren(entry.heading, entry.status);
+    entry.row.replaceChildren(entry.heading, entry.status, fileAction());
     if (focused) entry.heading.focus();
     entry.content.replaceChildren();
     entry.status.textContent = (entry.mode === 'done' ? 'Downloadfrist abgelaufen. ' : '') +
       'Lade deinen Hörverlauf erneut hoch, um einen neuen Auftrag zu starten.';
+    entry.row.removeAttribute('data-state');
     entry.mode = 'expired';
   }
 
@@ -737,22 +1452,11 @@
     return job.state === 'done' ? 1 : 2;
   }
 
-  let firstLoad = !location.hash;
-  for (const event of ['pointerdown', 'keydown', 'input', 'focusin']) {
-    document.addEventListener(event, () => { firstLoad = false; }, { once: true });
-  }
   const rows = new Map();
   function showJobs(jobs) {
-    const list = document.querySelector('ol');
+    const list = orders.querySelector('ol');
     jobs.sort((a, b) => priority(a) - priority(b) ||
       (a.state === 'done' ? a.expiresInMs - b.expiresInMs : 0));
-    const hasResults = jobs.some(job => priority(job) < 2);
-    document.querySelector('#problems').hidden = !jobs.length || hasResults;
-    if (firstLoad && hasResults) {
-      form.before(list.closest('section'));
-    }
-    firstLoad = false;
-
     const present = new Set(jobs.map(job => job.url));
     for (const [url, entry] of rows) {
       if (!present.has(url) && entry.mode !== 'expired') expire(entry);
@@ -769,6 +1473,8 @@
         const focused = content.contains(document.activeElement);
         content.querySelector('dialog[open]')?.close();
         content.replaceChildren();
+        row.dataset.state = mode;
+        row.querySelector('progress').hidden = mode !== 'active' && mode !== 'saving';
         showActions(content, job);
         entry.mode = mode;
         if (focused) heading.focus();
@@ -787,17 +1493,28 @@
   function updateUpload(jobs) {
     const active = jobs.find(isActive);
     const link = document.querySelector('#active-job');
-    if (!active && link === document.activeElement) rows.get(link.hash.slice(1))?.heading.focus();
+    if (!active && link === document.activeElement) {
+      showOrders();
+      rows.get(link.hash.slice(1))?.heading.focus();
+    }
     link.hidden = !active;
     if (active) link.href = '#' + active.url;
     else link.removeAttribute('href');
 
+    if ((checking || acceptedUrl) && settings.open) {
+      settings.onclose = () => updateUpload(jobs);
+      return;
+    }
+    settings.onclose = null;
     if (checking) {
-      const arrived = jobs.some(job => job.uploadId === checking.uploadId);
-      interruption.textContent = arrived
-        ? 'Neuer Auftrag sichtbar. Prüfe „Meine Aufträge“, bevor du erneut startest.'
-        : 'Kein neuer Auftrag sichtbar. Prüfe vor einem neuen Start noch einmal „Meine Aufträge“.';
-      if (arrived && file.files[0] === checking.historyFile) clearHistoryFile();
+      const arrived = jobs.find(job => job.uploadId === checking.uploadId);
+      if (arrived) {
+        acceptUpload(arrived.url, checking.historyFile, checking.params !== draftParams());
+        message.textContent = 'Neuer Auftrag sichtbar. Die ZIP ist angekommen.';
+        interruption.textContent = '';
+      } else {
+        interruption.textContent = 'Kein neuer Auftrag sichtbar. Prüfe vor einem neuen Start noch einmal „Meine Aufträge“.';
+      }
       checking = null;
       validateSelection();
     }
@@ -806,6 +1523,8 @@
     if (!entry || entry.mode === 'expired') {
       acceptedUrl = null;
       validateSelection();
+      message.textContent = '';
+      if (!file.files.length) showStep(0);
       interruption.textContent = 'Der angenommene Auftrag ist nicht mehr verfügbar. Lade deinen Hörverlauf erneut hoch.';
       return;
     }
@@ -816,6 +1535,7 @@
     entry.heading.setAttribute('aria-describedby', receipt.id);
     message.textContent = '';
     history.replaceState(null, '', '#' + acceptedUrl);
+    showOrders();
     entry.heading.focus();
     acceptedUrl = null;
     validateSelection();
@@ -853,8 +1573,7 @@
         return;
       }
       if (offline.contains(document.activeElement)) {
-        const heading = document.querySelector('#jobs');
-        heading.tabIndex = -1;
+        const heading = orders.hidden ? panels[step].querySelector('h1') : document.querySelector('#jobs');
         heading.focus();
       }
       offline.hidden = true;
@@ -866,7 +1585,10 @@
       return;
     } catch (error) {
       if (error.name === 'AbortError') return;
-      offline.hidden = false;
+      if (offline.hidden) {
+        offline.hidden = false;
+        if (checking || acceptedUrl) offline.scrollIntoView({ block: 'nearest' });
+      }
     }
     timer = setTimeout(refresh, 1500);
   }

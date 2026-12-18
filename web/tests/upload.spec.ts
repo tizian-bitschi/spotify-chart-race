@@ -7,7 +7,7 @@ import { web } from './web';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
-import { download, submit, submitData, upload, test } from './jobs';
+import { chooseFile, goToStep, submitDraft, download, submit, submitData, upload, test } from './jobs';
 import { expect, historyZip, overallLeaderRows, songLabels, wiedergabe } from '../../browser/fixture';
 import { login } from './login';
 
@@ -35,7 +35,7 @@ test('Während des Uploads gilt die Kontosperre, nach dem Abbruch ist der Platz 
     pending.write(Buffer.alloc(65536));
     await expect.poll(uploads).not.toBe('');
     expect((await upload(page, Buffer.from('kaputt'))).status()).toBe(429);
-    await expect(page.getByRole('status')).toContainText('Dein Upload läuft noch');
+    await expect(page.getByText(/Dein Upload läuft noch/)).toBeVisible();
   } finally {
     pending.destroy();
   }
@@ -102,32 +102,45 @@ test('Ein ungültiges ZIP erklärt den Fehler auf dem Smartphone', async ({ page
   await page.getByLabel('Spotify-ZIP').setInputFiles({
     name: 'defekt.zip', mimeType: 'application/zip', buffer: Buffer.from('kaputt'),
   });
+  await goToStep(page, 'Prüfen');
   const button = page.getByRole('button', { name: /starten/ });
   await button.click();
-  await expect(page.getByRole('status')).toContainText('erweiterten Hörverlauf');
-  await expect(button).toBeEnabled();
+  await expect(page.getByRole('alert')).toContainText('erweiterten Hörverlauf');
+  await expect(page.getByLabel('Spotify-ZIP ändern')).toBeFocused();
+  await expect(page.getByLabel('Spotify-ZIP ändern')).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
 test('Nach einem abgewiesenen ZIP gelingt die nächste Auswertung', async ({ page }) => {
   await login(page, 'anna');
   await upload(page, Buffer.from(zipSync({ 'video.json': new Uint8Array() })));
-  await expect(page.getByRole('status')).toContainText('Audio');
+  await expect(page.getByRole('alert')).toContainText('Audio');
+  await chooseFile(page, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
+  await goToStep(page, 'Ausgabe');
   await page.getByLabel(/Gesamtfilm/).uncheck();
   await page.getByLabel(/HTML/).check();
-  const job = await submit(page, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
+  const job = await submitDraft(page);
   expect(Object.keys(await download(page, job))).toEqual(['songs-30/Songs.html']);
 });
+
+async function submitHtmlAndCsv(page: Page) {
+  await goToStep(page, 'Ausgabe');
+  await page.getByRole('button', { name: 'Nur CSV' }).click();
+  await page.getByLabel(/HTML/).check();
+  return submitDraft(page);
+}
 
 test('Alle fünf Ansichten liefern HTML und CSV getrennt im selben ZIP', async ({ page, folder }) => {
   await login(page, 'anna');
   const history = historyZip([wiedergabe('2023-12-31', 'West', 'Welle', 120000),
       wiedergabe('2024-01-01', 'Ost', 'Flut')]);
+  await chooseFile(page, history);
+  await goToStep(page, 'Charts');
   await expect(page.getByRole('checkbox', { name: /Song.*30/ })).toBeChecked();
   for (const name of [/Song.*7/, /Artist.*30 Tage/, /Balken/, /Linien/]) {
     await page.getByRole('checkbox', { name }).check();
   }
-  const files = await download(page, await submitData(page, history));
+  const files = await download(page, await submitHtmlAndCsv(page));
   expect(web('cat /media-requests')).toBe('');
   await expect(page.getByRole('listitem').first()).not.toContainText('Tonspur');
   expect(Object.keys(files).sort()).toEqual([
@@ -167,17 +180,22 @@ test('Songfilter gelten nur für die gewählte Ansicht', async ({ page }) => {
   const history = historyZip([short, short, long, ...Array(3).fill({
       ...wiedergabe('2024-01-01', 'Nord', 'Wind'), platform: 'web',
     })]);
+  await chooseFile(page, history);
+  await goToStep(page, 'Charts');
   const settings = page.getByRole('button', { name: /Anpassen.*Song/ });
-  await settings.first().click();
+  await settings.click();
   await expect(page.getByLabel('Zeitzone').first()).toHaveValue('Europe/Berlin');
   await page.getByRole('combobox', { name: 'Wertung' }).first().selectOption('plays');
   await expect(page.getByLabel('Höchstens')).toBeDisabled();
-  await page.getByLabel('Plattformen ausschließen').first().fill('web');
+  await page.getByRole('button', { name: 'Plattformen erkennen' }).click();
+  await page.getByRole('checkbox', { name: 'web', exact: true }).check();
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
   await page.getByRole('checkbox', { name: /Song.*7/ }).check();
-  await settings.last().click();
+  await page.getByRole('button', { name: /Anpassen.*Song.*7 Tage/ }).click();
   await page.getByLabel('Höchstens').last().fill('1');
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-  const files = await download(page, await submitData(page, history));
+  const files = await download(page, await submitHtmlAndCsv(page));
   const winners = (name: string) => new TextDecoder().decode(files[name + '/winners.csv']);
   expect(winners('songs-30')).toContain(';West;Welle;');
   expect(winners('songs-30')).not.toContain(';Nord;Wind;');
@@ -186,27 +204,30 @@ test('Songfilter gelten nur für die gewählte Ansicht', async ({ page }) => {
 
 test('Eine unbekannte Zeitzone wird vor der Auftragsannahme erklärt', async ({ page }) => {
   await login(page, 'anna');
+  const history = historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]);
+  await chooseFile(page, history);
+  await goToStep(page, 'Charts');
   await page.getByRole('button', { name: /Anpassen.*Song/ }).click();
   const zone = page.getByLabel('Zeitzone');
   await zone.fill('Europe/Atlantis');
-  const history = historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]);
-  await page.getByLabel('Spotify-ZIP').setInputFiles({
-    name: 'spotify.zip', mimeType: 'application/zip', buffer: history,
-  });
-  await page.getByRole('button', { name: /starten/ }).click();
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(zone).toBeFocused();
   await expect(page.getByText(/Unbekannte Zeitzone/)).toBeVisible();
   await zone.fill('America/New_York');
-  await submitData(page, history);
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
+  await submitHtmlAndCsv(page);
 });
 
 test('Ohne Ansicht ist kein Upload möglich', async ({ page }) => {
   await login(page, 'anna');
+  const history = historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]);
+  await chooseFile(page, history);
+  await goToStep(page, 'Charts');
   await page.getByRole('checkbox', { name: /Song.*30/ }).uncheck();
-  await expect(page.getByRole('button', { name: /starten/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Weiter zur Ausgabe/ })).toBeDisabled();
   await expect(page.getByRole('group', { name: 'Ansichten' })).toContainText('mindestens eine Ansicht');
   await page.getByRole('checkbox', { name: /Linien/ }).check();
-  await expect(page.getByRole('button', { name: /starten/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /Weiter zur Ausgabe/ })).toBeEnabled();
 });
 
 test('Der Server lehnt unzulässige Kombinationen ab', async ({ page }) => {
@@ -227,29 +248,35 @@ test('Der Server lehnt unzulässige Kombinationen ab', async ({ page }) => {
 
 test('Nur der Gesamtfilm ist vorausgewählt und mindestens eine Ausgabe ist Pflicht', async ({ page }) => {
   await login(page, 'anna');
+  const history = historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]);
+  await chooseFile(page, history);
+  await goToStep(page, 'Ausgabe');
   const film = page.getByLabel(/Gesamtfilm/);
   await expect(film).toBeChecked();
   await film.uncheck();
-  const start = page.getByRole('button', { name: /starten/ });
+  const start = page.getByRole('button', { name: /Auswahl prüfen/ });
   await expect(start).toBeDisabled();
   await expect(page.getByRole('group', { name: 'Ausgaben' })).toContainText('mindestens eine Ausgabe');
   await page.getByLabel(/CSV/).check();
   await expect(start).toBeEnabled();
-  const job = await submit(page, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')]));
+  const job = await submitDraft(page);
   expect(Object.keys(await download(page, job))).toEqual(['songs-30/winners.csv']);
   expect(web('cat /media-requests')).toBe('');
 });
 
 test('Song-Tagesstände am 31. Januar und Hörpause im kurzen Fenster', async ({ page, folder }) => {
   await login(page, 'anna');
-  await page.getByRole('button', { name: /Beispiel ansehen.*Song.*7 Tage/ }).press('Enter');
-  await page.getByRole('checkbox', { name: /Song.*7/ }).press('Space');
-  const files = await download(page, await submitData(page, historyZip([
+  const history = historyZip([
     wiedergabe('2024-01-02', 'Ost', 'Schnee', 2160000),
     wiedergabe('2024-01-02', 'West', 'Flut', 240000),
     wiedergabe('2024-01-31', 'Ost', 'Schnee', 360000),
     wiedergabe('2024-01-31', 'West', 'Flut', 1200000),
-  ])));
+  ]);
+  await chooseFile(page, history);
+  await goToStep(page, 'Charts');
+  await page.getByRole('button', { name: /Beispiel ansehen.*Song.*7 Tage/ }).press('Enter');
+  await page.getByRole('checkbox', { name: /Song.*7/ }).press('Space');
+  const files = await download(page, await submitHtmlAndCsv(page));
   const labels = await songLabels(page);
   for (const days of [7, 30]) {
     const csv = new TextDecoder().decode(files['songs-' + days + '/winners.csv']);
@@ -275,14 +302,17 @@ test('Song-Tagesstände am 31. Januar und Hörpause im kurzen Fenster', async ({
 
 test('Artist-Endstände zählen beide Songs von Ost und nur insgesamt auch West', async ({ page, folder }) => {
   await login(page, 'anna');
-  for (const name of [/Song.*7/, /Artist-Top/, /Balken/, /Linien/]) {
-    await page.getByRole('checkbox', { name }).press('Space');
-  }
-  const files = await download(page, await submitData(page, historyZip([
+  const history = historyZip([
     wiedergabe('2024-01-01', 'West', 'Tau', 1200000),
     wiedergabe('2024-01-31', 'Ost', 'Schnee', 180000),
     wiedergabe('2024-01-31', 'Ost', 'Eis', 240000),
-  ])));
+  ]);
+  await chooseFile(page, history);
+  await goToStep(page, 'Charts');
+  for (const name of [/Song.*7/, /Artist-Top/, /Balken/, /Linien/]) {
+    await page.getByRole('checkbox', { name }).press('Space');
+  }
+  const files = await download(page, await submitHtmlAndCsv(page));
   expect(Object.keys(files)).toHaveLength(10);
   for (const artist of ['artists-30', 'artists-bars', 'artists-lines']) {
     const windowed = artist === 'artists-30';

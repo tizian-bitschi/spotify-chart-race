@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, historyZip, wiedergabe } from '../../browser/fixture';
-import { submit, download, test } from './jobs';
+import { chooseFile, goToStep, submitDraft, download, test } from './jobs';
 import { expectFilm, expectLeader } from './leader';
 import { login } from './login';
 import { web } from './web';
@@ -11,13 +11,17 @@ test('Artist-Filme behalten die Dezemberwertung bis zum Führungswechsel im Janu
   web('test -f /app/media.mjs');
   await login(page, 'anna');
   page.setDefaultTimeout(15000);
-  await page.locator('[value=songs-30]').uncheck();
-  for (const label of [/Artist-Top-10/, /Balken/, /Linien/, /Jahresfilme/, /CSV/]) await page.getByRole('checkbox', { name: label }).check();
-  const job = await submit(page, historyZip([
+  await chooseFile(page, historyZip([
     wiedergabe('2023-12-29', 'West', 'Welle', 120000, 'a'.repeat(22)),
     wiedergabe('2024-01-01', 'Ost', 'Flut', 60000, 'b'.repeat(22)),
     wiedergabe('2024-01-10', 'Ost', 'Flut', 120000, 'b'.repeat(22)),
   ]));
+  await goToStep(page, 'Charts');
+  await page.getByRole('checkbox', { name: /Song.*30 Tage/ }).uncheck();
+  for (const label of [/Artist-Top-10/, /Balken/, /Linien/]) await page.getByRole('checkbox', { name: label }).check();
+  await goToStep(page, 'Ausgabe');
+  for (const label of [/Jahresfilme/, /CSV/]) await page.getByRole('checkbox', { name: label }).check();
+  const job = await submitDraft(page);
   const files = await download(page, job, 450_000);
   await expect(page.getByRole('region', { name: /Medienhinweise/ })).toHaveCount(0);
   const views = ['artists-30', 'artists-bars', 'artists-lines'];

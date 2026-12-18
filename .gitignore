@@ -60,3 +60,4 @@ standings.json
 Songs.html
 /test-results/
 /playwright-report/
+!/web/tests/v2.spec.ts-snapshots/*-win32.png
