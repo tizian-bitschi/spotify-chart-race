@@ -78,7 +78,7 @@ test('Statusausfall und abgelehnter Abbruch erhalten Entwurf und laufenden Auftr
     const job = await submitData(page, zip);
     const row = page.getByRole('listitem').first();
     await expect(row).toContainText('Hörverlauf wird ausgewertet');
-    const choice = page.getByLabel(/Song-Top-10 · 7 Tage/);
+    const choice = page.getByRole('checkbox', { name: /Song-Top-10 · 7 Tage/ });
     await choice.check();
     await page.route('**/jobs', route => route.fulfill({ status: 401 }));
     await expect(page.getByText(/veraltet/)).toBeVisible();

@@ -22,7 +22,7 @@ for (const [device, viewport] of Object.entries(layouts)) {
       for (const action of [create, jobs, picker, start]) await expect(action).toBeInViewport({ ratio: 1 });
     }
     await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2);
-    await expect(page.getByLabel(/Song.*30/)).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /Song.*30/ })).toBeChecked();
     await expect(page.getByLabel(/Gesamtfilm/)).toBeChecked();
     await expect(page.getByRole('region', { name: 'Zusammenfassung' })).toContainText('Zeitwertung');
     await expect(page.getByText(/Streaming_History_Audio/)).toContainText('95 MB');
