@@ -91,6 +91,7 @@
   .race b { color: var(--muted); font-size: 18px; width: 22px }
   .race svg { width: var(--size); height: var(--size); border-radius: 6px; background: var(--color) }
   .race div { flex: 1; font-size: 15px }
+  .race small { font-size: inherit }
   .race span { float: right; font-size: 14px }
   .race em, .race em::before { display: block; border-radius: 4px; background: #353549; height: 10px; margin-top: 6px }
   .race em::before { content: ''; width: var(--width); background: var(--color) }
@@ -102,6 +103,22 @@
   .controls input { flex: 1; min-width: 0; margin: 0 }
   .controls button { width: 44px; border-radius: 50%; color: #111119; background: var(--accent); font-size: 18px }
   #example p { font-size: 13px }
+  #unselected { color: var(--accent) }
+  #switch { display: grid; gap: 6px; margin: 14px 0 10px; font-size: 14px; font-weight: 600 }
+  #switch select { color: inherit; background: #111119; padding-inline: 10px }
+  .lines { display: flex; gap: 3%; margin-top: 26px; height: 325px; padding-bottom: 18px; border-bottom: 1px solid #424259 }
+  .lines #trend { flex: 0 0 66% }
+  .lines .race { flex: 1; margin: 0; border: 0; height: auto; --stride: 100% }
+  .lines li { height: 20%; color: var(--color) }
+  .lines li b, .lines li svg, .lines li em { display: none }
+  .lines li div, .lines li span { float: none; font-size: 20px; font-weight: 700 }
+  .lines li span { margin-left: .3em }
+  .lines li small { font-size: 0 }
+  .lines li span::after { content: '′' }
+  @media (max-width: 1100px) {
+    .lines { height: 265px }
+    .lines li div, .lines li span { font-size: 13px }
+  }
   @media (max-width: 900px) {
     .example-label { font-size: 12px; gap: 4px; margin-top: 0 }
     .example-title { display: block; font-size: 15px }
@@ -339,15 +356,21 @@
         <section id="example" aria-label="Erfundenes Beispiel">
           <div class="example-label"><b>Beispiel · Top 5</b>Erfundener Hörverlauf</div>
           <div class="example-title"><h3 tabindex="-1"></h3><span></span></div>
-          <div id="trend"></div>
-          <ol class="race" role="list"></ol>
-          <p id="breakdown"></p>
-          <div class="controls">
-            <button type="button" aria-label="Abspielen">▶</button>
-            <input type="range" min="1" max="31" value="24" aria-label="Tag im Januar">
-            31. Jan.
+          <p id="unselected" role="status"></p>
+          <div id="player">
+            <div id="plot">
+              <div id="trend"></div>
+              <ol class="race" role="list"></ol>
+            </div>
+            <p id="breakdown"></p>
+            <div class="controls">
+              <button type="button" aria-label="Abspielen">▶</button>
+              <input type="range" min="1" max="31" value="24" aria-label="Tag im Januar">
+              31. Jan.
+            </div>
+            <p>Zieh den Regler durch den Januar. Filter und Minutenlimits gelten erst für deine Datei.</p>
+            <label id="switch" hidden>Beispiel wechseln<select></select></label>
           </div>
-          <p>Zieh den Regler durch den Januar. Filter und Minutenlimits gelten erst für deine Datei.</p>
         </section>
         <section id="csv-preview" hidden>
           <h2>CSV · Beispielauszug</h2>
@@ -504,11 +527,6 @@
     validateSelection();
   };
 
-  const exampleLabels = {
-    'songs-30': 'Songs · 30 Tage', 'songs-7': 'Songs · 7 Tage',
-    'artists-30': 'Artists · 30 Tage', 'artists-bars': 'Artists · Balken', 'artists-lines': 'Artists · Linien',
-  };
-
   function csvExample({ value: view }) {
     const songs = view.startsWith('songs-');
     const plays = songs && form.elements.namedItem(view + '.ranking')?.value === 'plays';
@@ -518,7 +536,7 @@
       return [day + '. Jan.', leader.name, leader.value];
     }) : exampleRanking(view, 31).slice(0, 3).map(({ name, value }, i) => [i + 1, name, value]);
     const table = document.createElement('table');
-    table.createCaption().textContent = exampleLabels[view];
+    table.createCaption().textContent = exampleName(view);
     const head = table.createTHead().insertRow();
     for (const label of headers) head.appendChild(document.createElement('th')).textContent = label;
     const body = table.createTBody();
@@ -584,6 +602,8 @@
       form.reportValidity();
       return;
     }
+    const { choices } = selection();
+    if (index === 2 && !choices.some(choice => choice.value === exampleView)) examples.get(choices[0].value)();
     step = index;
     reached = Math.max(step, reached);
     toggleOrders(false);
@@ -690,10 +710,10 @@
     const lines = entries.map(({ name, color }, rank) => {
       const values = daily.map(rows => rows.find(row => row.name === name).value);
       descriptions.push(`${rank + 1}. ${name} · ${values.join(', ')} Minuten.`);
-      const points = values.map((value, i) => `${10 * i},${120 - value * 116 / entries[0].value}`);
-      return `<polyline stroke="${color}" points="${points.join(' ')}"/>`;
+      const points = values.map((value, i) => `${300 * (i + 1) / day},${260 - value * 256 / entries[0].value}`);
+      return `<polyline stroke="${color}" points="0,260 ${points.join(' ')}"/>`;
     });
-    return `<svg role="img" width="100%" viewBox="-2 0 304 124" fill="none" stroke-width="2"
+    return `<svg role="img" width="100%" height="100%" preserveAspectRatio="none" viewBox="-2 0 304 264" fill="none" stroke-width="3"
       aria-label="Gesamtwertung ab dem 1. Januar pro Tag. ${descriptions.join(' ')}">${lines.join('')}</svg>`;
   }
 
@@ -718,8 +738,10 @@
     daySlider.setAttribute('aria-valuetext', date);
     example.querySelector('.example-title span').textContent = date;
     const entries = exampleRanking(exampleView, day, examplePlays).slice(0, 5);
-    example.querySelector('#trend').innerHTML = exampleView === 'artists-lines' ? renderTrend(entries, day) : '';
-    example.querySelector('#breakdown').textContent = exampleView.startsWith('artists-')
+    const lines = exampleView === 'artists-lines';
+    example.querySelector('#plot').classList.toggle('lines', lines);
+    example.querySelector('#trend').innerHTML = lines ? renderTrend(entries, day) : '';
+    example.querySelector('#breakdown').textContent = !lines && exampleView.startsWith('artists-')
       ? 'West · ' + exampleRanking(exampleView === 'artists-30' ? 'songs-30' : 'songs-all', day)
           .filter(row => row.artist === 'West').reverse().map(row => row.name + ' ' + row.value).join(' + ') + ' Minuten'
       : '';
@@ -736,7 +758,11 @@
           <div><strong>${name}</strong> <span></span><em></em></div>`;
       }
       row.querySelector('b').textContent = index + 1;
-      row.querySelector('span').textContent = value + (examplePlays ? ' Wiedergaben' : ' Min.');
+      const amount = row.querySelector('span');
+      amount.textContent = value;
+      const unit = document.createElement('small');
+      unit.textContent = examplePlays ? ' Wiedergaben' : ' Min.';
+      amount.append(unit);
       const before = race.children[index] ?? null;
       if (before !== row) {
         if (row.isConnected && race.moveBefore) race.moveBefore(row, before);
@@ -769,6 +795,15 @@
 
   const zones = new Set([...document.querySelector('#zones').options].map(option => option.value));
   const resetViews = [];
+  const examples = new Map();
+  const switcher = example.querySelector('#switch select');
+  switcher.onchange = () => examples.get(switcher.value)();
+  function exampleName(view) {
+    if (view.startsWith('songs-')) return 'Songs · ' + view.slice(6) + ' Tage';
+    return 'Artists · ' + ({ 'artists-30': '30 Tage', 'artists-bars': 'Balken', 'artists-lines': 'Linien' })[view];
+  }
+  const player = example.querySelector('#player');
+  const unselected = example.querySelector('#unselected');
   const settings = document.querySelector('#settings').content;
   for (const choice of form.querySelectorAll('[name=view]')) {
     const details = settings.firstElementChild.cloneNode(true);
@@ -849,10 +884,17 @@
     preview.title = 'Beispiel ansehen';
     preview.setAttribute('aria-label', 'Beispiel ansehen · ' + choiceLabel(choice));
     choice.closest('label').after(preview);
+    examples.set(choice.value, showExample);
     function showExample() {
+      player.hidden = false;
+      unselected.textContent = choice.checked ? '' : 'Nicht ausgewählt';
       exampleView = choice.value;
       examplePlays = songs && ranking.value === 'plays';
-      title.textContent = exampleLabels[exampleView];
+      title.textContent = exampleName(exampleView);
+      const { choices } = selection();
+      switcher.parentElement.hidden = choices.length < 2;
+      switcher.replaceChildren(...choices.map(({ value }) => new Option(exampleName(value), value)));
+      switcher.value = exampleView;
       renderDay();
     }
     preview.onclick = event => {
@@ -880,7 +922,15 @@
     };
     updateRules();
     choice.onchange();
-    choice.addEventListener('change', showExample);
+    choice.addEventListener('change', () => {
+      const current = choice.checked ? choice : views.querySelector('[name=view]:checked');
+      if (current) return examples.get(current.value)();
+      setPlaying(false);
+      player.hidden = true;
+      title.textContent = 'Keine Ansicht ausgewählt';
+      unselected.textContent = '';
+      example.querySelector('.example-title span').textContent = '';
+    });
     if (choice.checked) showExample();
   }
   form.addEventListener('invalid', event => {

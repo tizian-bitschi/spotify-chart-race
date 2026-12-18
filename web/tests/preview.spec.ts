@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { zipSync } from 'fflate';
-import { expect } from '../../browser/fixture';
-import { test } from './jobs';
+import { expect, historyZip, wiedergabe } from '../../browser/fixture';
+import { download, submitData, test } from './jobs';
 import { login } from './login';
 
 for (const width of [1366, 360]) {
@@ -115,4 +115,48 @@ test('Artists summieren ihre Songs im Wertungsfenster und über den gesamten Hö
   await expect(rows.first()).toHaveText('1 West 875 Min.');
   await expect(rows.nth(1)).toHaveText('2 Nord 584 Min.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('Nur gewählte Beispiele wechseln und als Song- und Artist-Charts herunterladen', async ({ page }) => {
+  const example = await openCharts(page);
+  const switcher = example.getByRole('combobox', { name: 'Beispiel wechseln' });
+  await expect(switcher).toBeHidden();
+  await page.getByRole('checkbox', { name: /Linien/ }).check();
+  await expect(switcher.getByRole('option')).toHaveText(['Songs · 30 Tage', 'Artists · Linien'], { timeout: 400 });
+  await switcher.selectOption({ label: 'Songs · 30 Tage' });
+  await expect(example.getByRole('heading')).toHaveText('Songs · 30 Tage');
+  await switcher.selectOption({ label: 'Artists · Linien' });
+  await expect(example.getByRole('img')).toBeVisible();
+  await expect(example.getByRole('slider')).toHaveValue('31');
+  await page.getByRole('button', { name: /Beispiel ansehen.*Song.*7 Tage/ }).click();
+  const files = await download(page, await submitData(page, historyZip([wiedergabe('2024-01-01', 'West', 'Welle')])));
+  expect(Object.keys(files)).toEqual([
+    'songs-30/Songs.html', 'songs-30/winners.csv',
+    'artists-lines/All-Time-Artists-Lines.html', 'artists-lines/Top-30.csv',
+  ]);
+});
+
+test('Linien ansehen, auswählen und per Tastatur wieder entfernen', async ({ page }) => {
+  const example = await openCharts(page);
+  const lines = page.getByRole('checkbox', { name: /Linien/ });
+  await page.getByRole('button', { name: /Beispiel ansehen.*Linien/ }).press('Enter');
+  await expect(example).toContainText('Nicht ausgewählt', { timeout: 400 });
+  await expect(lines).not.toBeChecked();
+  await lines.press('Space');
+  await expect(lines).toBeFocused();
+  await expect(example).not.toContainText('Nicht ausgewählt');
+  await expect(example.getByRole('img')).toBeVisible();
+  await lines.press('Space');
+  await expect(example.getByRole('heading')).toHaveText('Songs · 30 Tage');
+  await expect(example.getByRole('slider')).toHaveValue('31');
+  await page.getByRole('checkbox', { name: /Song.*30 Tage/ }).press('Space');
+  await expect(example.getByRole('slider')).toBeHidden();
+  await expect(example).toContainText('Keine Ansicht ausgewählt');
+  await expect(page.getByText('Wähle mindestens eine Ansicht.')).toBeVisible();
+  const next = page.getByRole('button', { name: /Weiter zur Ausgabe/ });
+  await expect(next).toBeDisabled();
+  await lines.press('Space');
+  await expect(example.getByRole('slider')).toHaveValue('31');
+  for (let i = 0; i < 6 && !(await next.evaluate(el => el.matches(':focus'))); i++) await page.keyboard.press('Tab');
+  await expect(next).toBeFocused();
 });
